@@ -1,0 +1,4 @@
+# mise (https://mise.jdx.dev) reads pnpm's version from "packageManager" in package.json, the one CI and Vercel use,
+# so a pnpm upgrade only touches package.json.
+[settings]
+idiomatic_version_file_enable_tools = ["pnpm"]
