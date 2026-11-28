@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { pgliteDb } from './db'
 import { fill, findKey, pick, type ExpectedResponse, type TestCase, type TestResult } from './exercise'
-import { compile, executeTests, matches } from './execute'
+import { compile, errorText, executeTests, matches } from './execute'
 
 // One real Postgres for the file, reset before each test like the worker does.
 let pg: PGlite
@@ -384,5 +384,22 @@ describe('fill and pick', () => {
     expect(findKey([{ id: 1, dono: { nome: 'Ana', SENHA_HASH: 'h' } }], ['senha', 'senha_hash'])).toBe('SENHA_HASH')
     expect(findKey({ itens: [1, 'x', null, [{ senha: 's' }]] }, ['Senha'])).toBe('senha')
     expect([findKey({ senhas: 1 }, ['senha']), findKey('senha', ['senha']), findKey(null, ['senha'])]).toEqual([undefined, undefined, undefined])
+  })
+})
+
+describe('errorText', () => {
+  it('reads anything thrown, also an error object that is not an Error', () => {
+    // Emscripten's FS error, which PGlite rejects with when its files fail to load: String() gives "[object Object]".
+    const ErrnoError = class {
+      name = 'ErrnoError'
+      errno: number
+      constructor(errno: number) {
+        this.errno = errno
+      }
+    }
+    expect(errorText(new TypeError('Failed to fetch'))).toBe('Failed to fetch')
+    expect(errorText(new ErrnoError(44))).toBe('ErrnoError')
+    expect(errorText({ message: 'FS error', name: 'ErrnoError' })).toBe('FS error')
+    expect([errorText('sem rede'), errorText(undefined)]).toEqual(['sem rede', 'undefined'])
   })
 })

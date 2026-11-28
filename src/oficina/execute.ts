@@ -23,6 +23,17 @@ export interface WorkerOutput {
 /** Sent once by the worker when its database has loaded (or failed to), before any WorkerOutput. */
 export type WorkerReady = { ready: true } | { ready: false; message: string }
 
+/** Text for anything thrown. PGlite rejects with Emscripten's FS error when its files fail to load: not an Error, and without a message. */
+export function errorText(err: unknown): string {
+  if (err instanceof Error) return err.message
+  if (typeof err === 'object' && err !== null) {
+    const { message, name } = err as { message?: unknown; name?: unknown }
+    if (typeof message === 'string' && message) return message
+    if (typeof name === 'string' && name) return name
+  }
+  return String(err)
+}
+
 /** Opens a database with the exercise's schema and data, then the player's migration, fresh for each test. */
 export type OpenDb = (schema: string, seed: string, migration?: string) => Promise<Db>
 
