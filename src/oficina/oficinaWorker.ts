@@ -2,7 +2,7 @@
 
 import { PGlite } from '@electric-sql/pglite'
 import { pgliteDb } from './db'
-import { BLOCKED_NETWORK, executeTests, type WorkerReady } from './execute'
+import { BLOCKED_NETWORK, errorText, executeTests, type WorkerReady } from './execute'
 import { answer, executeProjectTests } from './projeto/runtime'
 import type { WorkerMessage } from './runner'
 
@@ -34,7 +34,7 @@ function blockNetwork() {
 const pg = PGlite.create().finally(blockNetwork)
 pg.then(
   () => scope.postMessage({ ready: true } satisfies WorkerReady),
-  (err: unknown) => scope.postMessage({ ready: false, message: `Não foi possível carregar o Postgres do navegador: ${String(err)}` } satisfies WorkerReady),
+  (err: unknown) => scope.postMessage({ ready: false, message: `Não foi possível carregar o Postgres do navegador: ${errorText(err)}` } satisfies WorkerReady),
 )
 
 // One project's dev database open at a time, kept in IndexedDB.
@@ -44,7 +44,7 @@ function openDev(id: string): Promise<PGlite> {
     void dev?.pg.then((db) => db.close()).catch(() => {})
     const opening: Promise<PGlite> = PGlite.create(`idb://gargalo-projeto-${id}`).catch((err: unknown) => {
       if (dev?.pg === opening) dev = undefined
-      throw new Error(`Não foi possível abrir o banco do projeto: ${String(err)}`, { cause: err })
+      throw new Error(`Não foi possível abrir o banco do projeto: ${errorText(err)}`, { cause: err })
     })
     dev = { id, pg: opening }
   }
