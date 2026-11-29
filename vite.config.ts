@@ -1,10 +1,11 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { vercelPreview } from './vercelPreview.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), vercelPreview()],
   build: {
     rolldownOptions: {
       // The libraries change less often than the game: in their own file they stay cached across deploys.
