@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>gargalo · fase 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#111827;--ink2:#4b5563;--ink3:#6b7280;--line:#e5e7eb;--line2:#d1d5db;--bg:#f9fafb;--blue:#2563eb;--blue-t:#eff6ff;--green:#16a34a;--green-dot:#22c55e;--green-t:#f0fdf4;--red:#dc2626;--red-t:#fef2f2;--red-l:#fecaca}
+*{box-sizing:border-box;margin:0;padding:0}
+::selection{background:#bfdbfe;color:var(--ink)}
+body{width:1440px;height:900px;overflow:hidden;background:#fff;color:var(--ink);font:400 14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{height:56px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:32px}
+.logo{font-weight:700;font-size:18px;letter-spacing:-.03em}
+nav{display:flex;gap:4px}
+nav a{color:var(--ink2);text-decoration:none;font-weight:500;padding:6px 12px;border-radius:8px}
+nav a.on{color:var(--ink);background:#f3f4f6}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink2)}
+.who b{color:var(--ink);font-weight:600}
+.av{width:28px;height:28px;border-radius:50%;background:var(--blue-t);color:var(--blue);display:grid;place-items:center;font-weight:600;font-size:12px}
+main{display:flex;height:844px}
+.canvas{position:relative;flex:1;background:var(--bg) radial-gradient(circle,#d1d5db 1px,transparent 1.2px) 0 0/24px 24px}
+.brief{position:absolute;left:24px;top:24px;width:520px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 24px;box-shadow:0 1px 2px rgba(17,24,39,.04),0 4px 12px rgba(17,24,39,.04)}
+h1{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
+.meta{display:flex;align-items:center;gap:12px;margin:8px 0 14px;color:var(--ink3);font-size:13px;font-weight:500}
+.dots{display:flex;gap:4px}.dots i{width:18px;height:6px;border-radius:3px;background:var(--line)}
+.dots i.d{background:var(--green-dot)}.dots i.c{background:var(--blue)}
+.brief p{color:var(--ink2);font-size:14.5px;max-width:62ch}
+.node{position:absolute;background:#fff;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;box-shadow:0 1px 2px rgba(17,24,39,.05),0 2px 6px rgba(17,24,39,.04)}
+.node .ic{width:32px;height:32px;border-radius:8px;background:#f3f4f6;display:grid;place-items:center;color:var(--ink)}
+.node b{display:block;font-weight:600;font-size:14px;line-height:1.3}
+.node small{display:block;font-size:12px;color:var(--ink3)}
+.node.crit{border-color:var(--red);box-shadow:0 0 0 3px var(--red-t),0 2px 8px rgba(220,38,38,.12)}
+.node.crit .ic{background:var(--red-t);color:var(--red)}
+.load{margin-top:8px;height:6px;width:150px;border-radius:3px;background:var(--red-l);overflow:hidden}.load i{display:block;height:100%;width:100%;background:var(--red)}
+.badge{position:absolute;top:-11px;right:12px;background:var(--red);color:#fff;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
+.tag{position:absolute;font-size:12px;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink2)}
+.tag.r{color:var(--red);border-color:var(--red-l);background:var(--red-t)}
+.pieces{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 4px 16px rgba(17,24,39,.08)}
+.pc{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:10px;border:1px solid transparent}
+.pc .ic{width:30px;height:30px;border-radius:8px;background:#f3f4f6;display:grid;place-items:center}
+.pc b{display:block;font-weight:600;font-size:13px;line-height:1.2}.pc span{font-size:12px;color:var(--ink3)}
+.pc.hl{border-color:#bfdbfe;background:var(--blue-t)}.pc.hl .ic{background:#dbeafe;color:var(--blue)}
+.lbl{position:absolute;left:24px;bottom:96px;font-size:12px;color:var(--ink3);font-weight:500}
+aside{width:360px;border-left:1px solid var(--line);display:flex;flex-direction:column;padding:24px}
+aside h2{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.st{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 10px 3px 8px;border-radius:999px;background:var(--red-t);color:var(--red)}
+.pill .i{width:14px;height:14px}
+.sub{color:var(--ink3);font-size:13px;margin-bottom:20px}
+.goal{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.goal.f{border-color:var(--red-l);background:var(--red-t)}.goal.p{border-color:#bbf7d0;background:var(--green-t)}
+.gh{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:500;color:var(--ink2)}
+.gh .i{width:16px;height:16px}.f .gh .i{color:var(--red)}.p .gh .i{color:var(--green)}
+.gv{display:flex;align-items:baseline;justify-content:space-between;margin-top:4px}
+.gv .m{font-size:24px;font-weight:600;color:var(--ink)}
+.f .gv .m{color:var(--red)}
+.gv span{font-size:12px;color:var(--ink3)}.gv span .m{font-size:12px;font-weight:500;color:var(--ink2)}
+.why{font-size:13px;color:var(--ink2);margin:10px 0 0}
+.act{margin-top:auto}
+.hint{display:flex;gap:10px;background:var(--blue-t);border:1px solid #bfdbfe;border-radius:12px;padding:12px 14px;color:#1e3a8a;font-size:14px;margin-bottom:12px}
+.hint .i{color:var(--blue);margin-top:2px}.hint b{font-weight:600}
+.btns{display:flex;gap:8px}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:10px;font:600 14px Inter,sans-serif;border:1px solid var(--line2);background:#fff;color:var(--ink)}
+.btn .i{width:16px;height:16px}
+.btn.pri{flex:1.4;background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 1px 2px rgba(37,99,235,.3),0 4px 10px rgba(37,99,235,.2)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="lb" viewBox="0 0 24 24"><path d="M16 3h5v5M8 3H3v5M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3M15 9l6-6"/></symbol>
+<symbol id="srv" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+<symbol id="db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/></symbol>
+<symbol id="zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+<symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M15.1 14c.2-1 .7-1.7 1.4-2.5A6 6 0 1 0 6 8c0 1.3.5 2.6 1.5 3.5.8.8 1.3 1.5 1.5 2.5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9V3z"/></symbol>
+<symbol id="redo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+</defs></svg>
+<header>
+  <span class="logo">gargalo</span>
+  <nav><a class="on" href="#">Carreira</a><a href="#">Modo livre</a><a href="#">Desafio do dia</a><a href="#">Oficina</a><a href="#">Perfil</a></nav>
+  <div class="who"><span class="av">E</span><b>Estagiário</b> · <span class="m">120 XP</span></div>
+</header>
+<main>
+<section class="canvas">
+  <div class="brief">
+    <h1>O banco não aguenta</h1>
+    <div class="meta"><span>Empresa 1 · Startup</span><span class="dots"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i></span><span>Fase 3 de 7</span></div>
+    <p>O tráfego subiu para <span class="m">1.800 req/s</span> e quase tudo é leitura. O banco aguenta <span class="m">1.000 req/s</span> e custa caro. Encontre outro jeito de responder as leituras.</p>
+  </div>
+  <svg width="1080" height="844" style="position:absolute;inset:0" fill="none" stroke-width="2" stroke-linecap="round">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l10 5-10 5z" fill="#9ca3af"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l10 5-10 5z" fill="#dc2626"/></marker></defs>
+    <path d="M214 450H274" stroke="#9ca3af" marker-end="url(#a)"/>
+    <path d="M434 450C470 450 470 370 506 370M434 450C470 450 470 530 506 530" stroke="#9ca3af" marker-end="url(#a)"/>
+    <path d="M664 370C710 370 710 450 756 450M664 530C710 530 710 450 756 450" stroke="#dc2626" stroke-width="2.5" marker-end="url(#ar)"/>
+  </svg>
+  <span class="tag m" style="left:212px;top:420px">1.800</span>
+  <span class="tag m" style="left:452px;top:382px">900</span>
+  <span class="tag m" style="left:452px;top:504px">900</span>
+  <span class="tag r m" style="left:624px;top:439px">1.620 req/s</span>
+  <div class="node" style="left:48px;top:420px;width:166px"><span class="ic"><svg class="i"><use href="#users"/></svg></span><div><b>Usuários</b><small><span class="m">1.800</span> req/s</small></div></div>
+  <div class="node" style="left:276px;top:420px;width:158px"><span class="ic"><svg class="i"><use href="#lb"/></svg></span><div><b>Load Balancer</b><small class="m">$20/mês</small></div></div>
+  <div class="node" style="left:508px;top:340px;width:156px"><span class="ic"><svg class="i"><use href="#srv"/></svg></span><div><b>Servidor</b><small class="m">$50/mês</small></div></div>
+  <div class="node" style="left:508px;top:500px;width:156px"><span class="ic"><svg class="i"><use href="#srv"/></svg></span><div><b>Servidor</b><small class="m">$50/mês</small></div></div>
+  <div class="node crit" style="left:758px;top:404px;width:228px"><span class="badge">Saturado</span><span class="ic"><svg class="i"><use href="#db"/></svg></span><div><b>Banco de dados</b><small><span class="m" style="color:var(--red);font-weight:600">1.620</span> <span class="m">/ 1.000 req/s</span></small><div class="load"><i></i></div></div></div>
+  <span class="lbl">Arraste uma peça para o canvas</span>
+  <div class="pieces">
+    <div class="pc"><span class="ic"><svg class="i"><use href="#globe"/></svg></span><div><b>CDN</b><span class="m">$25</span></div></div>
+    <div class="pc"><span class="ic"><svg class="i"><use href="#lb"/></svg></span><div><b>Load Balancer</b><span class="m">$20</span></div></div>
+    <div class="pc"><span class="ic"><svg class="i"><use href="#srv"/></svg></span><div><b>Servidor</b><span class="m">$50</span></div></div>
+    <div class="pc hl"><span class="ic"><svg class="i"><use href="#zap"/></svg></span><div><b>Cache</b><span class="m">$30</span></div></div>
+    <div class="pc"><span class="ic"><svg class="i"><use href="#db"/></svg></span><div><b>Banco de dados</b><span class="m">$120</span></div></div>
+  </div>
+</section>
+<aside>
+  <div class="st"><h2>Resultado da simulação</h2><span class="pill"><svg class="i"><use href="#x"/></svg>Não passou</span></div>
+  <p class="sub">2 de 3 metas falharam</p>
+  <div class="goal f"><div class="gh">Disponibilidade<svg class="i"><use href="#x"/></svg></div><div class="gv"><span class="m">94,2%</span><span>meta <span class="m">≥ 99%</span></span></div></div>
+  <div class="goal f"><div class="gh">Latência p99<svg class="i"><use href="#x"/></svg></div><div class="gv"><span class="m">1.240 ms</span><span>meta <span class="m">≤ 330 ms</span></span></div></div>
+  <div class="goal p"><div class="gh">Custo<svg class="i"><use href="#ok"/></svg></div><div class="gv"><span class="m">$240/mês</span><span>meta <span class="m">≤ $550</span></span></div></div>
+  <p class="why">O banco recebeu <span class="m">1.620 req/s</span> e aguenta <span class="m">1.000</span>. As leituras ficam na fila e a latência dispara.</p>
+  <div class="act">
+    <div class="hint"><svg class="i"><use href="#bulb"/></svg><span><b>Faça agora:</b> coloque um Cache entre os servidores e o banco.</span></div>
+    <div class="btns"><button class="btn"><svg class="i"><use href="#redo"/></svg>Recomeçar fase</button><button class="btn pri"><svg class="i"><use href="#play"/></svg>Rodar simulação</button></div>
+  </div>
+</aside>
+</main>
+</body></html>
