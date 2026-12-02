@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { docsFor } from './docs'
 
-const HOSTS = ['hono.dev', 'developer.mozilla.org', 'www.postgresql.org', 'zod.dev', 'www.rfc-editor.org']
+const HOSTS = ['hono.dev', 'expressjs.com', 'developer.mozilla.org', 'www.postgresql.org', 'zod.dev', 'www.rfc-editor.org']
 
 describe('official docs links', () => {
   for (const framework of ['hono', 'fetch'] as const) {

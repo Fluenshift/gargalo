@@ -303,6 +303,70 @@ const deBase64url = (parte: string) => Uint8Array.from(atob(parte.replace(/-/g, 
   },
 ]
 
+/** Hono next to Express (#188): the same route in both, and where they differ. Express never runs in the game. */
+export const EXPRESS_DOCS: DocSection = {
+  title: 'Do Hono para o Express',
+  entries: [
+    {
+      id: 'express-rota',
+      url: 'https://expressjs.com/en/guide/routing.html',
+      title: 'A mesma rota nos dois',
+      text: 'O Express é o framework de Node mais usado, e você vai encontrá-lo em muito código de backend. A rota é quase igual: muda o que o handler recebe e como ele responde. Aqui o Express só aparece para comparar; ele não roda no jogo.',
+      code: String.raw`// Hono
+app.get('/produtos/:id', async (c) => {
+  const id = Number(c.req.param('id'))
+  const produto = await buscar(c.env.db, id)
+  if (!produto) return c.json({ title: 'Não encontrado', status: 404 }, 404)
+  return c.json(produto)
+})
+
+// Express
+app.get('/produtos/:id', async (req, res) => {
+  const id = Number(req.params.id)
+  const produto = await buscar(db, id)
+  if (!produto) return res.status(404).json({ title: 'Não encontrado', status: 404 })
+  res.json(produto)
+})`,
+    },
+    {
+      id: 'express-req-res',
+      url: 'https://expressjs.com/en/api.html#res',
+      title: 'Diferença 1: req e res mutáveis',
+      text: 'No Hono o handler devolve a resposta (return c.json(…)), no mesmo formato Request → Response do fetch puro. No Express o handler recebe req e res, que são objetos mutáveis: você chama res.status(…).json(…) para mandar a resposta e não precisa devolver nada. Esquecer de chamar res.json deixa a requisição pendurada, sem resposta. O db também muda de lugar: no Hono vem em c.env, no Express é uma variável que você importa.',
+    },
+    {
+      id: 'express-middleware',
+      url: 'https://expressjs.com/en/guide/writing-middleware.html',
+      title: 'Diferença 2: middleware',
+      text: 'Nos dois o middleware roda antes da rota e decide se a requisição segue. No Hono ele é async (c, next) e quem chama await next() pode mexer na resposta depois. No Express é (req, res, next) e next() só passa a vez, sem esperar a rota terminar.',
+      code: String.raw`// Hono
+app.use(async (c, next) => {
+  await next()
+  console.log(c.req.method, c.res.status)
+})
+
+// Express
+app.use((req, res, next) => {
+  res.on('finish', () => console.log(req.method, res.statusCode))
+  next()
+})`,
+    },
+    {
+      id: 'express-erro',
+      url: 'https://expressjs.com/en/guide/error-handling.html',
+      title: 'Diferença 3: erro',
+      text: 'No Hono, app.onError trata o erro lançado e devolve uma resposta. No Express o tratador é um middleware com quatro argumentos (err, req, res, next), registrado depois das rotas; o Express 5 manda para ele o erro de handlers async sozinho.',
+      code: String.raw`// Hono
+app.onError((err, c) => c.json({ title: 'Erro interno', status: 500 }, 500))
+
+// Express
+app.use((err, req, res, next) => {
+  res.status(500).json({ title: 'Erro interno', status: 500 })
+})`,
+    },
+  ],
+}
+
 /** The API's error format and thrown errors: plain TypeScript, the same in both frameworks. */
 export const ERROS_DOCS: DocSection = {
   title: 'Erros da API',
@@ -811,4 +875,11 @@ const segundos = (agora.getTime() - balde.atualizado_em.getTime()) / 1000`,
 }
 
 /** The reference beside the editor: the framework's sections, the API's errors, then the Env. */
-export const docsFor = (framework: Framework): DocSection[] => [...(framework === 'hono' ? HONO : FETCH), ERROS_DOCS, ENV_DOCS, ...PROJETO_DOCS, LIMITE_DOCS]
+export const docsFor = (framework: Framework): DocSection[] => [
+  ...(framework === 'hono' ? HONO : FETCH),
+  ERROS_DOCS,
+  ENV_DOCS,
+  EXPRESS_DOCS,
+  ...PROJETO_DOCS,
+  LIMITE_DOCS,
+]
