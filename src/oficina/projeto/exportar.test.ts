@@ -90,7 +90,17 @@ describe('exportFiles on the e-commerce reference project', () => {
       expect(readme, section).toContain(section)
     expect(readme).toContain('`GET /produtos/{id}`')
     expect(readme).toContain('Health check (3 de 3 estrelas)')
-    expect(readme).toContain('gh repo create minha-api-de-pedidos --public --source . --push')
+    expect(readme).toContain('https://github.com/new')
+    const commands = [
+      'git init',
+      'git add .',
+      'git commit -m',
+      'git remote add origin https://github.com/<seu-usuario>/<nome-do-repo>.git',
+      'git push -u origin main',
+    ]
+    const at = commands.map((c) => readme.indexOf(c))
+    expect(at.every((i) => i > 0)).toBe(true)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
     expect(readme).toContain('SQL parametrizado')
   })
 
@@ -123,6 +133,7 @@ describe('exportFiles on the e-commerce reference project', () => {
 
   it('zips and unzips to the same files', () => {
     expect(unzip(zip(files))).toEqual(files)
+    expect(unzip(zip(files))['README.md']).toContain('git push -u origin main')
   })
 })
 
