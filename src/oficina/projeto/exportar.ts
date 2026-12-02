@@ -103,7 +103,7 @@ function practices(stage: Stage, stars: number, files: Record<string, string>): 
     .map((ref) => info(ref.id).title)
 }
 
-function readme(project: Project, ctx: ExportContext, slug: string, done: Stage[]): string {
+function readme(project: Project, ctx: ExportContext, done: Stage[]): string {
   const operations = Object.entries(ctx.openapi.paths).flatMap(([path, methods]) => Object.keys(methods).map((m) => `- \`${m.toUpperCase()} ${path}\``))
   const stars = (s: Stage) => ctx.results[stageResultId(ctx.course.id, s.id)]?.stars ?? 0
   const met = done.flatMap((s) => practices(s, stars(s), project.files).map((p) => `- ${p} (${s.title})`))
@@ -158,12 +158,26 @@ function readme(project: Project, ctx: ExportContext, slug: string, done: Stage[
     '',
     '## Publicar no GitHub',
     '',
+    'Sem token nem login no navegador: o Gargalo não mexe na sua conta. Você cria o repositório e sobe o código pelo terminal, dentro desta pasta.',
+    '',
+    '1. Em https://github.com/new, crie um repositório **vazio**: dê o nome, escolha Público ou Privado e **não** marque README, .gitignore nem licença (este projeto já tem). Veja [Criar um repositório](https://docs.github.com/pt/repositories/creating-and-managing-repositories/creating-a-new-repository).',
+    '2. Rode os comandos, trocando `<seu-usuario>` e `<nome-do-repo>` pelos do repositório que você criou:',
+    '',
     '```sh',
     'git init',
     'git add .',
     'git commit -m "Primeira versão"',
-    `gh repo create ${slug} --public --source . --push`,
+    'git branch -M main',
+    'git remote add origin https://github.com/<seu-usuario>/<nome-do-repo>.git',
+    'git push -u origin main',
     '```',
+    '',
+    '- `git init` transforma esta pasta num repositório Git ([docs](https://git-scm.com/book/pt-br/v2/Fundamentos-do-Git-Obtendo-um-Reposit%c3%b3rio-Git)).',
+    '- `git add .` separa todos os arquivos para o próximo commit; o `.gitignore` deixa de fora `node_modules` e `.dados` ([docs](https://git-scm.com/book/pt-br/v2/Fundamentos-do-Git-Gravando-Altera%c3%a7%c3%b5es-no-Reposit%c3%b3rio)).',
+    '- `git commit` grava essa primeira versão no histórico, com a mensagem entre aspas ([docs](https://git-scm.com/book/pt-br/v2/Fundamentos-do-Git-Gravando-Altera%c3%a7%c3%b5es-no-Reposit%c3%b3rio)).',
+    '- `git branch -M main` dá à branch o nome `main`, que o GitHub espera ([docs](https://docs.github.com/pt/get-started/git-basics/managing-remote-repositories)).',
+    '- `git remote add origin` diz ao Git qual é o endereço do repositório no GitHub ([docs](https://docs.github.com/pt/get-started/git-basics/managing-remote-repositories)).',
+    '- `git push -u origin main` envia o commit para o GitHub; o terminal pede seu login do GitHub na primeira vez ([docs](https://docs.github.com/pt/get-started/using-git/pushing-commits-to-a-remote-repository)).',
     '',
   ].join('\n')
 }
@@ -188,6 +202,6 @@ export function exportFiles(project: Project, ctx: ExportContext): Record<string
     'tests/suporte.ts': SUPORTE,
     ...tests,
     'openapi.json': stringify(ctx.openapi) + '\n',
-    'README.md': readme(project, ctx, slug, done),
+    'README.md': readme(project, ctx, done),
   }
 }
