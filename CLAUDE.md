@@ -20,7 +20,7 @@ A change is done when `pnpm run lint && pnpm run test:coverage && pnpm run build
 ## Product voice
 
 - UI copy is Brazilian Portuguese, sentence case, plain verbs. Code, identifiers and comments are English, except code the player sees (Oficina starters, reference solutions, doc examples), which is Portuguese, names and comments alike.
-- The look is a transit map on cool paper (graphite at night): serif headings at weight 400, mono for everything else, 1px hairlines, pill controls, no shadows; line icons in `src/KindIcon.tsx` (24×24, stroke 1.5). Each colour has one meaning: cobalt is the single primary action, each company has a line colour (`data-company`), green/amber/red are load state, and code is syntax-coloured in the Oficina. Read `DESIGN.md` before any visual change; tokens live on `:root` in `src/App.css`.
+- The look is a distribution centre (#183): pale concrete floor, paper labels with ink edges, a dark top bar with a hazard stripe; condensed sans titles (Barlow Condensed 700), sans body (Barlow), mono only for numbers and code (JetBrains Mono); 3px corners, a short shadow only on what floats over the floor; line icons in `src/KindIcon.tsx` (24×24, stroke 1.5). Each colour has one meaning: safety yellow is the single primary action and where the player is, each company has a line colour (`data-company`), green/amber/red are load state, and code is syntax-coloured in the Oficina. Read `DESIGN.md` before any visual change; tokens live on `:root` in `src/App.css`.
 - The game teaches: a new mechanic arrives with its concept and tradeoffs in `src/concepts.ts`, and what the player learns should change something in the simulation.
 
 ## Dependencies
