@@ -164,6 +164,31 @@ rotas.post('/', registrar, async (c) => …) // só esta rota`,
       },
     ],
   },
+  {
+    title: 'Hono: JWT',
+    entries: [
+      {
+        id: 'hono-jwt',
+        url: 'https://hono.dev/docs/helpers/jwt',
+        title: 'sign e verify (hono/jwt)',
+        text: "sign(dados, segredo, 'HS256') devolve o JWT pronto. verify(token, segredo, 'HS256') confere a assinatura e o exp e devolve os dados; se algo falha, lança um erro, e o name dele diz o quê: JwtTokenExpired quando o exp já passou. O 'HS256' é obrigatório no verify: é o único algoritmo que ele aceita.",
+        code: String.raw`import { sign, verify } from 'hono/jwt'
+
+const token = await sign({ sub: '7', exp: Math.floor(Date.now() / 1000) + 60 }, SEGREDO, 'HS256')
+const dados = await verify(token, SEGREDO, 'HS256') // { sub: '7', exp: … } ou lança`,
+      },
+      {
+        id: 'hono-jwt-middleware',
+        url: 'https://hono.dev/docs/middleware/builtin/jwt',
+        title: 'O middleware jwt()',
+        text: "O Hono também tem um middleware pronto que confere o token antes da rota e guarda os dados em c.get('jwtPayload'). Ele responde o 401 em texto puro, sem dizer se o token venceu; por isso o curso confere com verify, num exigirLogin seu, e responde em problem+json.",
+        code: String.raw`import { jwt } from 'hono/jwt'
+
+app.use('/eu/*', jwt({ secret: SEGREDO, alg: 'HS256' }))
+app.get('/eu', (c) => c.json(c.get('jwtPayload')))`,
+      },
+    ],
+  },
 ]
 
 const FETCH: DocSection[] = [
@@ -250,6 +275,29 @@ return Response.json({ title: 'Rota não encontrada', status: 404 }, { status: 4
         code: String.raw`// '/produtos/7'.split('/') é ['', 'produtos', '7']
 const [, recurso, id] = new URL(req.url).pathname.split('/')
 if (recurso === 'produtos') return await produtos(req, env, id)`,
+      },
+    ],
+  },
+  {
+    title: 'fetch puro: JWT com crypto.subtle',
+    entries: [
+      {
+        id: 'subtle-hmac',
+        url: 'https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign',
+        title: 'HMAC: crypto.subtle.sign e verify',
+        text: 'importKey transforma o segredo numa chave HMAC-SHA256. sign calcula a assinatura de um texto; verify diz se uma assinatura bate com o texto, sem você comparar bytes na mão. Tudo é assíncrono e trabalha com bytes: TextEncoder converte o texto.',
+        code: String.raw`const texto = new TextEncoder()
+const chave = await crypto.subtle.importKey('raw', texto.encode(SEGREDO), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
+const assinatura = await crypto.subtle.sign('HMAC', chave, texto.encode('cabecalho.dados'))
+const confere = await crypto.subtle.verify('HMAC', chave, assinatura, texto.encode('cabecalho.dados')) // true`,
+      },
+      {
+        id: 'base64url',
+        url: 'https://www.rfc-editor.org/rfc/rfc4648#section-5',
+        title: 'base64url',
+        text: 'O JWT usa base64url: o base64 de sempre, com - e _ no lugar de + e /, e sem o = do fim, para caber numa URL. btoa e atob fazem o base64; as trocas viram base64url e voltam.',
+        code: String.raw`const paraBase64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const deBase64url = (parte: string) => Uint8Array.from(atob(parte.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))`,
       },
     ],
   },
@@ -657,6 +705,45 @@ const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', s
         text: 'dados.assinatura: os dados (quem é, validade) em base64 e o HMAC deles com um segredo só do servidor. Quem altera os dados não sabe refazer a assinatura. Para conferir, refaça a assinatura e compare; depois confira a validade.',
         code: String.raw`const dados = btoa(JSON.stringify({ sub: 1, exp: Date.now() + 3_600_000 }))
 const token = dados + '.' + (await assinar(dados)) // enviado em Authorization: Bearer <token>`,
+      },
+      {
+        id: 'jwt',
+        url: 'https://www.rfc-editor.org/rfc/rfc7519',
+        title: 'JWT (JSON Web Token)',
+        text: 'Um token assinado num formato padrão: cabeçalho.dados.assinatura, cada parte em base64url. Os dados (claims) dizem quem é (sub, em texto) e até quando vale (exp, em segundos desde 1970). Qualquer um lê os dados; só quem tem o segredo assina. Nunca ponha senha neles.',
+        code: String.raw`// cabeçalho: { "alg": "HS256", "typ": "JWT" }
+// dados:     { "sub": "7", "exp": 1767225600 }
+// assinatura: HMAC-SHA256 de "cabeçalho.dados" com o segredo
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwiZXhwIjoxNzY3MjI1NjAwfQ.…`,
+      },
+      {
+        id: 'senha-helper',
+        title: 'src/senha.ts: confereSenha',
+        text: 'Vem pronto com o curso. confereSenha(senha, guardado) refaz o hash PBKDF2 da senha digitada com o sal guardado e diz se bate. O hash em si é assunto do curso do E-commerce.',
+        code: String.raw`if (!(await confereSenha(senha, usuario.senha_hash))) throw new ErroHttp(401, 'Credenciais inválidas')`,
+      },
+      {
+        id: 'refresh-token',
+        url: 'https://www.rfc-editor.org/rfc/rfc6749#section-1.5',
+        title: 'Refresh token e rotação',
+        text: 'O access token vence rápido; o refresh token vive dias e só serve para pedir um par novo, sem a senha. Na rotação, cada refresh token vale uma vez: o servidor o apaga ao usar e devolve outro, e quem roubou o antigo fica com um token morto.',
+        code: String.raw`POST /refresh  { "refresh_token": "r1" }  -> 200 { access_token, refresh_token: "r2" }
+POST /refresh  { "refresh_token": "r1" }  -> 401 (r1 já foi usado)`,
+      },
+      {
+        id: 'random-uuid',
+        url: 'https://developer.mozilla.org/en-US/docs/Web/API/Crypto/randomUUID',
+        title: 'crypto.randomUUID()',
+        text: 'Um identificador aleatório de 122 bits, gerado por um gerador criptográfico: impossível de adivinhar. Serve de token opaco, que o banco conhece e o cliente só guarda.',
+        code: String.raw`const token = crypto.randomUUID() // '3b241101-e2bb-4255-8caf-4136c566a962'`,
+      },
+      {
+        id: 'delete-returning',
+        url: 'https://www.postgresql.org/docs/current/sql-delete.html',
+        title: 'DELETE … RETURNING',
+        text: 'Apaga e devolve as linhas apagadas numa consulta só. Para gastar algo uma vez só (um convite, um refresh token), apague com WHERE e veja se voltou linha: duas requisições com o mesmo valor não apagam a mesma linha duas vezes.',
+        code: String.raw`const [linha] = await db.query('DELETE FROM convites WHERE codigo = $1 RETURNING email', [codigo])
+if (!linha) throw new ErroHttp(401, 'Convite inválido') // usado, vencido ou inventado`,
       },
     ],
   },

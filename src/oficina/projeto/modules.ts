@@ -2,12 +2,13 @@
 
 import * as hono from 'hono'
 import * as honoHttpException from 'hono/http-exception'
+import * as honoJwt from 'hono/jwt'
 import { transform } from 'sucrase'
 import * as zod from 'zod'
 import type { Db } from '../exercise'
 
 /** The only packages a project can import, bundled into the Oficina worker. */
-export const PACKAGES: Record<string, unknown> = { hono, 'hono/http-exception': honoHttpException, zod }
+export const PACKAGES: Record<string, unknown> = { hono, 'hono/http-exception': honoHttpException, 'hono/jwt': honoJwt, zod }
 
 export const ENTRY = 'src/index.ts'
 // Stack frames of project code read `projeto://<path>:<line>` (matched in locate), so errors point at the file and line.
