@@ -140,7 +140,8 @@ function compareResponse(res: CapturedResponse | undefined, expect: ExpectedResp
   if (res.status !== expect.status) return { message: 'Status diferente do esperado.', expected: expect.status, received: res.status }
   for (const [name, value] of Object.entries(expect.headers ?? {})) {
     const got = res.headers[name.toLowerCase()] ?? null
-    if (got !== value) return { message: `Cabeçalho ${name} diferente do esperado.`, expected: value, received: got }
+    if (Array.isArray(value) ? !value.includes(got ?? '') : got !== value)
+      return { message: `Cabeçalho ${name} diferente do esperado.`, expected: value, received: got }
   }
   if (expect.body !== undefined && !matches(expect.body, res.body))
     return { message: 'Corpo da resposta diferente do esperado.', expected: expect.body, received: res.body }

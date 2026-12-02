@@ -52,6 +52,13 @@ describe('executeTests', () => {
     expect(notResponse).toMatchObject({ passed: false, message: 'O handler precisa devolver um Response.' })
   })
 
+  it('accepts any value of a header list, and only those', async () => {
+    const wait = (s: string) => `export default async () => new Response('', { status: 429, headers: { 'retry-after': '${s}' } })`
+    const test: TestCase = { name: 'espera', requests: [{ request: { path: '/' }, expect: { status: 429, headers: { 'Retry-After': ['12', '11'] } } }] }
+    expect((await run(wait('11'), [test]))[0].passed).toBe(true)
+    expect((await run(wait('10'), [test]))[0]).toMatchObject({ passed: false, expected: ['12', '11'], received: '10' })
+  })
+
   it('reports an error thrown by the handler with its line', async () => {
     const code = `export default async function handler(req: Request): Promise<Response> {
   const user: { name?: string } = {}

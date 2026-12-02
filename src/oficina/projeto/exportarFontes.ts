@@ -190,8 +190,8 @@ export interface Pedido {
 }
 export interface Passo {
   request: Pedido
-  /** absent: keys the body must not have, at any depth. maxQueries: the most queries the request may make. */
-  expect?: { status: number; headers?: Record<string, string>; body?: unknown; absent?: string[]; maxQueries?: number }
+  /** headers: a list accepts any of its values. absent: keys the body must not have, at any depth. maxQueries: the most queries the request may make. */
+  expect?: { status: number; headers?: Record<string, string | string[]>; body?: unknown; absent?: string[]; maxQueries?: number }
   /** Name to where its value is in the response: status, header.<name> or body.<path>. Later steps use it as {{name}}. */
   save?: Record<string, string>
 }
@@ -301,7 +301,7 @@ export async function rodar(banco: Banco, caso: Caso) {
     if (esperado) {
       const onde = 'Requisição ' + (i + 1) + ' (' + (passo.request.method ?? 'GET') + ' ' + passo.request.path + '): '
       expect(res.status, onde + 'status ' + JSON.stringify(res.body)).toBe(esperado.status)
-      for (const [nome, valor] of Object.entries(esperado.headers ?? {})) expect(res.headers[nome.toLowerCase()] ?? null, onde + 'cabeçalho ' + nome).toBe(valor)
+      for (const [nome, valor] of Object.entries(esperado.headers ?? {})) expect([valor].flat(), onde + 'cabeçalho ' + nome).toContain(res.headers[nome.toLowerCase()] ?? null)
       if (esperado.body !== undefined) expect(casa(esperado.body, res.body), onde + 'corpo diferente do esperado. Esperado ' + JSON.stringify(esperado.body) + ', recebido ' + JSON.stringify(res.body)).toBe(true)
       const vazou = esperado.absent && chaveProibida(res.body, esperado.absent)
       expect(vazou, onde + 'a resposta traz o campo ' + vazou + ', que não pode sair').toBeFalsy()

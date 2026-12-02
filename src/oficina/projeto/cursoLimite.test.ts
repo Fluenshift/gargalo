@@ -70,6 +70,18 @@ describe('curso do projeto Rate limit', () => {
           60_000,
         )
       }
+      it('etapa 2 rajada: ler em JS e só descontar no SQL deixa as 8 passarem e falha', async () => {
+        const stage = cursoLimite.stages[1]
+        const files = { ...stage.reference[framework] }
+        const update = "'UPDATE baldes SET fichas = $2,"
+        expect(files['src/db/baldes.ts']).toContain(update)
+        files['src/limite.ts'] = files['src/limite.ts']
+          .replace('return db.transaction(async (tx) => {', 'return (async (tx) => {')
+          .replace('  })\n}', '  })(db)\n}')
+        files['src/db/baldes.ts'] = files['src/db/baldes.ts'].replace(update, "'UPDATE baldes SET fichas = fichas - 1 + 0 * $2,")
+        const r = await run({ id: 'curso', framework, files }, stage)
+        expect(failures(r).join('\n')).toContain('uma rajada de 8')
+      }, 60_000)
     })
   }
 })
