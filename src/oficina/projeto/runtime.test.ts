@@ -66,7 +66,7 @@ describe('loading a project', () => {
 
   it('blocks imports outside the project and the list, naming the import, the allowed packages, the file and the line', () => {
     const files = { 'src/index.ts': `import { Hono } from 'hono'\nimport fs from 'node:fs'\nexport default new Hono()` }
-    expect(() => loadApp(files)).toThrow('import "node:fs" não é permitido (em src/index.ts). Pacotes permitidos: hono, hono/http-exception, zod')
+    expect(() => loadApp(files)).toThrow('import "node:fs" não é permitido (em src/index.ts). Pacotes permitidos: hono, hono/http-exception, hono/jwt, zod')
     return expect(answer({ op: 'request', project: { id: 'p', framework: 'hono', files }, request: { path: '/' } }, dbs)).resolves.toMatchObject({
       reply: { error: { file: 'src/index.ts', line: 2 } },
     })

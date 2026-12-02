@@ -40,7 +40,7 @@ const RULES: Rule[] = [
     /import "([^"]+)" não é permitido/,
     (m) => ({
       title: 'Import bloqueado',
-      detail: `O pacote "${m[1]}" não existe aqui: só hono, hono/http-exception e zod, além dos arquivos do projeto.`,
+      detail: `O pacote "${m[1]}" não existe aqui: só hono, hono/http-exception, hono/jwt e zod, além dos arquivos do projeto.`,
       next: 'Troque pelo que a plataforma já tem (fetch, Request, Response, URL, crypto) ou importe um arquivo seu com ./ ou ../.',
     }),
   ],
