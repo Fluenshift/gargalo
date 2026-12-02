@@ -7,6 +7,10 @@ Protótipo descartável: esta branch nunca é mergeada. Cada proposta é um HTML
 | Tabuleiro | `tabuleiro.html` | A fase é uma trilha de casas com peão; cores de jogo de tabuleiro, uma faixa por empresa |
 | Centro de distribuição | `distribuicao.html` | Conexões são esteiras; os pacotes empilham na frente do gargalo |
 | Padrão da categoria | `padrao.html` | O visual limpo de app de aprendizado, para comparar |
+| Centro de distribuição com docas | `distribuicao-docas.html` | A B com a faixa de progresso do Tabuleiro, desenhada em vez de escrita: as fases da empresa são docas, os passos da fase ficam numa esteira, e o texto aparece ao passar o mouse |
+| Centro de distribuição, etiqueta | `distribuicao-etiqueta.html` | Sem faixa nova: empresa, docas e passos entram no topo da etiqueta de despacho, e o canvas fica com a altura toda |
+| Centro de distribuição, foco | `distribuicao-foco.html` | Dentro da fase, a barra preta troca o menu por "Carreira", docas e passos, só com ícones; o nome e o estado de cada um aparecem ao passar o mouse |
+| Centro de distribuição nas cores de hoje | `distribuicao-cores-atuais.html` | A de docas sem o amarelo e preto: papel frio, cobalto só na ação principal e as cores de carga do jogo atual |
 
 As imagens estão em `screenshots/`, junto com as telas atuais (`atual-fase.png`, `atual-carreira.png`).
 

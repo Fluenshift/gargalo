@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>gargalo · fase 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#121417;--ink2:#4a5058;--floor:#eef0f2;--yellow:#ffc800;--kraft:#c9a678;--ok:#2b8a3e;--bad:#e03131;--paper:#fbfaf6;--rule:#c3c9cf}
+[data-company=startup]{--co:#2747d8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{background:var(--floor);color:var(--ink);font:400 15px/1.4 Barlow,sans-serif;position:relative}
+::selection{background:var(--yellow);color:var(--ink)}
+a,button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+/* top bar */
+.bar{position:absolute;left:0;top:0;width:1440px;height:56px;background:var(--ink);color:#e9ecef;display:flex;align-items:center;padding:0 28px;gap:36px}
+.hazard{position:absolute;left:0;top:56px;width:1440px;height:6px;background:repeating-linear-gradient(-45deg,var(--yellow) 0 9px,var(--ink) 9px 18px)}
+.brand{font:700 25px/1 "Barlow Condensed",sans-serif;color:#fff;letter-spacing:.01em}
+.bar nav{display:flex;gap:26px;font-weight:500}
+.bar nav a{text-decoration:none;color:#b8bec6;padding:18px 0 15px;border-bottom:3px solid transparent}
+.bar nav a[aria-current]{color:#fff;border-color:var(--yellow)}
+.bar nav a:hover{color:#fff}
+.who{margin-left:auto;color:#c9ced4;font-weight:500}.who .mono{color:var(--yellow)}
+/* canvas: the whole height, as in B */
+.canvas{position:absolute;left:0;top:62px;width:1080px;height:728px;background:var(--floor);
+ background-image:linear-gradient(#e3e6e9 1px,transparent 1px),linear-gradient(90deg,#e3e6e9 1px,transparent 1px);background-size:40px 40px}
+.canvas svg{position:absolute;inset:0}
+.brief{position:absolute;left:40px;top:28px;width:600px}
+.brief h1{font:700 38px/1.05 "Barlow Condensed",sans-serif;letter-spacing:-.005em;margin-bottom:12px}
+.brief p{max-width:60ch;color:#2a2e34}
+.node{position:absolute;width:170px;background:#fff;border:1.5px solid var(--ink);border-radius:3px;box-shadow:0 2px 6px rgba(18,20,23,.14)}
+.node h3{background:var(--ink);color:#fff;font:600 16px/1 "Barlow Condensed",sans-serif;padding:6px 10px;letter-spacing:.01em}
+.node dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;padding:7px 10px 8px;font-size:12.5px;color:var(--ink2);align-items:baseline}
+.node dd{text-align:right;color:var(--ink);font:500 13px "JetBrains Mono",monospace}
+.node.crit{border-color:var(--bad);background:#fff5f5;width:200px;box-shadow:0 3px 10px rgba(224,49,49,.22)}
+.node.crit h3{background:var(--bad);display:flex;justify-content:space-between}
+.node.crit h3 span{font:600 12px/1 Barlow,sans-serif;background:#fff;color:var(--bad);padding:2px 6px;border-radius:2px}
+.node.crit dd.hot{color:var(--bad);font-weight:700}
+/* pieces */
+.pieces{position:absolute;left:0;top:790px;width:1080px;height:110px;background:#e1e4e8;border-top:1px solid var(--rule);display:flex;align-items:center;gap:14px;padding:0 40px}
+.pieces h2{font:700 18px "Barlow Condensed",sans-serif;margin-right:10px}
+.piece{width:170px;background:#fff;border:1.5px solid var(--ink);border-radius:3px;cursor:grab;box-shadow:0 2px 4px rgba(18,20,23,.1)}
+.piece:hover{box-shadow:0 4px 10px rgba(18,20,23,.18)}
+.piece b{display:block;font:600 16px/1 "Barlow Condensed",sans-serif;padding:7px 10px;border-bottom:1px solid var(--ink)}
+.piece span{display:flex;justify-content:space-between;padding:6px 10px;font-size:12.5px;color:var(--ink2)}
+.piece span i{font:700 14px "JetBrains Mono",monospace;font-style:normal;color:var(--ink)}
+
+/* panel: the dispatch label also says where the player is.
+   Top: company and phase, like a label's sender block. Then the tracking of this phase. Then the result. */
+.panel{position:absolute;left:1080px;top:62px;width:360px;height:838px;background:#d9dde1;padding:22px;border-left:1px solid var(--rule)}
+.label{background:var(--paper);border:2px solid var(--ink);border-radius:3px;box-shadow:0 3px 10px rgba(18,20,23,.16)}
+.label :focus-visible{outline-color:var(--ink)}
+.route{padding:12px 16px;border-bottom:2px solid var(--ink)}
+.plate{display:inline-flex;align-items:center;gap:7px;background:var(--co);color:#fff;font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px 3px 3px;border-radius:2px}
+.plate b{display:grid;place-items:center;width:18px;height:18px;background:#fff;color:var(--co);border-radius:1px;font:700 12px/1 "JetBrains Mono",monospace}
+.docks{display:flex;justify-content:space-between;align-items:flex-end;list-style:none;margin-top:12px}
+.dk{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:default}
+.door{display:grid;place-items:center;width:30px;height:24px;border:1.5px solid var(--ink);border-bottom-width:3px;border-radius:2px 2px 0 0;background:repeating-linear-gradient(#e6e9ec 0 3px,#a3aab2 3px 4.5px)}
+.door svg{width:14px;height:14px}
+.dk small{font:500 10.5px/1 "JetBrains Mono",monospace;color:var(--ink2)}
+.dk.done .door{background:#fff;box-shadow:inset 0 4px 0 #a3aab2}
+.dk.done .door path{fill:none;stroke:var(--ok);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.dk.now .door{background:var(--yellow);outline:2px solid var(--ink);outline-offset:2px}
+.dk.now small{color:var(--ink);font-weight:700}
+.dk.boss .door{width:36px;height:28px;background:repeating-linear-gradient(#4a5058 0 3px,var(--ink) 3px 4.5px)}
+.trk{padding:24px 16px 12px;border-bottom:2px solid var(--ink)}
+.steps{display:flex;align-items:flex-start;list-style:none}
+.st{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;width:38px;cursor:default}
+.box{position:relative;display:grid;place-items:center;width:100%;height:34px;background:#fff;border:2px solid var(--ink);border-radius:3px;transition:transform .12s}
+.st:hover .box{transform:translateY(-2px)}
+.box>svg{width:19px;height:19px;fill:none;stroke:var(--ink);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.lab{font:600 11.5px/1 "Barlow Condensed",sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);white-space:nowrap}
+.badge{position:absolute;top:-8px;right:-8px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;border:2px solid var(--paper)}
+.badge svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.badge.ok{background:var(--ok)}.badge.no{background:var(--bad)}.badge.lk{background:#8e959d}
+.st.next .box{background:var(--yellow)}
+.st.next .lab{color:var(--ink);font-weight:700}
+.st.fail .box{border-color:var(--bad);background:#fff5f5}
+.st.fail .box>svg{stroke:var(--bad)}
+.st.fail .lab{color:#c92a2a}
+.st.lock .box{background:transparent;border-style:dashed;border-color:#9aa1a9}
+.st.lock .box>svg{stroke:#8e959d}
+.st.lock .lab{color:#8e959d}
+.belt{position:relative;flex:1;height:12px;margin-top:11px;background:repeating-linear-gradient(90deg,#8e959d 0 1.5px,#bcc2c9 1.5px 8px)}
+.belt.jam{background:repeating-linear-gradient(90deg,var(--bad) 0 1.5px,#f2c7c7 1.5px 8px)}
+.ret{position:absolute;left:-19px;right:-19px;top:-26px;height:9px;border:2px dashed var(--ink);border-bottom:0;border-radius:8px 8px 0 0}
+.ret svg{position:absolute;left:-4px;bottom:-6px;width:10px;height:6px}
+.jam svg{position:absolute;left:3px;top:-8px;width:36px;height:20px}
+@media (prefers-reduced-motion:no-preference){.st.next .box{animation:nudge 1.8s ease-in-out infinite}}
+@keyframes nudge{0%,100%{box-shadow:0 0 0 0 rgba(255,200,0,0)}50%{box-shadow:0 0 0 6px rgba(255,200,0,.4)}}
+[data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 9px);transform:translateX(-50%);z-index:20;background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;padding:6px 9px;font:500 13px/1.3 Barlow,sans-serif;letter-spacing:0;text-transform:none;color:var(--ink);white-space:nowrap;box-shadow:0 3px 10px rgba(18,20,23,.16);pointer-events:none}
+.dk[data-tip]::after,.st.lock[data-tip]::after{left:auto!important;right:-6px;transform:none!important}
+.lh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:2px solid var(--ink)}
+.lh h2{font:700 22px/1 "Barlow Condensed",sans-serif}
+.stamp{font:700 15px/1 "Barlow Condensed",sans-serif;color:var(--bad);border:2px solid var(--bad);padding:4px 8px;border-radius:2px}
+.row{padding:12px 16px 13px;border-bottom:1px solid var(--ink)}
+.row:last-child{border-bottom:0}
+.cap{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--ink2)}
+.mark{display:flex;align-items:center;gap:5px;font-weight:600}
+.mark svg{width:16px;height:16px}
+.val{font:700 36px/1.1 "JetBrains Mono",monospace;letter-spacing:-.02em;margin-top:2px}
+.val small{font-size:16px;font-weight:500;letter-spacing:0}
+.meta{font-size:13px;color:var(--ink2)}
+.fail .val,.fail .mark{color:var(--bad)}.pass .val,.pass .mark{color:var(--ok)}
+.hint{margin-top:20px;background:#fff;border:1.5px solid var(--ink);border-radius:3px;padding:12px 14px;font-size:15px;line-height:1.4}
+.hint strong{font-weight:600}
+.actions{display:flex;gap:10px;margin-top:12px}
+.btn{flex:1;height:46px;border-radius:3px;font-weight:600;font-size:15px;cursor:pointer}
+.sec{background:transparent;border:1.5px solid var(--ink)}
+.sec:hover{background:#fff}
+.pri{background:var(--yellow);border:1.5px solid var(--ink);color:var(--ink)}
+.pri:hover{background:#ffd633}
+</style>
+</head>
+<body>
+<header class="bar">
+ <span class="brand">gargalo</span>
+ <nav><a href="#" aria-current="page">Carreira</a><a href="#">Modo livre</a><a href="#">Desafio do dia</a><a href="#">Oficina</a><a href="#">Perfil</a></nav>
+ <span class="who">Estagiário · <span class="mono">120</span> XP</span>
+</header>
+<div class="hazard"></div>
+
+<main class="canvas">
+ <svg width="1080" height="728" viewBox="0 0 1080 728" aria-hidden="true">
+  <defs>
+   <g id="p"><rect width="10" height="10" rx="1.5" fill="#c9a678" stroke="#8a6d45" stroke-width=".8"/><rect x="2" y="3" width="6" height="1.4" fill="#fbfaf6"/></g>
+   <g id="q"><rect width="10" height="10" rx="1.5" fill="#e9a99f" stroke="#e03131" stroke-width=".9"/><rect x="2" y="3" width="6" height="1.4" fill="#fff5f5"/></g>
+  </defs>
+  <g fill="none" stroke-width="18" stroke-linejoin="round">
+   <path stroke="#bcc2c9" d="M180 380H250M420 380H460V290H500M460 380V470H500M670 290H730V380M670 470H730V380"/>
+   <path stroke="#8e959d" stroke-dasharray="1.5 7" d="M180 380H250M420 380H460V290H500M460 380V470H500M670 290H730V380M670 470H730V380"/>
+   <path stroke="#f2c7c7" d="M721 380H860"/>
+   <path stroke="#e03131" stroke-dasharray="1.5 7" d="M721 380H860"/>
+  </g>
+  <use href="#p" x="186" y="375"/><use href="#p" x="199" y="375"/><use href="#p" x="212" y="375"/><use href="#p" x="225" y="375"/><use href="#p" x="238" y="375"/>
+  <use href="#p" x="434" y="375"/><use href="#p" x="455" y="345"/><use href="#p" x="455" y="320"/><use href="#p" x="476" y="285"/>
+  <use href="#p" x="455" y="405"/><use href="#p" x="455" y="430"/><use href="#p" x="476" y="465"/>
+  <use href="#p" x="684" y="285"/><use href="#p" x="706" y="285"/><use href="#p" x="725" y="312"/><use href="#p" x="725" y="336"/>
+  <use href="#p" x="684" y="465"/><use href="#p" x="706" y="465"/><use href="#p" x="725" y="438"/><use href="#p" x="725" y="414"/>
+  <use href="#q" x="742" y="375"/><use href="#q" x="755" y="375"/><use href="#q" x="768" y="375"/><use href="#q" x="781" y="375"/><use href="#q" x="794" y="375"/><use href="#q" x="807" y="375"/><use href="#q" x="820" y="375"/><use href="#q" x="833" y="375"/><use href="#q" x="846" y="375"/>
+  <use href="#q" x="774" y="364"/><use href="#q" x="787" y="364"/><use href="#q" x="800" y="364"/><use href="#q" x="813" y="364"/><use href="#q" x="826" y="364"/><use href="#q" x="839" y="364"/>
+  <use href="#q" x="793" y="353"/><use href="#q" x="806" y="353"/><use href="#q" x="819" y="353"/><use href="#q" x="832" y="353"/>
+  <use href="#q" x="812" y="342"/><use href="#q" x="825" y="342"/><use href="#q" x="819" y="331"/>
+  <text x="760" y="410" fill="#c92a2a" font-family="Barlow" font-weight="600" font-size="13">fila: <tspan font-family="JetBrains Mono" font-weight="700">620 req/s</tspan></text>
+  <text x="760" y="426" fill="#c92a2a" font-family="Barlow" font-weight="500" font-size="13">acima da capacidade</text>
+ </svg>
+
+ <section class="brief">
+  <h1>O banco não aguenta</h1>
+  <p>O tráfego subiu para <span class="mono">1.800 req/s</span> e quase tudo é leitura. O banco aguenta <span class="mono">1.000 req/s</span> e custa caro. Encontre outro jeito de responder as leituras.</p>
+ </section>
+
+ <div class="node" style="left:40px;top:337px;width:140px"><h3>Usuários</h3><dl><dt>enviam</dt><dd>1.800 req/s</dd></dl></div>
+ <div class="node" style="left:250px;top:337px"><h3>Load Balancer</h3><dl><dt>recebe</dt><dd>1.800 req/s</dd></dl></div>
+ <div class="node" style="left:500px;top:247px"><h3>Servidor</h3><dl><dt>recebe</dt><dd>900 req/s</dd></dl></div>
+ <div class="node" style="left:500px;top:427px"><h3>Servidor</h3><dl><dt>recebe</dt><dd>900 req/s</dd></dl></div>
+ <div class="node crit" style="left:860px;top:318px"><h3>Banco de dados <span>saturado</span></h3>
+  <dl><dt>capacidade</dt><dd>1.000 req/s</dd><dt>recebe</dt><dd class="hot">1.620 req/s</dd><dt>uso</dt><dd class="hot">162%</dd></dl></div>
+</main>
+
+<section class="pieces" aria-label="Peças">
+ <h2>Peças</h2>
+ <div class="piece" tabindex="0"><b>CDN</b><span>por mês <i>$25</i></span></div>
+ <div class="piece" tabindex="0"><b>Load Balancer</b><span>por mês <i>$20</i></span></div>
+ <div class="piece" tabindex="0"><b>Servidor</b><span>por mês <i>$50</i></span></div>
+ <div class="piece" tabindex="0"><b>Cache</b><span>por mês <i>$30</i></span></div>
+ <div class="piece" tabindex="0"><b>Banco de dados</b><span>por mês <i>$120</i></span></div>
+</section>
+
+<aside class="panel">
+ <svg width="0" height="0" style="position:absolute"><symbol id="ok" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="no" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol></svg>
+ <div class="label">
+  <div class="route" data-company="startup">
+   <span class="plate" aria-label="Empresa 1, Startup"><b>1</b>Startup</span>
+   <ol class="docks" aria-label="Fase 3 de 7">
+    <li class="dk done" tabindex="0" data-tip="Fase 1 · Colocar no ar · concluída"><span class="door"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l2.8 2.8L12.5 5"/></svg></span><small>1</small></li>
+    <li class="dk done" tabindex="0" data-tip="Fase 2 · Saiu no jornal · concluída"><span class="door"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l2.8 2.8L12.5 5"/></svg></span><small>2</small></li>
+    <li class="dk now" tabindex="0" aria-current="step" data-tip="Fase 3 · O banco não aguenta · você está aqui"><span class="door"><svg viewBox="0 0 16 16"><rect x="2.5" y="4" width="11" height="9" rx="1" fill="#c9a678" stroke="#121417" stroke-width="1.3"/><rect x="6.5" y="4" width="3" height="3.2" fill="#fbfaf6"/></svg></span><small>3</small></li>
+    <li class="dk" tabindex="0" data-tip="Fase 4 · Imagens pesadas"><span class="door"></span><small>4</small></li>
+    <li class="dk" tabindex="0" data-tip="Fase 5 · Pedidos em loop"><span class="door"></span><small>5</small></li>
+    <li class="dk" tabindex="0" data-tip="Fase 6 · Caiu de madrugada"><span class="door"></span><small>6</small></li>
+    <li class="dk boss" tabindex="0" data-tip="Fase 7 · Matéria na TV · chefe da Startup"><span class="door"><svg viewBox="0 0 16 16"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.8 3.9L8 11l-3.5 1.9.8-3.9-2.9-2.7 3.9-.5z" fill="#ffc800"/></svg></span><small>7</small></li>
+   </ol>
+  </div>
+  <div class="trk">
+   <ol class="steps" aria-label="Passos da fase">
+    <li class="st done" tabindex="0" data-tip="Briefing lido">
+     <span class="box"><svg viewBox="0 0 24 24"><path d="M9 3.5h6v3H9z"/><path d="M15 5h3v15.5H6V5h3"/><path d="M9 11h6M9 15h4"/></svg><i class="badge ok"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l2.8 2.8L12.5 5"/></svg></i></span>
+     <span class="lab">Briefing</span></li>
+    <li class="belt" aria-hidden="true"></li>
+    <li class="st next" tabindex="0" data-tip="Próximo passo: volte aqui e coloque o Cache">
+     <span class="box"><svg viewBox="0 0 24 24"><path d="M3.5 13h8v7.5h-8zM12.5 13h8v7.5h-8zM8 4.5h8V13H8z"/></svg></span>
+     <span class="lab">Montar</span></li>
+    <li class="belt" aria-hidden="true"><span class="ret"><svg viewBox="0 0 10 6"><path d="M0 0h10L5 6z" fill="#121417"/></svg></span></li>
+    <li class="st fail" tabindex="0" data-tip="Rodou: 2 de 3 metas falharam">
+     <span class="box"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><i class="badge no"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></i></span>
+     <span class="lab">Rodar</span></li>
+    <li class="belt jam" aria-hidden="true"><svg viewBox="0 0 40 22"><g stroke="#e03131" stroke-width=".9"><rect x="0" y="11" width="10" height="10" rx="1.5" fill="#e9a99f"/><rect x="12" y="11" width="10" height="10" rx="1.5" fill="#e9a99f"/><rect x="24" y="11" width="10" height="10" rx="1.5" fill="#e9a99f"/><rect x="6" y="1" width="10" height="10" rx="1.5" fill="#e9a99f"/></g></svg></li>
+    <li class="st lock" tabindex="0" data-tip="Próxima fase: abre quando as 3 metas passarem">
+     <span class="box"><svg viewBox="0 0 24 24"><path d="M2.5 6h11v10.5h-11zM13.5 9.5h4l3.5 4v3h-7.5"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><i class="badge lk"><svg viewBox="0 0 16 16"><rect x="4" y="7" width="8" height="6" rx="1" fill="#fff" stroke="none"/><path d="M5.8 7V5.6a2.2 2.2 0 014.4 0V7" stroke-width="1.6"/></svg></i></span>
+     <span class="lab">Próxima</span></li>
+   </ol>
+  </div>
+  <div class="lh"><h2>Resultado da simulação</h2><span class="stamp">Reprovada</span></div>
+  <div class="row fail"><div class="cap">Disponibilidade<span class="mark"><svg><use href="#no"/></svg>abaixo da meta</span></div><div class="val">94,2<small>%</small></div><div class="meta">meta <span class="mono">≥ 99%</span></div></div>
+  <div class="row fail"><div class="cap">Latência p99<span class="mark"><svg><use href="#no"/></svg>acima da meta</span></div><div class="val">1.240<small> ms</small></div><div class="meta">meta <span class="mono">≤ 330 ms</span></div></div>
+  <div class="row pass"><div class="cap">Custo<span class="mark"><svg><use href="#ok"/></svg>dentro da meta</span></div><div class="val">$240<small>/mês</small></div><div class="meta">meta <span class="mono">≤ $550</span></div></div>
+ </div>
+ <p class="hint"><strong>Faça agora:</strong> coloque um Cache entre os servidores e o banco.</p>
+ <div class="actions"><button class="btn sec">Recomeçar fase</button><button class="btn pri">Rodar simulação</button></div>
+</aside>
+</body>
+</html>
