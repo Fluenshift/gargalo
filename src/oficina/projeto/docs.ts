@@ -749,5 +749,66 @@ if (!linha) throw new ErroHttp(401, 'Convite inválido') // usado, vencido ou in
   },
 ]
 
+const LIMITE_DOCS: DocSection = {
+  title: 'Rate limit',
+  entries: [
+    {
+      id: 'token-bucket',
+      url: 'https://www.rfc-editor.org/rfc/rfc2697#section-3',
+      title: 'Token bucket',
+      text: 'Um balde com no máximo N fichas: cada requisição gasta uma, e as fichas voltam num ritmo fixo. Deixa passar uma rajada do tamanho do balde e segura a média no ritmo de reposição. Para não precisar de um relógio enchendo baldes, guarde quando o balde foi contado e reabasteça pela diferença de tempo.',
+      code: String.raw`// capacidade 5, uma ficha a cada 12 segundos
+const fichas = Math.min(5, balde.fichas + segundosDesdeAUltima / 12)
+if (fichas < 1) // 429: espere Math.ceil((1 - fichas) * 12) segundos`,
+    },
+    {
+      id: 'status-429',
+      url: 'https://www.rfc-editor.org/rfc/rfc6585#section-4',
+      title: '429 Too Many Requests',
+      text: 'O cliente mandou requisições demais num intervalo de tempo (rate limit). A resposta pode trazer o cabeçalho Retry-After, dizendo quanto esperar antes de tentar de novo.',
+      code: String.raw`HTTP/1.1 429 Too Many Requests
+Content-Type: application/problem+json
+Retry-After: 12
+
+{ "type": "about:blank", "title": "Muitas requisições", "status": 429 }`,
+    },
+    {
+      id: 'retry-after',
+      url: 'https://www.rfc-editor.org/rfc/rfc9110#field.retry-after',
+      title: 'Retry-After',
+      text: 'Cabeçalho de resposta que diz quando tentar de novo: um número inteiro de segundos (ou uma data). Um cliente educado espera esse tempo em vez de insistir.',
+      code: String.raw`Retry-After: 12   // tente de novo daqui a 12 segundos`,
+    },
+    {
+      id: 'headers',
+      url: 'https://developer.mozilla.org/en-US/docs/Web/API/Headers',
+      title: 'Headers: get e set',
+      text: 'req.headers.get(nome) lê um cabeçalho da requisição, sem diferença de maiúsculas, e devolve null quando ele não veio. resposta.headers.set(nome, valor) põe um cabeçalho num Response antes de devolvê-lo; o valor é sempre texto.',
+      code: String.raw`const cliente = req.headers.get('X-Api-Key') // 'ana' ou null
+const resposta = problema(429, 'Muitas requisições')
+resposta.headers.set('Retry-After', String(12))`,
+    },
+    {
+      id: 'date-now',
+      url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/getTime',
+      title: 'Date e a diferença de tempo',
+      text: 'new Date() é o momento atual, e getTime() o converte em milissegundos desde 1970. A diferença entre dois getTime() é o tempo que passou, em milissegundos: divida por 1000 para ter segundos. Uma coluna timestamptz volta do banco como Date.',
+      code: String.raw`const agora = new Date()
+const segundos = (agora.getTime() - balde.atualizado_em.getTime()) / 1000`,
+    },
+    {
+      id: 'select-for-update',
+      url: 'https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE',
+      title: 'SELECT … FOR UPDATE',
+      text: 'Lê as linhas e as trava até o fim da transação: outra transação que tente travar a mesma linha espera a primeira terminar. Só vale dentro de uma transação; sozinho, o SELECT trava e solta na hora.',
+      code: String.raw`await db.transaction(async (tx) => {
+  const [balde] = await tx.query('SELECT fichas FROM baldes WHERE cliente = $1 FOR UPDATE', [cliente])
+  // ... a conta; ninguém mais lê este balde com FOR UPDATE até aqui
+  await tx.query('UPDATE baldes SET fichas = $2 WHERE cliente = $1', [cliente, balde.fichas - 1])
+})`,
+    },
+  ],
+}
+
 /** The reference beside the editor: the framework's sections, the API's errors, then the Env. */
-export const docsFor = (framework: Framework): DocSection[] => [...(framework === 'hono' ? HONO : FETCH), ERROS_DOCS, ENV_DOCS, ...PROJETO_DOCS]
+export const docsFor = (framework: Framework): DocSection[] => [...(framework === 'hono' ? HONO : FETCH), ERROS_DOCS, ENV_DOCS, ...PROJETO_DOCS, LIMITE_DOCS]
