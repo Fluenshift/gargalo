@@ -35,7 +35,7 @@ Sucesso é o jogador sair sabendo fazer sozinho o que fez no jogo: escrever uma 
 - **Custo zero, sem backend:** tudo roda no navegador, sem servidor, conta ou serviço pago.
 - **Desktop primeiro:** pensado para computador, mas a 390 px dá para ler, editar e rodar.
 - **Sem IA respondendo pelo jogador:** ele escreve o próprio código, e a ajuda vem como passo guiado, dica e documentação, não como solução pronta.
-- **Em aberto:** a issue #128 propõe um assistente de IA com a chave do próprio jogador. Se vier, precisa respeitar a regra acima (orientar, não resolver).
+- **Assistente de IA (#128):** "Perguntar à IA" usa a chave do Gemini do próprio jogador, guardada só no navegador, em modo tutor: respeita a regra acima (orientar, não resolver).
 - Texto de interface em português do Brasil. Código, identificadores e comentários de código do projeto em inglês. Código mostrado ao jogador é comentado em português.
 - Nenhuma dependência nova sem aprovação do dono (CLAUDE.md).
 
