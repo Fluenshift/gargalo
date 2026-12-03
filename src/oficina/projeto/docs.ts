@@ -874,7 +874,7 @@ const segundos = (agora.getTime() - balde.atualizado_em.getTime()) / 1000`,
   ],
 }
 
-/** The reference beside the editor: the framework's sections, the API's errors, then the Env. */
+/** The reference beside the editor: the framework's sections, the API's errors, the Env, Express, then each course's own sections. */
 export const docsFor = (framework: Framework): DocSection[] => [
   ...(framework === 'hono' ? HONO : FETCH),
   ERROS_DOCS,

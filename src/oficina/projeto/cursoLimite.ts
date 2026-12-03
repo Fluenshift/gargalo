@@ -16,7 +16,8 @@ const cinco = (cliente: string) => Array.from({ length: 5 }, () => passa(cliente
 /** The same five, unchecked: "Testar agora" replays them on the dev database, where the player may have spent tokens already. */
 const gastaCinco = (cliente: string): TestStep[] => Array.from({ length: 5 }, () => ({ request: frase(cliente) }))
 // One token comes back every 12 s, so an empty bucket asks to wait 12 s (rounded up from a hair less).
-const LIMITE_429 = { status: 429, headers: { 'Retry-After': '12' }, body: { status: 429, title: 'Muitas requisições' } }
+// The wait shrinks with wall-clock time, so a slow machine that takes over a second gets 11: both pass.
+const LIMITE_429 = { status: 429, headers: { 'Retry-After': ['12', '11'] }, body: { status: 429, title: 'Muitas requisições' } }
 
 // Stage 1's seed: a client who emptied the bucket a minute ago (it has refilled), and one with half a token left right now.
 const SEED = "INSERT INTO baldes (cliente, fichas, atualizado_em) VALUES ('esperou', 0, now() - interval '1 minute'), ('meia-ficha', 0.5, now())"
@@ -221,7 +222,7 @@ const testesBalde: Stage['tests'] = [
   {
     name: 'o balde enche com o tempo, sem passar de 5 fichas',
     sequential: true,
-    requests: [passa('esperou'), { request: frase('meia-ficha'), expect: { ...LIMITE_429, headers: { 'Retry-After': '6' } } }],
+    requests: [passa('esperou'), { request: frase('meia-ficha'), expect: { ...LIMITE_429, headers: { 'Retry-After': ['6', '5'] } } }],
     db: { sql: "SELECT fichas FROM baldes WHERE cliente = 'esperou'", rows: [{ fichas: 4 }] },
   },
   {
@@ -274,7 +275,8 @@ const rajada: Stage = {
     {
       name: 'uma rajada de 8 requisições ao mesmo tempo só gasta as 5 fichas',
       requests: Array.from({ length: 8 }, () => ({ request: frase('rajada') })),
-      db: { sql: "SELECT fichas < 1 AS vazio FROM baldes WHERE cliente = 'rajada'", rows: [{ vazio: true }] },
+      // Not below 0: eight requests that all read 5 tokens and each subtract one in SQL end at -3, and all eight passed.
+      db: { sql: "SELECT fichas >= 0 AND fichas < 1 AS vazio FROM baldes WHERE cliente = 'rajada'", rows: [{ vazio: true }] },
     },
   ],
   checklist: checklistBalde,

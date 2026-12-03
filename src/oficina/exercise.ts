@@ -24,7 +24,8 @@ export interface RequestSpec {
 /** Objects match when every expected key matches (extra keys in the response are fine); arrays and values match exactly. */
 export interface ExpectedResponse {
   status: number
-  headers?: Record<string, string>
+  /** A list accepts any of its values, for a header that depends on the clock (`Retry-After`). */
+  headers?: Record<string, string | string[]>
   body?: unknown
   /** Keys the body must not have at any depth, arrays included (`senha_hash`), in any case. */
   absent?: string[]
