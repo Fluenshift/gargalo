@@ -374,10 +374,10 @@ const loginStage: Stage = {
     {
       name: 'login certo devolve um access token Bearer de 60 segundos',
       sequential: true,
-      // save fails when access_token is missing; the db decodes the token's payload and checks that exp is at most 60 s away.
-      requests: [{ request: post('/login', ANA), expect: LOGIN_OK, save: { token: 'body.access_token' } }],
+      // save fails when access_token is missing; the db decodes the token's payload and checks that exp is 50 to 65 s away (a few seconds of slack for a database on another clock).
+      requests: [login],
       db: {
-        sql: "SELECT (convert_from(decode(rpad(p, (length(p) + 3) / 4 * 4, '='), 'base64'), 'UTF8')::json ->> 'exp')::bigint - extract(epoch FROM now()) <= 60 AS curto FROM (SELECT translate(split_part($1, '.', 2), '-_', '+/') AS p) t",
+        sql: "SELECT CASE WHEN $1 ~ '^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*$' THEN (convert_from(decode(rpad(p, (length(p) + 3) / 4 * 4, '='), 'base64'), 'UTF8')::json ->> 'exp')::numeric - extract(epoch FROM now()) BETWEEN 50 AND 65 END AS curto FROM (SELECT translate(split_part($1, '.', 2), '-_', '+/') AS p) t",
         params: ['{{token}}'],
         rows: [{ curto: true }],
       },

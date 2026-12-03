@@ -105,10 +105,15 @@ describe('curso do projeto Auth com JWT', () => {
         for (const [from, to] of [
           [without, ''],
           [exp, 'Math.floor(Date.now() / 1000) + 365 * 24 * 3600'],
+          [exp, 'Math.floor(Date.now() / 1000)'],
         ]) {
           const r = await run({ id: 'curso', framework, files: { ...stage.reference[framework], 'src/auth.ts': auth.replace(from, to) } }, stage)
           expect(failures(r).join('\n'), to || 'sem access_token').toContain('login certo devolve um access token Bearer de 60 segundos')
         }
+        // RFC 7519 allows a fractional exp; it must not trip the check.
+        const fractional = auth.replace(exp, 'Date.now() / 1000 + ACESSO_SEGUNDOS')
+        const ok = await run({ id: 'curso', framework, files: { ...stage.reference[framework], 'src/auth.ts': fractional } }, stage)
+        expect(failures(ok)).toEqual([])
       }, 60_000)
 
       it('a token signed by this framework passes the exigirLogin of the other', async () => {
