@@ -67,7 +67,10 @@ export function HttpClient({
     setSending(false)
     setOutcome(result)
     onSent(draft, result)
-    keep({ ...latest.current, history: addToHistory(latest.current.history, { ...draft, status: result.response?.status, ms: result.ms, at: Date.now() }) })
+    keep({
+      ...latest.current,
+      history: addToHistory(latest.current.history, { ...draft, status: result.response?.status, ms: result.ms, at: Date.now(), metrics: result.metrics }),
+    })
     return result
   }
   /** "Testar agora": the step's earlier requests (sign up, log in…) as they are, keeping what they save, then its own request filled in and left in the form. */

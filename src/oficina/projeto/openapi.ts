@@ -31,6 +31,13 @@ const matcher = (template: string) => new RegExp(`^${escape(template).replace(/\
 
 const isMethod = (m: string) => (METHODS as readonly string[]).includes(m.toUpperCase())
 
+/** The path template a request falls under: the operation it matches, or its own path without the query. */
+export function templateFor(paths: OpenApiDoc['paths'], method: string, sentPath: string): string {
+  const path = sentPath.trim().split(/[?#]/)[0] || '/'
+  const literal = path.startsWith('/') ? path : `/${path}`
+  return Object.keys(paths).find((t) => paths[t][method.toLowerCase()] && matcher(t).test(literal)) ?? literal
+}
+
 /** The OpenAPI document. Middleware (`ALL`, wildcards) is not an operation; a request joins the route it matches, or becomes an operation of its own. */
 export function buildOpenApi({ title, routes = [], requests }: OpenApiInput): OpenApiDoc {
   const paths: OpenApiDoc['paths'] = {}
@@ -48,10 +55,7 @@ export function buildOpenApi({ title, routes = [], requests }: OpenApiInput): Op
   for (const r of routes) if (isMethod(r.method) && !r.path.includes('*')) operation(r.method, templateOf(r.path))
 
   for (const req of requests) {
-    const path = req.path.trim().split(/[?#]/)[0] || '/'
-    const literal = path.startsWith('/') ? path : `/${path}`
-    const template = Object.keys(paths).find((t) => paths[t][req.method.toLowerCase()] && matcher(t).test(literal)) ?? literal
-    const op = operation(req.method, template)
+    const op = operation(req.method, templateFor(paths, req.method, req.path))
     if (req.status) op.responses[req.status] ??= { description: `Resposta observada: ${req.status}` }
     const body = req.body.trim()
     if (body && !op.requestBody) {
