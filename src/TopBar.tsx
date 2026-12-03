@@ -35,7 +35,11 @@ export function TopBar({ screen }: { screen: Screen }) {
     ['oficina', 'Oficina'],
     ['perfil', 'Perfil'],
   ]
-  const score = `${rankFor(xp).title} · ${xp.toLocaleString('pt-BR')} XP`
+  const score = (
+    <>
+      {rankFor(xp).title} · <b>{xp.toLocaleString('pt-BR')}</b> XP
+    </>
+  )
 
   // Plain clicks change screen in place; ctrl/middle click still opens a new tab.
   const follow = (e: MouseEvent<HTMLAnchorElement>) => {

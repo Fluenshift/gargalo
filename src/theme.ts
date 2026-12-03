@@ -7,8 +7,8 @@ export type ThemeChoice = 'light' | 'dark' | 'system'
 
 export const THEME_KEY = 'gargalo:theme'
 
-/** Browser-chrome colour per theme: the paper token of each. Keep in step with App.css and public/theme.js. */
-export const PAPER = { light: '#f3f4f1', dark: '#0f1114' } as const
+/** Browser-chrome colour per theme: the top bar's, so the chrome runs into it. Keep in step with App.css and public/theme.js. */
+export const BAR = { light: '#121417', dark: '#08090a' } as const
 
 export function parseTheme(raw: string | null): ThemeChoice {
   return raw === 'light' || raw === 'dark' ? raw : 'system'
@@ -33,7 +33,7 @@ export function applyTheme(choice: ThemeChoice) {
   const root = document.documentElement
   if (choice === 'system') root.removeAttribute('data-theme')
   else root.setAttribute('data-theme', choice)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PAPER[resolveTheme(choice, systemDark())])
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR[resolveTheme(choice, systemDark())])
 }
 
 export function saveTheme(choice: ThemeChoice) {

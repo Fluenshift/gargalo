@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PAPER } from './theme'
+import { BAR } from './theme'
 
 // Reads the palette tokens straight from App.css, for both themes, and checks
 // WCAG AA on the text/background pairs the game actually draws.
@@ -66,7 +66,9 @@ const withWashes = (palette: Record<string, string>) => ({
 /** [foreground, background, minimum ratio, where it shows]. */
 const PAIRS: [string, string, number, string][] = [
   // Body text (4.5:1).
-  ['--ink', '--paper', 4.5, 'text everywhere'],
+  ['--ink', '--paper', 4.5, 'text on cards and panels'],
+  ['--ink', '--floor', 4.5, 'text on the floor: titles over the canvas, pages'],
+  ['--ink-soft', '--floor', 4.5, 'secondary text on the floor'],
   ['--ink', '--sunk', 4.5, 'hovered rows'],
   ['--ink', '--wash', 4.5, 'level brief'],
   ['--ink-soft', '--paper', 4.5, 'secondary text, locked levels'],
@@ -77,6 +79,9 @@ const PAIRS: [string, string, number, string][] = [
   ['--ok-wash', '--ink', 4.5, 'tick on the current level'],
   ['--on-accent', '--accent', 4.5, 'primary button'],
   ['--on-accent', '--accent-hover', 4.5, 'primary button, hovered'],
+  ['--on-bar', '--bar', 4.5, 'top bar: brand, current screen'],
+  ['--on-bar-soft', '--bar', 4.5, 'top bar: other screens, rank'],
+  ['--accent', '--bar', 4.5, 'top bar: XP number, current-screen mark'],
   ['--ok', '--paper', 4.5, 'passed goal'],
   ['--warm', '--paper', 4.5, 'warning in the debrief'],
   ['--hot', '--paper', 4.5, 'failed goal, errors, a piece down'],
@@ -85,7 +90,9 @@ const PAIRS: [string, string, number, string][] = [
   ['--ink', '--hot-wash', 4.5, 'text on an overloaded piece'],
   // Controls and graphics (3:1).
   ['--focus', '--paper', 3, 'focus ring'],
-  ['--accent', '--paper', 3, 'selected piece and link, current step'],
+  ['--select', '--paper', 3, 'selected piece and link'],
+  ['--select', '--floor', 3, 'selected link on the floor'],
+  ['--select', '--sunk', 3, 'current step, slider thumb'],
   ['--ink', '--paper', 3, 'ghost button border, handles'],
   ['--ink-soft', '--paper', 3, 'links between pieces'],
   ['--ok', '--track', 3, 'load bar on its track'],
@@ -127,10 +134,10 @@ describe('theme tokens', () => {
     expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort())
   })
 
-  it('the browser-chrome colours match the paper tokens', () => {
-    expect(PAPER.light).toBe(light['--paper'])
-    expect(PAPER.dark).toBe(dark['--paper'])
-    expect(early).toContain(PAPER.light)
-    expect(early).toContain(PAPER.dark)
+  it('the browser-chrome colours match the top bar', () => {
+    expect(BAR.light).toBe(light['--bar'])
+    expect(BAR.dark).toBe(dark['--bar'])
+    expect(early).toContain(BAR.light)
+    expect(early).toContain(BAR.dark)
   })
 })

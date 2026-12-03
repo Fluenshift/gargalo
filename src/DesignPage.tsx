@@ -6,20 +6,25 @@ import { TopBar } from './TopBar'
 
 /**
  * Internal reference at /design (or ?design): every token and component, side by
- * side in the light putty sheet and the dark black room. Not linked from the game.
+ * side in the light (day shift) and dark (night shift) themes. Not linked from the game.
  */
 
 const COLORS: { name: string; use: string }[] = [
-  { name: '--paper', use: 'fundo de tudo' },
+  { name: '--floor', use: 'o piso: fundo do app e do canvas' },
+  { name: '--paper', use: 'papel de etiqueta: cartões, painéis, peças' },
   { name: '--sunk', use: 'hover, linha pressionada' },
   { name: '--wash', use: 'briefing sem empresa' },
   { name: '--ink', use: 'texto, superfície invertida' },
   { name: '--ink-soft', use: 'texto secundário' },
-  { name: '--line', use: 'bordas de 1px' },
-  { name: '--grid', use: 'pontos do canvas' },
-  { name: '--accent', use: 'a ação primária (cobalto)' },
+  { name: '--line', use: 'divisórias de 1px' },
+  { name: '--grid', use: 'grade do piso no canvas' },
+  { name: '--accent', use: 'amarelo: a ação primária, onde você está' },
   { name: '--accent-hover', use: 'hover da ação primária' },
-  { name: '--on-accent', use: 'texto na ação primária' },
+  { name: '--on-accent', use: 'texto no amarelo' },
+  { name: '--select', use: 'peça ou ligação selecionada' },
+  { name: '--bar', use: 'barra do topo' },
+  { name: '--on-bar', use: 'texto na barra do topo' },
+  { name: '--on-bar-soft', use: 'secundário na barra do topo' },
   { name: '--on-ink', use: 'texto na superfície invertida' },
   { name: '--on-ink-soft', use: 'secundário na invertida' },
   { name: '--ok', use: 'tinta: ok' },
@@ -42,7 +47,7 @@ const COLORS: { name: string; use: string }[] = [
 const TEXT = ['--text-label', '--text-xs', '--text-sm', '--text-base', '--text-glyph', '--text-glyph-lg']
 const TITLES = ['--title-xs', '--title-sm', '--title-meter-compact', '--title-md', '--title-lg', '--title-xl', '--title-2xl', '--title-4xl']
 const SPACES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56].map((n) => `--space-${n}`)
-const RADII = ['--radius-pill', '--radius-card', '--radius-piece', '--radius-field', '--radius-field-sm', '--radius-round']
+const RADII = ['--radius-control', '--radius-card', '--radius-piece', '--radius-field', '--radius-field-sm', '--radius-round']
 const LAYERS = ['--z-under', '--z-float', '--z-toast', '--z-menu', '--z-sheet']
 
 /** Reads each token's value as resolved inside the given element (so per theme). */
@@ -101,7 +106,7 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
               <code>
                 {t} · {v[t]}
               </code>
-              <span className="ds-serif" style={{ fontSize: `var(${t})` }}>
+              <span className="ds-display" style={{ fontSize: `var(${t})` }}>
                 Gargalo
               </span>
             </li>
