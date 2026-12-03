@@ -92,9 +92,11 @@ describe('exportFiles on the e-commerce reference project', () => {
     expect(readme).toContain('Health check (3 de 3 estrelas)')
     expect(readme).toContain('https://github.com/new')
     const commands = [
+      'git config --global user.name',
       'git init',
       'git add .',
       'git commit -m',
+      'git branch -M main',
       'git remote add origin https://github.com/<seu-usuario>/<nome-do-repo>.git',
       'git push -u origin main',
     ]
