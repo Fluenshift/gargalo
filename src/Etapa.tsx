@@ -1,10 +1,11 @@
 import { javascript } from '@codemirror/lang-javascript'
 import { highlightCode } from '@lezer/highlight'
-import { Fragment, useEffect, useState, type ReactNode, type RefObject, useRef } from 'react'
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode, type RefObject, useRef } from 'react'
 import { Stars } from './Stars'
 import { highlight } from './oficina/editor'
 import { loadSavedResults, revealedHints } from './oficina/progress'
 import { info, type CheckInfo, type Verdict } from './oficina/projeto/checklist'
+import { KEY_URL, ask, deleteKey, loadKey, saveKey } from './oficina/projeto/assistente'
 import { buildContext } from './oficina/projeto/context'
 import { docsFor } from './oficina/projeto/docs'
 import { explain } from './oficina/projeto/explain'
@@ -302,6 +303,101 @@ function Passos({ course, stageId, statement, runRef }: { course: string; stageI
   )
 }
 
+/** "Perguntar à IA" with the player's own Gemini key: tutor mode, the stage's context plus the question. */
+function Assistente({ context }: { context: () => string }) {
+  const [key, setKey] = useState(loadKey)
+  const [draft, setDraft] = useState('')
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [problem, setProblem] = useState('')
+  const [asking, setAsking] = useState(false)
+
+  if (!key)
+    return (
+      <form
+        className="projeto__slot etapa__ia"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!draft.trim()) return
+          setProblem(saveKey(draft) ? '' : 'O navegador não deixou guardar a chave; ela vale só até fechar a aba.')
+          setKey(draft.trim())
+          setDraft('')
+        }}
+      >
+        <p className="oficina__note">
+          Use a sua chave da API do Gemini. Ela fica só neste navegador e vai direto para o Google; o gargalo não tem servidor e não vê a chave.{' '}
+          <a className="levels__map" href={KEY_URL} target="_blank" rel="noopener noreferrer">
+            Criar uma chave no Google AI Studio ↗
+          </a>
+        </p>
+        <label htmlFor="etapa-ia-key" className="projeto__label">
+          Chave da API do Gemini
+        </label>
+        <div className="etapa__ia-line">
+          <input id="etapa-ia-key" type="password" autoComplete="off" spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <button type="submit" className="btn btn--ghost btn--small" disabled={!draft.trim()}>
+            Guardar chave
+          </button>
+        </div>
+      </form>
+    )
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!question.trim()) return
+    setAsking(true)
+    setProblem('')
+    try {
+      setAnswer(await ask(key, context(), question.trim()))
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : String(err))
+    } finally {
+      setAsking(false)
+    }
+  }
+
+  return (
+    <form className="projeto__slot etapa__ia" onSubmit={send}>
+      <label htmlFor="etapa-ia-question" className="projeto__label">
+        Sua pergunta
+      </label>
+      <textarea
+        id="etapa-ia-question"
+        rows={3}
+        value={question}
+        placeholder="Por que o teste de POST /produtos dá 404?"
+        onChange={(e) => setQuestion(e.target.value)}
+      />
+      <p className="oficina__note">A IA recebe a etapa, os seus arquivos e o último erro. Ela explica e dá a próxima pista, sem entregar a solução.</p>
+      <div className="etapa__actions">
+        <button type="submit" className="btn btn--ghost btn--small" disabled={asking || !question.trim()} aria-busy={asking}>
+          Perguntar
+        </button>
+        <button
+          type="button"
+          className="levels__map"
+          onClick={() => {
+            deleteKey()
+            setKey('')
+            setAnswer('')
+            setProblem('')
+          }}
+        >
+          Apagar chave
+        </button>
+      </div>
+      <p className="oficina__status" role="status" aria-live="polite">
+        {problem || (asking ? 'Perguntando ao Gemini…' : '')}
+      </p>
+      {answer && (
+        <div className="etapa__ia-answer" aria-label="Resposta da IA">
+          {answer}
+        </div>
+      )}
+    </form>
+  )
+}
+
 /** The Etapa panel: the current stage, its acceptance tests and checklist, hints, explained errors, "copiar contexto" and the framework's docs. */
 export function Etapa({
   project,
@@ -327,6 +423,7 @@ export function Etapa({
   // Hints per stage the player asked for with "Ver próxima dica", on top of hint 1 and one per failed run.
   const [revealed, setRevealed] = useState<Record<string, number>>({})
   const [status, setStatus] = useState('')
+  const [assistant, setAssistant] = useState(false)
   const runRef = useRef<HTMLButtonElement>(null)
   const docsRef = useRef<HTMLDetailsElement>(null)
 
@@ -412,7 +509,11 @@ export function Etapa({
         <button type="button" className="btn btn--ghost btn--small" onClick={copy}>
           Copiar contexto
         </button>
+        <button type="button" className="btn btn--ghost btn--small" aria-expanded={assistant} onClick={() => setAssistant(!assistant)}>
+          Perguntar à IA
+        </button>
       </div>
+      {assistant && <Assistente context={() => buildContext({ project, stage, failure, explanation })} />}
       <p className="oficina__status" role="status" aria-live="polite">
         {status || (warming ? 'Carregando o Postgres do navegador…' : '')}
       </p>

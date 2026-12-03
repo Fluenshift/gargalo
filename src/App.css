@@ -4759,3 +4759,48 @@ textarea::placeholder {
     min-width: 0;
   }
 }
+
+/* "Perguntar à IA": key field, question and the answer as plain text. */
+.etapa__ia {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.etapa__ia-line {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.etapa__ia input,
+.etapa__ia textarea {
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: var(--space-6) var(--space-12);
+  min-width: 0;
+}
+
+.etapa__ia input {
+  flex: 1;
+}
+
+.etapa__ia textarea {
+  resize: vertical;
+  width: 100%;
+}
+
+.etapa__ia input:focus-visible,
+.etapa__ia textarea:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 1px;
+}
+
+.etapa__ia-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: var(--space-12) var(--space-14);
+  border-left: 1px solid var(--ink-soft);
+}
