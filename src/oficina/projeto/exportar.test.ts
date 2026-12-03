@@ -92,15 +92,20 @@ describe('exportFiles on the e-commerce reference project', () => {
     expect(readme).toContain('Health check (3 de 3 estrelas)')
     expect(readme).toContain('https://github.com/new')
     const commands = [
+      'git config --global user.name',
+      'git config --global user.email',
       'git init',
       'git add .',
       'git commit -m',
+      'git branch -M main',
       'git remote add origin https://github.com/<seu-usuario>/<nome-do-repo>.git',
       'git push -u origin main',
     ]
     const at = commands.map((c) => readme.indexOf(c))
     expect(at.every((i) => i > 0)).toBe(true)
     expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect(readme).toContain('token de acesso pessoal')
+    expect(readme).toContain('noreply')
     expect(readme).toContain('SQL parametrizado')
   })
 
