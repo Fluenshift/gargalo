@@ -39,7 +39,8 @@
 // A node splits what it forwards evenly among its targets, except among
 // partitions of the data: each gets an equal key range, and the level's hot key
 // lands whole on one of them. A geographic piece (DNS) sends each region's
-// users to the closest live targets instead, and a fan-out piece (a pub/sub
+// users to the closest live targets instead (users whose answer has not expired
+// yet keep going to a target that fell, for the DNS's TTL), and a fan-out piece (a pub/sub
 // topic) sends every target a copy of everything.
 //
 // Pieces run in regions. A call that crosses regions pays the round trip
@@ -63,6 +64,8 @@ import {
   rpsAt,
   totalCost,
   userRegions,
+  DEFAULT_TTL,
+  MONTH_S,
 } from './model'
 import type { ArchEdge, Architecture, ArchNode, Balance, ClassLoad, Level, NodeState, Region, RequestClass, Spec, UserClass } from './model'
 
@@ -93,6 +96,8 @@ export interface NodeStats {
   lagMs?: number
   /** Share of the answers given here that were outdated (replicas). */
   staleRate?: number
+  /** Share of the requests this second that found no warm instance and paid the cold start. */
+  coldShare?: number
 }
 
 /**
@@ -368,6 +373,18 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
 
   const crashed = (id: string) => t < (state.get(`crash:${id}`)?.until ?? -1)
   const down = new Map(arch.nodes.map((n) => [n.id, downAt(g, n, t) || crashed(n.id)]))
+  // When each piece went down, for the resolvers that still hold its address.
+  for (const [id, isDown] of down) {
+    if (!isDown) state.delete(`downSince:${id}`)
+    else if (!state.has(`downSince:${id}`)) state.set(`downSince:${id}`, { t })
+  }
+  /** Share of `node`'s answers pointing at `id` that have not expired yet: 1 while `id` is up. */
+  const cached = (node: ArchNode, id: string): number => {
+    if (!down.get(id)) return 1
+    if (!pieces[node.kind].ttlCost) return 0
+    const ttl = node.ttl ?? DEFAULT_TTL
+    return Math.max(0, 1 - (t - state.get(`downSince:${id}`)!.t) / ttl)
+  }
   /** Share of calls the link lets through this second: 0 while its breaker is open, a probe while half-open. */
   const breakers: TickResult['breakers'] = {}
   const letThrough = (key: string): number => {
@@ -388,7 +405,8 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
     const key = `${node.id}|${c}`
     let ids = routeMemo.get(key)
     if (!ids) {
-      const targets = (children.get(node.id) ?? []).map((id) => ({ id, kind: byId.get(id)!.kind, down: down.get(id)! }))
+      // A target users still hold the address of looks alive to the route: they go anyway.
+      const targets = (children.get(node.id) ?? []).map((id) => ({ id, kind: byId.get(id)!.kind, down: cached(node, id) === 0 }))
       const route = pieces[node.kind].route
       ids = (route ? route(targets, c) : targets).map((target) => target.id)
       routeMemo.set(key, ids)
@@ -422,12 +440,25 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
     }
     if (pieces[node.kind].geo) {
       const weights = targets.map(() => 0)
+      const kept = targets.map((id) => cached(node, id))
+      const live = targets.map((id) => !down.get(id))
+      /** Even split among the closest of the targets `among` lets in. */
+      const closest = (rtt: number[], among: boolean[]) => {
+        const nearest = Math.min(...rtt.filter((_, i) => among[i]))
+        const count = rtt.filter((r, i) => among[i] && r === nearest).length
+        return rtt.map((r, i) => (among[i] && r === nearest ? 1 / count : 0))
+      }
       for (const [region, share] of from ? ([[from, 1]] as [Region, number][]) : users) {
         const rtt = targets.map((id) => REGION_RTT_MS[region][regionOf(byId.get(id)!)])
-        const nearest = Math.min(...rtt)
-        const closest = rtt.filter((r) => r === nearest).length
-        rtt.forEach((r, i) => {
-          if (r === nearest) weights[i] += share / closest
+        const before = closest(
+          rtt,
+          targets.map(() => true),
+        )
+        const after = live.some(Boolean) ? closest(rtt, live) : before.map(() => 0)
+        // Users keep their old answer until it expires, then ask again and get a live target.
+        before.forEach((w, i) => {
+          weights[i] += share * w * kept[i]
+          after.forEach((a, j) => (weights[j] += share * w * (1 - kept[i]) * a))
         })
       }
       return weights
@@ -513,7 +544,7 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
     let a = arrived
     let dropped = zero()
     let refused = zero()
-    let extra: Pick<NodeStats, 'backlog' | 'waitMs' | 'lagMs' | 'staleRate'> = {}
+    let extra: Pick<NodeStats, 'backlog' | 'waitMs' | 'lagMs' | 'staleRate' | 'coldShare'> = {}
     let staleRate = 0
     // A crashed piece takes nothing in; whatever it holds waits for it to come back.
     const steps = !!spec.step && !isNodeDown
@@ -529,6 +560,7 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
       state.set(node.id, next.state)
       if (next.backlog !== undefined) extra = { backlog: next.backlog, waitMs: next.waitMs }
       if (next.lagMs !== undefined) extra = { ...extra, lagMs: next.lagMs, staleRate: next.staleRate ?? 0 }
+      if (next.coldShare !== undefined) extra = { ...extra, coldShare: next.coldShare }
       staleRate = next.staleRate ?? 0
     }
     const load = CLASSES.reduce((sum, c) => sum + a[c] * weight(node, c), 0)
@@ -808,6 +840,8 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
         if (rng() >= (passRate.get(node.id)?.[c] ?? 0)) break
         const spec = pieces[node.kind]
         latency += spec.baseLatencyMs + extraMs(node, c) - meanQueueMs(node) * Math.log(1 - rng())
+        // Only pieces with a cold start draw for it, so every other run keeps its numbers.
+        if (spec.coldStartMs && rng() < (nodes[node.id].coldShare ?? 0)) latency += spec.coldStartMs
         if (spec.acknowledges?.includes(c) || rng() < servesOf(node, c)) {
           latencies.push(Math.max(0, latency))
           break
@@ -875,7 +909,7 @@ export function summarize(arch: Architecture, level: Level, ticks: TickResult[],
   const backlogAtEnd = last ? Object.values(last.nodes).reduce((s, n) => s + (n.backlog ?? 0), 0) : 0
   const availability = total === 0 ? 1 : served / total
   const latency = latencyPercentiles(ticks.flatMap((t) => t.latencies))
-  const cost = totalCost(arch, pieces)
+  const cost = totalCost(arch, pieces) + usageCost(arch, ticks, pieces)
   const passed = {
     availability: availability >= level.goals.minAvailability,
     p99: latency.p99Ms <= level.goals.maxP99Ms,
@@ -886,6 +920,19 @@ export function summarize(arch: Architecture, level: Level, ticks: TickResult[],
   }
   passed.all = passed.availability && passed.p99 && passed.cost && passed.stale && passed.duplicates
   return { availability, ...latency, cost, failed, async, backlogAtEnd, staleReadRate, duplicateRate, passed }
+}
+
+/** What the pieces paid by use cost in a month at this run's average traffic. */
+export function usageCost(arch: Architecture, ticks: TickResult[], pieces: Record<string, Spec> = SPECS): number {
+  if (ticks.length === 0) return 0
+  let cost = 0
+  for (const node of arch.nodes) {
+    const price = pieces[node.kind].costPerMillion
+    if (!price) continue
+    const meanRps = ticks.reduce((sum, t) => sum + (t.nodes[node.id]?.load ?? 0), 0) / ticks.length
+    cost += (meanRps * MONTH_S * price) / 1e6
+  }
+  return cost
 }
 
 export function runLevel(drawn: Architecture, level: Level, seed = 1, catalogue: Record<string, Spec> = SPECS) {

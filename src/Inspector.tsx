@@ -4,8 +4,8 @@ import { escapeFor } from './keys'
 import { CONCEPTS, splitTerms } from './concepts'
 import type { GlossaryEntry } from './concepts'
 import { KindIcon } from './KindIcon'
-import { REGIONS, SPECS, endpointsOf } from './sim/model'
-import type { Balance, Kind, Level, Region } from './sim/model'
+import { REGIONS, SPECS, TTLS, endpointsOf, priceLabel } from './sim/model'
+import type { Balance, Kind, Level, Region, Ttl } from './sim/model'
 
 const fmt = (n: number) => n.toLocaleString('pt-BR')
 
@@ -30,6 +30,7 @@ export function Inspector({
   fixes,
   onOpenCode,
   balance,
+  ttl,
   capacity,
   code,
   links,
@@ -49,6 +50,8 @@ export function Inspector({
   onOpenCode?: (challengeId: string) => void
   /** How this balancer divides: chosen when the code allows it, `forced` (read-only) when the code decides. */
   balance?: { value: Balance; forced: boolean; editable: boolean; onChange: (b: Balance) => void }
+  /** How long resolvers keep this DNS's answers: shorter fails over sooner and costs more. */
+  ttl?: { value: Ttl; editable: boolean; onChange: (ttl: Ttl) => void }
   /** What this very piece handles, when the level makes it differ from its kind. */
   capacity?: number
   /** The code this server runs, written from its links. */
@@ -127,7 +130,7 @@ export function Inspector({
               ? 'Origem do tráfego'
               : spec.external
                 ? `${fmt(shownCapacity)} req/s, ${spec.baseLatencyMs} ms, de outra empresa`
-                : `${fmt(shownCapacity)} req/s, ${spec.baseLatencyMs} ms, $${spec.cost}/mês${shownCapacity !== spec.capacity ? ' · máquina antiga' : ''}`}
+                : `${fmt(shownCapacity)} req/s, ${spec.baseLatencyMs} ms, ${priceLabel(spec, ttl ? spec.ttlCost?.[ttl.value] : spec.cost)}${shownCapacity !== spec.capacity ? ' · máquina antiga' : ''}`}
           </p>
         </div>
         <button type="button" className="inspector__close" onClick={onClose} aria-label="Fechar painel" title="Fechar (Esc)">
@@ -147,6 +150,22 @@ export function Inspector({
               </button>
             ))}
           </div>
+        </section>
+      )}
+
+      {ttl && spec.ttlCost && (
+        <section>
+          <h3 id={`${titleId}-ttl`}>TTL das respostas</h3>
+          <div className="segmented" role="group" aria-labelledby={`${titleId}-ttl`}>
+            {TTLS.map((t) => (
+              <button key={t} type="button" aria-pressed={ttl.value === t} disabled={!ttl.editable} onClick={() => ttl.onChange(t)}>
+                {t} s · ${spec.ttlCost![t]}
+              </button>
+            ))}
+          </div>
+          <p className="inspector__note">
+            {rich(`Se um endereço cai, quem já tem a resposta guardada segue indo até ele por até ${ttl.value} s. TTL curto desvia antes e custa mais.`)}
+          </p>
         </section>
       )}
 

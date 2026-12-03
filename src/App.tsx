@@ -89,6 +89,8 @@ import {
   openEdges,
   regionOf,
   totalCost,
+  DEFAULT_TTL,
+  priceLabel,
 } from './sim/model'
 import type { Architecture, Kind, Level, Region } from './sim/model'
 
@@ -109,7 +111,25 @@ const firstFit = (): FitViewOptions =>
 /** How long the drawing must stay still before it is saved. */
 const SAVE_DELAY_MS = 300
 const edgeTypes = { removable: RemovableEdge }
-const PALETTE: Kind[] = ['dns', 'cdn', 'limiter', 'gateway', 'lb', 'server', 'cache', 'db', 'shard', 'replica', 'queue', 'worker', 'storage', 'topic', 'search']
+const PALETTE: Kind[] = [
+  'dns',
+  'cdn',
+  'limiter',
+  'gateway',
+  'lb',
+  'server',
+  'cache',
+  'db',
+  'shard',
+  'replica',
+  'queue',
+  'worker',
+  'storage',
+  'files',
+  'function',
+  'topic',
+  'search',
+]
 const COLUMN: Record<Kind, number> = {
   client: 0,
   dns: 200,
@@ -128,6 +148,8 @@ const COLUMN: Record<Kind, number> = {
   storage: 400,
   topic: 820,
   search: 1240,
+  files: 1020,
+  function: 600,
 }
 /** Pieces that share a column with another start lower, so they don't land on top of it. */
 const FIRST_ROW: Partial<Record<Kind, number>> = {
@@ -249,7 +271,7 @@ function freshDesign(arch: Architecture): Design {
       id: n.id,
       type: 'component',
       position: { x: COLUMN[n.kind], y },
-      data: { kind: n.kind, ...(n.region ? { region: n.region } : {}), ...(n.balance ? { balance: n.balance } : {}) },
+      data: { kind: n.kind, ...(n.region ? { region: n.region } : {}), ...(n.balance ? { balance: n.balance } : {}), ...(n.ttl ? { ttl: n.ttl } : {}) },
       // The users and pieces run by another company stay on the drawing.
       ...(n.kind === 'client' || SPECS[n.kind].external ? { deletable: false } : {}),
     }
@@ -308,6 +330,7 @@ function toArchitecture(nodes: ComponentNode[], edges: Edge[]): Architecture {
       kind: n.data.kind,
       ...(n.data.region ? { region: n.data.region } : {}),
       ...(n.data.balance ? { balance: n.data.balance } : {}),
+      ...(n.data.ttl ? { ttl: n.data.ttl } : {}),
     })),
     edges: edges.map((e) => ({ source: e.source, target: e.target, ...policyOf(e) })),
   }
@@ -1104,7 +1127,12 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
         id,
         type: 'component',
         position: { x: node.position.x + 32, y: node.position.y + 32 },
-        data: { kind: node.data.kind, ...(node.data.region ? { region: node.data.region } : {}), ...(node.data.balance ? { balance: node.data.balance } : {}) },
+        data: {
+          kind: node.data.kind,
+          ...(node.data.region ? { region: node.data.region } : {}),
+          ...(node.data.balance ? { balance: node.data.balance } : {}),
+          ...(node.data.ttl ? { ttl: node.data.ttl } : {}),
+        },
         selected: true,
       },
     ])
@@ -1647,6 +1675,18 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
                   }
                 : undefined
             }
+            ttl={
+              !listInfo && selected.length === 1 && SPECS[selected[0].data.kind].ttlCost
+                ? {
+                    value: selected[0].data.ttl ?? DEFAULT_TTL,
+                    editable,
+                    onChange: (ttl) => {
+                      clearRun()
+                      setNodes((ns) => ns.map((n) => (n.id === selected[0].id ? { ...n, data: { ...n.data, ttl } } : n)))
+                    },
+                  }
+                : undefined
+            }
             region={
               multiRegion && !listInfo && selected.length === 1 && !SPECS[selected[0].data.kind].global
                 ? {
@@ -1840,7 +1880,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
                 ? unlock.by
                   ? `Bloqueada até a empresa ${COMPANIES.indexOf(unlock.by) + 1}, ${unlock.by.name}.`
                   : 'Bloqueada. Chega numa próxima empresa.'
-                : `${SPECS[kind].capacity.toLocaleString('pt-BR')} req/s, $${SPECS[kind].cost}/mês${atMax(kind) ? `, já no desenho: ${SPECS[kind].maxCount === 1 ? 'só cabe um' : `até ${SPECS[kind].maxCount}`}` : ''}.`
+                : `${SPECS[kind].capacity.toLocaleString('pt-BR')} req/s, ${priceLabel(SPECS[kind])}${atMax(kind) ? `, já no desenho: ${SPECS[kind].maxCount === 1 ? 'só cabe um' : `até ${SPECS[kind].maxCount}`}` : ''}.`
               return (
                 <li key={kind} className={`dock__part${unlock.unlocked ? '' : ' is-locked'}`}>
                   <button
@@ -1851,7 +1891,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
                   >
                     <KindIcon kind={kind} size={18} />
                     <span className="part__name">{SPECS[kind].label}</span>
-                    {unlock.unlocked ? <span className="part__spec">${SPECS[kind].cost}</span> : <LockIcon />}
+                    {unlock.unlocked ? <span className="part__spec">{SPECS[kind].costPerMillion ? 'por uso' : `$${SPECS[kind].cost}`}</span> : <LockIcon />}
                     <span className="sr-only">{detail}</span>
                   </button>
                   <button

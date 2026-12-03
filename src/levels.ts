@@ -7,7 +7,7 @@ export const STARTUP_LEVELS: Level[] = [
     id: 'colocar-no-ar',
     title: 'Colocar no ar',
     briefing:
-      'O app está pronto e os primeiros 200 usuários por segundo vão chegar. Um servidor aguenta 400 req/s, mas não guarda nada: cadastros e pedidos precisam ficar salvos em algum lugar. O caixa paga até $200 por mês.',
+      'O app está pronto e os primeiros 200 usuários por segundo vão chegar. O DNS do domínio já aponta para a peça que você ligar aos usuários. Um servidor aguenta 400 req/s, mas não guarda nada: cadastros e pedidos precisam ficar salvos em algum lugar. O caixa paga até $200 por mês.',
     durationS: 30,
     mix: { static: 0.3, read: 0.5, write: 0.2 },
     traffic: [{ from: 0, rps: 200 }],
@@ -392,7 +392,7 @@ export const FECHAMENTO_DO_MES: Level = {
   id: 'fechamento-do-mes',
   title: 'Fechamento do mês',
   briefing:
-    'Último dia do mês: metade dos clientes está no Brasil e metade nos Estados Unidos, e o tráfego dobra para 3.000 req/s aos 15s. Aos 20s a região de São Paulo inteira cai e só volta aos 35s. Consultas e transferências (10%) precisam continuar. Orçamento de $1.200.',
+    'Último dia do mês: metade dos clientes está no Brasil e metade nos Estados Unidos, e o tráfego dobra para 3.000 req/s aos 15s. Aos 20s a região de São Paulo inteira cai e só volta aos 35s. Consultas e transferências (10%) precisam continuar. O DNS desvia quem estava em São Paulo, mas cada celular guarda a resposta antiga pelo TTL. Orçamento de $1.200.',
   durationS: 60,
   mix: { static: 0.3, read: 0.6, write: 0.1 },
   traffic: [
@@ -403,13 +403,21 @@ export const FECHAMENTO_DO_MES: Level = {
   regionOutages: [{ region: 'sa', from: 20, to: 35 }],
   endpoints: { static: 'GET /faturas/:id.pdf', read: 'GET /contas/:id/saldo', write: 'POST /transferencias' },
   failures: [],
-  goals: { minAvailability: 0.985, maxP99Ms: 400, maxCost: 1200 },
+  goals: { minAvailability: 0.965, maxP99Ms: 400, maxCost: 1200 },
 }
 
 /** A 500 MB upload through the app holds a server like 20 clicks, and for longer. */
 const HEAVY_UPLOADS: Work[] = [{ kinds: ['server'], classes: ['write'], factor: 20, extraMs: 300 }]
 /** A text search in the database reads the whole table of videos: it weighs like 4 reads. */
 const SEARCH_IN_DB: Work[] = [{ kinds: ['db', 'shard', 'replica'], classes: ['read', 'bot'], factor: 4 }]
+/**
+ * A subtitle runs a 2 GB speech model: it weighs like 3 requests wherever the code runs, and
+ * reading the model from object storage downloads all of it on every call.
+ */
+const SUBTITLES: Work[] = [
+  { kinds: ['server', 'function'], classes: ['write'], factor: 3, extraMs: 150 },
+  { kinds: ['storage'], classes: ['write'], factor: 1, extraMs: 2000 },
+]
 const STREAMING_ROUTES: Level['endpoints'] = { static: 'GET /videos/:id/trechos/:n', read: 'GET /busca', write: 'POST /videos' }
 const STREAM_SERVERS = ['server-1', 'server-2', 'server-3', 'server-4']
 
@@ -476,6 +484,43 @@ export const STREAMING_LEVELS: Level[] = [
         { source: 'storage', target: 'topic' },
         { source: 'topic', target: 'worker' },
         { source: 'worker', target: 'db' },
+      ],
+    },
+  },
+  {
+    id: 'legendas-automaticas',
+    title: 'Legendas automáticas',
+    briefing:
+      'A plataforma gera legendas com um modelo de fala de 2 GB, guardado num sistema de arquivos em rede que os servidores montam. Quase ninguém pede legenda, uns 50 req/s, até sair um episódio: dos 20 aos 30s chegam 2.000 req/s, 40% pedidos de legenda nova. Cada um pesa como 3 requisições num servidor. Baixar o modelo do armazenamento de objetos leva 2 s por chamada. Orçamento de $520.',
+    durationS: 60,
+    mix: { static: 0, read: 0.6, write: 0.4 },
+    traffic: [
+      { from: 0, rps: 50 },
+      { from: 20, rps: 2000 },
+      { from: 30, rps: 50 },
+    ],
+    failures: [],
+    work: SUBTITLES,
+    endpoints: { read: 'GET /videos/:id/legendas', write: 'POST /videos/:id/legendas' },
+    goals: { minAvailability: 0.99, maxP99Ms: 700, maxCost: 520 },
+    start: {
+      nodes: [
+        { id: 'client', kind: 'client' },
+        { id: 'lb', kind: 'lb' },
+        { id: 'server-1', kind: 'server' },
+        { id: 'server-2', kind: 'server' },
+        { id: 'files', kind: 'files' },
+        { id: 'cache', kind: 'cache' },
+        { id: 'db', kind: 'db' },
+      ],
+      edges: [
+        { source: 'client', target: 'lb' },
+        ...['server-1', 'server-2'].flatMap((s) => [
+          { source: 'lb', target: s },
+          { source: s, target: 'files' },
+          { source: s, target: 'cache' },
+        ]),
+        { source: 'cache', target: 'db' },
       ],
     },
   },

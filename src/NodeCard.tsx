@@ -2,8 +2,8 @@ import { Handle, Position } from '@xyflow/react'
 import type { Node, NodeProps } from '@xyflow/react'
 import { useControlScale, useEditor } from './editorContext'
 import { KindIcon } from './KindIcon'
-import { SPECS } from './sim/model'
-import type { Balance, Kind, Region } from './sim/model'
+import { SPECS, costOf, priceLabel } from './sim/model'
+import type { Balance, Kind, Region, Ttl } from './sim/model'
 import type { NodeStats } from './sim/engine'
 import { waitLabel } from './sim/metrics'
 
@@ -12,6 +12,7 @@ export type ComponentNode = Node<
     kind: Kind
     region?: Region
     balance?: Balance
+    ttl?: Ttl
     /** What this piece handles when the level makes it differ from its kind. */ capacity?: number
     stats?: NodeStats
   },
@@ -90,7 +91,7 @@ export function NodeCard({ id, data, selected, deletable }: NodeProps<ComponentN
       ) : (
         <div className="node__spec">
           {finite ? `${fmt(data.capacity ?? spec.capacity)} req/s` : 'origem do tráfego'}
-          {spec.cost > 0 && <span>${spec.cost}/mês</span>}
+          {(spec.cost > 0 || spec.costPerMillion) && <span>{priceLabel(spec, costOf({ id, ...data }))}</span>}
         </div>
       )}
       {odd && <div className="node__tag">máquina antiga</div>}

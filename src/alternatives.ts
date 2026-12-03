@@ -47,6 +47,7 @@ export const ALTERNATIVES: Record<string, string[]> = {
   ],
   'fechamento-do-mes': [
     'Com o primário só em São Paulo, a queda de 15 s para as transferências: a disponibilidade fica abaixo da meta mesmo com leitura nos Estados Unidos. Mover o primário para a Virgínia protege as escritas, mas os clientes brasileiros pagam 120 ms em cada uma.',
+    'Com o TTL padrão de 60 s, quem estava em São Paulo segue indo para a região morta quase a queda inteira, e a disponibilidade fica perto de 87%. Com TTL de 5 s o desvio leva segundos e a disponibilidade sobe para perto de 97%, por $30 a mais no DNS. TTL de 300 s economiza $10 e perde ainda mais.',
   ],
   'pedidos-em-loop': [
     'O JOIN também passa, no mesmo lugar: uma consulta traz o pedido e os produtos, com o p99 perto de 417 ms nos dois casos. Guardar cada produto no cache piora: o laço continua com 20 idas ao cache por página, a disponibilidade cai para perto de 68% e o p99 passa de 880 ms. Aumentar o pool de conexões não muda nada: o banco recebe as mesmas 21 consultas por página, e a disponibilidade segue perto de 82%.',
@@ -74,6 +75,9 @@ export const ALTERNATIVES: Record<string, string[]> = {
   ],
   'busca-nao-acha': [
     'Dois índices assinando o tópico passam por $600 de $620: cada um fica com metade das buscas, indexa com pouco atraso e só 1% das buscas perdem um vídeo novo. Um índice só, mesmo assinando, fica lotado de buscas, atrasa vários segundos, erra 4% e leva o p99 para perto de 350 ms. Buscar no banco com o cache na frente derruba a disponibilidade para perto de 73%: cada busca varre a tabela.',
+  ],
+  'legendas-automaticas': [
+    'Uma função serverless lendo o modelo do sistema de arquivos em rede passa por perto de $490 de $520, com o p99 perto de 490 ms: quem chega no começo do pico paga a partida a frio. Servidores fixos que aguentam o pico são 11 e custam $780; com 6, o pico derruba 30% dos pedidos. A mesma função lendo o modelo do armazenamento de objetos baixa 2 GB a cada chamada, e o p99 passa de 2 s.',
   ],
   'estreia-de-serie': [
     'CDN com o armazenamento de objetos como origem, 5 servidores e 3 índices assinando o tópico do armazenamento passam por $560, com o p99 perto de 210 ms e 4% das buscas sem o vídeo novo. Com 4 servidores também passa, por $510, e o p99 sobe para perto de 335 ms. Com 2 índices, cada um fica lotado e 16% das buscas perdem vídeos. Manter o cache e o banco da casa custa $150 a mais e estoura o orçamento.',

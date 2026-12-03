@@ -1,8 +1,8 @@
 // A design saved in localStorage is untrusted: an older version of the game,
 // another tab or a hand edit may have left something the board cannot draw.
 
-import { MAX_RETRIES, PROTOCOLS, REGIONS, SPECS, canConnect, protocolRefusal } from './sim/model'
-import type { Architecture, Balance, Kind, Level, Protocol, Region } from './sim/model'
+import { DEFAULT_TTL, MAX_RETRIES, PROTOCOLS, REGIONS, SPECS, TTLS, canConnect, protocolRefusal } from './sim/model'
+import type { Architecture, Balance, Kind, Level, Protocol, Region, Ttl } from './sim/model'
 
 /** Most pieces and links one drawing may have. */
 export const MAX_NODES = 300
@@ -12,7 +12,7 @@ export interface SavedNode {
   id: string
   type: 'component'
   position: { x: number; y: number }
-  data: { kind: Kind; region?: Region; balance?: Balance }
+  data: { kind: Kind; region?: Region; balance?: Balance; ttl?: Ttl }
   deletable?: boolean
 }
 
@@ -30,6 +30,8 @@ const isRegion = (v: unknown): v is Region => typeof v === 'string' && Object.ha
 const isProtocol = (v: unknown): v is Protocol => typeof v === 'string' && Object.hasOwn(PROTOCOLS, v)
 
 const isBalance = (v: unknown): v is Balance => v === 'round-robin' || v === 'least-conn' || v === 'hash'
+
+const isTtl = (v: unknown): v is Ttl => TTLS.includes(v as Ttl)
 
 const isKind = (v: unknown): v is Kind => typeof v === 'string' && Object.hasOwn(SPECS, v)
 
@@ -74,6 +76,8 @@ export function parseDesign(raw: string, level?: Level): { nodes: SavedNode[]; e
         ...(isRegion(n.data.region) && !SPECS[kind].global ? { region: n.data.region } : {}),
         // Only pieces that divide traffic have a balance, and round robin is the default, not stored.
         ...(isBalance(n.data.balance) && n.data.balance !== 'round-robin' && SPECS[kind].balances ? { balance: n.data.balance } : {}),
+        // Only pieces with a TTL keep one, and the default is not stored.
+        ...(isTtl(n.data.ttl) && n.data.ttl !== DEFAULT_TTL && SPECS[kind].ttlCost ? { ttl: n.data.ttl } : {}),
       },
       ...(kind === 'client' || SPECS[kind].external ? { deletable: false } : {}),
     })
