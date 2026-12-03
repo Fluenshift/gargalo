@@ -371,7 +371,17 @@ const loginStage: Stage = {
     'migrations/001_usuarios.sql',
   ],
   tests: [
-    { name: 'login certo devolve um access token Bearer de 60 segundos', requests: [{ request: post('/login', ANA), expect: LOGIN_OK }] },
+    {
+      name: 'login certo devolve um access token Bearer de 60 segundos',
+      sequential: true,
+      // save fails when access_token is missing; the db decodes the token's payload and checks that exp is at most 60 s away.
+      requests: [{ request: post('/login', ANA), expect: LOGIN_OK, save: { token: 'body.access_token' } }],
+      db: {
+        sql: "SELECT (convert_from(decode(rpad(p, (length(p) + 3) / 4 * 4, '='), 'base64'), 'UTF8')::json ->> 'exp')::bigint - extract(epoch FROM now()) <= 60 AS curto FROM (SELECT translate(split_part($1, '.', 2), '-_', '+/') AS p) t",
+        params: ['{{token}}'],
+        rows: [{ curto: true }],
+      },
+    },
     {
       name: 'senha errada e e-mail desconhecido respondem o mesmo 401',
       sequential: true,
