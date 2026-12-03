@@ -24,6 +24,7 @@ import { Etapa } from './Etapa'
 import { HttpClient } from './HttpClient'
 import { COURSES, courseOf } from './oficina/projeto/courses'
 import { OpenApi } from './OpenApi'
+import { Carga } from './Carga'
 import type { CodeError, LogLine, RequestOutcome, Route, TableRows } from './oficina/projeto/runtime'
 import { PROJETOS_PATH, followLink, navigate } from './route'
 
@@ -267,7 +268,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
     if (form === null) formOpener.current?.focus()
   }, [form])
   const [panel, setPanel] = useState<'banco' | 'console'>('banco')
-  const [side, setSide] = useState<'requisicao' | 'etapa' | 'openapi'>('etapa')
+  const [side, setSide] = useState<'requisicao' | 'etapa' | 'openapi' | 'carga'>('etapa')
   // "Testar agora" in a guided step: what the Requisição tab sends once (the step's earlier requests, then the one it opens with).
   const [prefill, setPrefill] = useState<Prefill>()
   const pick = (next: typeof side) => {
@@ -535,6 +536,9 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
           <button type="button" aria-pressed={side === 'openapi'} onClick={() => pick('openapi')}>
             OpenAPI
           </button>
+          <button type="button" aria-pressed={side === 'carga'} onClick={() => pick('carga')}>
+            Carga
+          </button>
         </div>
         {side === 'requisicao' ? (
           <>
@@ -548,6 +552,8 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
           </>
         ) : side === 'openapi' ? (
           <OpenApi project={project} name={entry.name} routes={routes} />
+        ) : side === 'carga' ? (
+          <Carga project={project} routes={routes} />
         ) : null}
         {/* Always mounted, only hidden: leaving for Requisição ("Testar agora") must not lose the run, the checks or the hints. */}
         <div hidden={side !== 'etapa'}>

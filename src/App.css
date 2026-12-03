@@ -3765,6 +3765,20 @@ textarea::placeholder {
   font-weight: 400;
 }
 
+/* Carga tab: a route's measured cost under its name, and p99 and availability in the ink of their state. */
+.carga__cost {
+  display: block;
+  color: var(--ink-soft);
+}
+
+.carga td.is-ok {
+  color: var(--ok);
+}
+
+.carga td.is-fail {
+  color: var(--hot);
+}
+
 .projeto__console ol {
   list-style: none;
   margin: 0;

@@ -1,6 +1,6 @@
 // The HTTP client of a project: what a request draft is, how it becomes a ProjectRequest, its history and saved requests.
 
-import type { CapturedResponse, RequestSpec, TestStep } from '../exercise'
+import type { CapturedResponse, RequestMetrics, RequestSpec, TestStep } from '../exercise'
 import type { ProjectRequest, RequestOutcome } from './runtime'
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
@@ -18,6 +18,8 @@ export interface Sent extends Draft {
   status?: number
   ms: number
   at: number
+  /** What the request cost (queries, rows read, handler time), for the Carga tab; absent in history kept before it was recorded. */
+  metrics?: RequestMetrics
 }
 
 export interface Saved extends Draft {
