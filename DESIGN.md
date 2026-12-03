@@ -100,7 +100,7 @@ O escuro é o galpão de noite: piso `#101214`, papel `#1a1d21`, hover `#24282d`
 - Segue `prefers-color-scheme` por padrão.
 - O seletor Claro / Escuro / Sistema (na barra do topo; no celular, dentro do Menu) grava `gargalo:theme` no `localStorage` e põe `data-theme` no `<html>`. "Sistema" apaga a chave.
 - `public/theme.js` roda antes da primeira pintura e aplica o tema salvo, então não pisca. É um arquivo e não um script inline porque a CSP proíbe scripts inline.
-- `color-scheme` acompanha o tema, então barras de rolagem, `select` e controles nativos também escurecem. A cor da barra do navegador (`theme-color`) é o `--paper` do tema.
+- `color-scheme` acompanha o tema, então barras de rolagem, `select` e controles nativos também escurecem. A cor da barra do navegador (`theme-color`) é a `--bar` do tema, para emendar na barra do topo.
 - `data-theme` em qualquer outro elemento fixa um tema só naquele trecho (é o que a `/design` usa para mostrar os dois lado a lado).
 
 ## Contraste

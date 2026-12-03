@@ -21,7 +21,8 @@
 }
 @font-face {
   font-family: 'Barlow';
-  font-weight: 600;
+  /* 500 maps here too, so the old medium-weight rules keep their emphasis. */
+  font-weight: 500 600;
   font-display: swap;
   src: url('./fonts/barlow-600.woff2') format('woff2');
 }
@@ -394,7 +395,7 @@ button:disabled {
 }
 
 .btn--ghost:hover:not(:disabled) {
-  background: var(--paper);
+  background: var(--sunk);
 }
 
 .btn--small {
@@ -679,11 +680,11 @@ ul {
   padding: 0 var(--space-8);
   border: 1px solid currentColor;
   border-radius: var(--radius-control);
-  font-family: var(--mono);
-  letter-spacing: var(--tracking-none);
+  font-family: var(--display);
+  letter-spacing: var(--tracking-caps);
   font-size: var(--text-label);
   text-transform: uppercase;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
   vertical-align: 2px;
 }
@@ -1587,7 +1588,7 @@ ul {
 .scrub input {
   flex: 1;
   max-width: 520px;
-  accent-color: var(--accent);
+  accent-color: var(--select);
 }
 
 .result {
@@ -1874,7 +1875,7 @@ ul {
 }
 
 .step.is-current {
-  border-left-color: var(--company, var(--accent));
+  border-left-color: var(--company, var(--select));
 }
 
 .step__n {
@@ -2081,8 +2082,12 @@ ul {
 /* Theme: light, dark or the system's. Sits at the foot of the sidebar and in the page headers. */
 .theme-toggle {
   margin-top: 0;
-  align-self: center;
+  align-self: flex-start;
   flex: none;
+}
+
+.topbar > .theme-toggle {
+  align-self: center;
 }
 
 .toggle {
@@ -2809,7 +2814,7 @@ ul {
 
 .traffic__slider input {
   min-width: 0;
-  accent-color: var(--accent);
+  accent-color: var(--select);
 }
 
 .traffic__pct {
@@ -3880,7 +3885,7 @@ textarea::placeholder {
 }
 
 .passos__dots li.is-done {
-  background: var(--accent);
+  background: var(--ink);
 }
 
 .passos__dots li.is-current {

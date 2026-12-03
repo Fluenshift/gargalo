@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PAPER } from './theme'
+import { BAR } from './theme'
 
 // Reads the palette tokens straight from App.css, for both themes, and checks
 // WCAG AA on the text/background pairs the game actually draws.
@@ -92,6 +92,7 @@ const PAIRS: [string, string, number, string][] = [
   ['--focus', '--paper', 3, 'focus ring'],
   ['--select', '--paper', 3, 'selected piece and link'],
   ['--select', '--floor', 3, 'selected link on the floor'],
+  ['--select', '--sunk', 3, 'current step, slider thumb'],
   ['--ink', '--paper', 3, 'ghost button border, handles'],
   ['--ink-soft', '--paper', 3, 'links between pieces'],
   ['--ok', '--track', 3, 'load bar on its track'],
@@ -133,10 +134,10 @@ describe('theme tokens', () => {
     expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort())
   })
 
-  it('the browser-chrome colours match the paper tokens', () => {
-    expect(PAPER.light).toBe(light['--paper'])
-    expect(PAPER.dark).toBe(dark['--paper'])
-    expect(early).toContain(PAPER.light)
-    expect(early).toContain(PAPER.dark)
+  it('the browser-chrome colours match the top bar', () => {
+    expect(BAR.light).toBe(light['--bar'])
+    expect(BAR.dark).toBe(dark['--bar'])
+    expect(early).toContain(BAR.light)
+    expect(early).toContain(BAR.dark)
   })
 })
