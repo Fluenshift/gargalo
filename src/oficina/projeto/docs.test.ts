@@ -17,3 +17,11 @@ describe('official docs links', () => {
     })
   }
 })
+
+describe('Hono to Express section', () => {
+  for (const framework of ['hono', 'fetch'] as const) {
+    it(`${framework}: includes "Do Hono para o Express"`, () => {
+      expect(docsFor(framework).map((s) => s.title)).toContain('Do Hono para o Express')
+    })
+  }
+})

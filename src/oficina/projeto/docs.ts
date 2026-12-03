@@ -355,7 +355,7 @@ app.use((req, res, next) => {
       id: 'express-erro',
       url: 'https://expressjs.com/en/guide/error-handling.html',
       title: 'Diferença 3: erro',
-      text: 'No Hono, app.onError trata o erro lançado e devolve uma resposta. No Express o tratador é um middleware com quatro argumentos (err, req, res, next), registrado depois das rotas; o Express 5 manda para ele o erro de handlers async sozinho.',
+      text: 'No Hono, app.onError trata o erro lançado e devolve uma resposta. No Express o tratador é um middleware com quatro argumentos (err, req, res, next), registrado depois das rotas; o Express 5 manda para ele o erro de handlers async sozinho. No Express 4, envolva o await em try/catch e chame next(err); sem isso a requisição fica pendurada.',
       code: String.raw`// Hono
 app.onError((err, c) => c.json({ title: 'Erro interno', status: 500 }, 500))
 
