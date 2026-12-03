@@ -22,6 +22,11 @@ describe('Hono to Express section', () => {
   for (const framework of ['hono', 'fetch'] as const) {
     it(`${framework}: includes "Do Hono para o Express"`, () => {
       expect(docsFor(framework).map((s) => s.title)).toContain('Do Hono para o Express')
+      const erro = docsFor(framework)
+        .flatMap((s) => s.entries)
+        .find((e) => e.id === 'express-erro')
+      expect(erro?.text).toContain('Express 4')
+      expect(erro?.code).toContain('next(err)')
     })
   }
 })
