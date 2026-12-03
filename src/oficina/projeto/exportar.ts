@@ -168,6 +168,8 @@ function readme(project: Project, ctx: ExportContext, done: Stage[]): string {
     'git config --global user.email "voce@exemplo.com"',
     '```',
     '',
+    'O email fica público no histórico de um repositório público. Para não expor o seu, use o endereço `noreply` que o GitHub mostra em Settings > Emails; se lá estiver marcado para bloquear pushes que expõem seu email, o push só passa com ele ([docs](https://docs.github.com/pt/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address)).',
+    '',
     '3. Rode os comandos, trocando `<seu-usuario>` e `<nome-do-repo>` pelos do repositório que você criou:',
     '',
     '```sh',
@@ -184,7 +186,7 @@ function readme(project: Project, ctx: ExportContext, done: Stage[]): string {
     '- `git commit` grava essa primeira versão no histórico, com a mensagem entre aspas ([docs](https://git-scm.com/book/pt-br/v2/Fundamentos-do-Git-Gravando-Altera%c3%a7%c3%b5es-no-Reposit%c3%b3rio)).',
     '- `git branch -M main` dá à branch o nome `main`, que o GitHub espera ([docs](https://docs.github.com/pt/get-started/git-basics/managing-remote-repositories)).',
     '- `git remote add origin` diz ao Git qual é o endereço do repositório no GitHub ([docs](https://docs.github.com/pt/get-started/git-basics/managing-remote-repositories)).',
-    '- `git push -u origin main` envia o commit para o GitHub; o terminal pede seu login do GitHub na primeira vez ([docs](https://docs.github.com/pt/get-started/using-git/pushing-commits-to-a-remote-repository)). O GitHub recusa a senha da conta: no Git for Windows, o Git Credential Manager abre o login no navegador; nos outros, use um token de acesso pessoal no lugar da senha ([criar um token](https://docs.github.com/pt/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)).',
+    '- `git push -u origin main` envia o commit para o GitHub; o terminal pede seu login do GitHub na primeira vez ([docs](https://docs.github.com/pt/get-started/using-git/pushing-commits-to-a-remote-repository)). O GitHub recusa a senha da conta: no Git for Windows, o Git Credential Manager abre o login no navegador; nos outros, use um token de acesso pessoal no lugar da senha ([criar um token](https://docs.github.com/pt/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)). O GitHub mostra o token uma vez só, e sem um gerenciador de credenciais o Git pede de novo a cada push ([guardar o login](https://docs.github.com/pt/get-started/git-basics/caching-your-github-credentials-in-git)).',
     '',
   ].join('\n')
 }
