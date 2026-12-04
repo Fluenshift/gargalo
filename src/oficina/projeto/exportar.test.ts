@@ -6,11 +6,12 @@ import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Results } from '../../score'
 import { cursoPedidos } from './cursoPedidos'
+import { cursoWebhooks } from './cursoWebhooks'
 import { exportFiles, importedPackages, slugOf, type ExportContext } from './exportar'
 import { buildOpenApi } from './openapi'
 import { starter, type Project } from './project'
 import { BUGGY_BLOCKS, revisaoCourse, revisaoRoutes, revisaoStage, revisaoStarter } from './revisao'
-import { stageResultId } from './stage'
+import { stageResultId, type Stage } from './stage'
 import { unzip, zip } from './zip'
 
 const last = cursoPedidos.stages.at(-1)!
@@ -40,6 +41,7 @@ describe('exportFiles on the e-commerce reference project', () => {
       'openapi.json',
       'README.md',
       'src/infra/banco.ts',
+      'src/infra/loja.ts',
       'src/infra/migrar.ts',
       'src/infra/servidor.ts',
       'tests/suporte.ts',
@@ -245,17 +247,18 @@ describe('the exported database adapter', () => {
 
 // A downloaded project's tests/suporte.ts, run here as it is: the Revisão cases catch the leak and the N+1 there too.
 describe('the exported acceptance runner', () => {
-  type Caso = (typeof revisaoStage.tests)[number]
+  type Caso = Stage['tests'][number]
   type Banco = { exec(sql: string): Promise<void>; close(): Promise<void> }
   type Suporte = { abrirBanco(): Promise<Banco>; rodar(banco: Banco, caso: Caso): Promise<void> }
   const dirs: string[] = []
   afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
 
   /** The exported project in a folder of its own (node_modules linked, so its imports resolve), and a database ready for one case. */
-  async function exported(index: string) {
-    const project: Project = { ...revisaoStarter, files: { ...revisaoStarter.files, 'src/index.ts': index } }
-    const passed = { [stageResultId(revisaoCourse.id, revisaoStage.id)]: { stars: 3, cost: 0, p99Ms: 0, availability: 1 } }
-    const files = exportFiles(project, ctx({ name: 'Revisão', course: revisaoCourse, results: passed }))
+  const revisao = (index: string): Project => ({ ...revisaoStarter, files: { ...revisaoStarter.files, 'src/index.ts': index } })
+
+  async function exported(project: Project, course = revisaoCourse, stage: Stage = revisaoStage) {
+    const passed = { [stageResultId(course.id, stage.id)]: { stars: 3, cost: 0, p99Ms: 0, availability: 1 } }
+    const files = exportFiles(project, ctx({ name: course.title, course, results: passed }))
     const dir = mkdtempSync(join(tmpdir(), 'gargalo-suporte-'))
     dirs.push(dir)
     for (const [path, text] of Object.entries(files)) {
@@ -273,7 +276,7 @@ describe('the exported acceptance runner', () => {
     const rodar = async (caso: Caso) => {
       await banco.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
       await migrar(banco, join(dir, 'migrations'))
-      await banco.exec(revisaoStage.seed!)
+      if (stage.seed) await banco.exec(stage.seed)
       await suporte.rodar(banco, caso)
     }
     return { rodar, close: () => banco.close() }
@@ -281,12 +284,20 @@ describe('the exported acceptance runner', () => {
 
   it('fails the leak and the N+1 of the buggy project, and passes every case once they are fixed', async () => {
     const [vazamento, , , nMaisUm] = revisaoStage.tests
-    const buggy = await exported(revisaoRoutes(...BUGGY_BLOCKS))
+    const buggy = await exported(revisao(revisaoRoutes(...BUGGY_BLOCKS)))
     await expect(buggy.rodar(vazamento)).rejects.toThrow(/a resposta traz o campo senha_hash, que não pode sair/)
     await expect(buggy.rodar(nMaisUm)).rejects.toThrow(/consultas ao banco/)
     await buggy.close()
-    const fixed = await exported(revisaoStage.reference.fetch['src/index.ts'])
+    const fixed = await exported(revisao(revisaoStage.reference.fetch['src/index.ts']))
     for (const caso of revisaoStage.tests) await fixed.rodar(caso)
     await fixed.close()
+  }, 60_000)
+
+  it('passes the webhooks cases: env.fetch reaches the test store there too', async () => {
+    const stage = cursoWebhooks.stages.at(-1)!
+    const project: Project = { id: 'webhooks', framework: 'fetch', files: stage.reference.fetch }
+    const webhooks = await exported(project, cursoWebhooks, stage)
+    for (const caso of stage.tests) await webhooks.rodar(caso)
+    await webhooks.close()
   }, 60_000)
 })

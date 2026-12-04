@@ -8,6 +8,7 @@ import { buildRequest, runTest, type WorkerOutput } from '../execute.ts'
 import type { RequestMetrics, TestCase, TestResult } from '../exercise'
 import { ProjectError, loadApp, locate } from './modules.ts'
 import type { Project } from './project'
+import { WEBHOOK_SEGREDO, receptor, type Fetch } from './receptor.ts'
 
 /** What the HTTP client sends; the body is already text. */
 export interface ProjectRequest {
@@ -129,6 +130,18 @@ function captureConsole(logs: LogLine[]): () => void {
   return () => Object.assign(console, saved)
 }
 
+/** What the project gets besides the database: the game's webhook store, behind env.fetch, and the secret it shares. */
+const outside = (fetch: Fetch) => ({ fetch, WEBHOOK_SEGREDO })
+
+/** Per project, how many times the store saw each delivery of the dev database; forgotten when that database is reset. */
+const seenByProject = new Map<string, Map<string, number>>()
+
+function seenIn(projectId: string) {
+  const seen = seenByProject.get(projectId) ?? new Map<string, number>()
+  seenByProject.set(projectId, seen)
+  return seen
+}
+
 async function request(pg: PGlite, project: Project, spec: ProjectRequest): Promise<RequestOutcome> {
   const metrics: RequestMetrics = { queries: 0, rowsRead: 0, handlerMs: 0 }
   const logs: LogLine[] = []
@@ -144,7 +157,8 @@ async function request(pg: PGlite, project: Project, spec: ProjectRequest): Prom
     const app = loadApp(project.files)
     const listed = (app as { routes?: unknown }).routes
     if (Array.isArray(listed)) routes = listed.map(({ method, path }: Route) => ({ method, path }))
-    const res: unknown = await app.fetch(buildRequest(spec), { db: measured(toDb(pg), metrics) })
+    const store = receptor((level, text) => logs.push({ level, text }), seenIn(project.id))
+    const res: unknown = await app.fetch(buildRequest(spec), { db: measured(toDb(pg), metrics), ...outside(store) })
     if (!(res instanceof Response)) return done({ error: { message: 'fetch(req, env) precisa devolver um Response.' } })
     return done({ response: { status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() } })
   } catch (err) {
@@ -170,6 +184,7 @@ async function run(call: ProjectCall, dbs: Databases): Promise<unknown> {
     case 'migrate':
       return migrate(pg, call.project.files)
     case 'reset':
+      seenByProject.delete(call.project.id)
       // The same reset the exercises' database gets between tests: an empty public schema, so _migrations goes too.
       await pgliteDb(pg)('', '')
       return undefined
@@ -188,7 +203,10 @@ async function run(call: ProjectCall, dbs: Databases): Promise<unknown> {
 export async function answer(call: ProjectCall, dbs: Databases): Promise<CallOutput> {
   try {
     // Dropping must not open the database it deletes.
-    if (call.op === 'drop') return { reply: await dbs.drop(call.project.id) }
+    if (call.op === 'drop') {
+      seenByProject.delete(call.project.id)
+      return { reply: await dbs.drop(call.project.id) }
+    }
     const reply = await run(call, dbs)
     // PGlite doesn't write a transaction's COMMIT through to IndexedDB (migrations and measured queries run in one),
     // so the dev database is flushed before answering; otherwise closing the tab right after loses the last writes.
@@ -209,7 +227,7 @@ export async function executeProjectTests(input: ProjectTestsInput, pg: PGlite, 
       if (input.seed) await pg.exec(input.seed)
       await pg.exec('ANALYZE')
       const app = loadApp(input.project.files)
-      result = await runTest(async (req, ctx) => app.fetch(req, { db: ctx.db }), test, db)
+      result = await runTest(async (req, ctx) => app.fetch(req, { db: ctx.db, ...outside(receptor()) }), test, db)
     } catch (err) {
       result = { name: test.name, passed: false, ...describeError(err) }
     }

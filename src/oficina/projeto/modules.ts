@@ -6,6 +6,7 @@ import * as honoJwt from 'hono/jwt'
 import { transform } from 'sucrase'
 import * as zod from 'zod'
 import type { Db } from '../exercise'
+import type { Fetch } from './receptor.ts'
 
 /** The only packages a project can import, bundled into the Oficina worker. */
 export const PACKAGES: Record<string, unknown> = { hono, 'hono/http-exception': honoHttpException, 'hono/jwt': honoJwt, zod }
@@ -16,6 +17,9 @@ const SOURCE_PREFIX = 'projeto://'
 
 export interface Env {
   db: Db
+  /** The game's webhook store (receptor.ts): the worker blocks the real fetch. */
+  fetch: Fetch
+  WEBHOOK_SEGREDO: string
 }
 
 export interface App {
