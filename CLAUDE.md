@@ -42,3 +42,17 @@ A change is done when `pnpm run lint && pnpm run test:coverage && pnpm run build
 - Stopping a background shell can leave the `node`/vite process alive and holding its port. Kill it by port when done:
   - Linux and macOS: `kill $(lsof -ti tcp:<port> -sTCP:LISTEN)`
   - Windows (PowerShell): `Get-NetTCPConnection -State Listen -LocalPort <port> | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for Fluenshift/gargalo, handled with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created on demand. See `docs/agents/domain.md`.
