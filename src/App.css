@@ -832,7 +832,13 @@ ul {
 .dock__actions {
   flex: none;
   display: flex;
+  align-items: center;
   gap: var(--space-8);
+}
+
+/* Wipes the design: kept small and away from "Rodar simulação". */
+.dock__reset {
+  margin-right: var(--space-24);
 }
 
 /* How to build, folded inside the brief. */
@@ -3476,6 +3482,86 @@ textarea::placeholder {
   color: var(--ink-soft);
 }
 
+/* Course cards (#205): number in the trail, title, prerequisite tag, one line of what it teaches. */
+.projetos__courses {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-10);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.projetos__courses legend {
+  margin-bottom: var(--space-8);
+  color: var(--ink-soft);
+}
+
+.projetos__course {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  padding: var(--space-12) var(--space-14);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+
+.projetos__course:hover {
+  background: var(--sunk);
+}
+
+/* The radio stays for keyboards and screen readers; the card's border shows the choice. */
+.projetos__course input {
+  position: absolute;
+  opacity: 0;
+}
+
+.projetos__course:has(input:checked) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.projetos__course:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.projetos__course-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.projetos__course-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-control);
+  background: var(--sunk);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+}
+
+.projetos__course:has(input:checked) .projetos__course-n {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.projetos__when {
+  justify-self: start;
+  padding: 0 var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
 .projetos__new {
   display: flex;
   flex-wrap: wrap;
@@ -5005,4 +5091,9 @@ textarea::placeholder {
   overflow-wrap: anywhere;
   padding: var(--space-12) var(--space-14);
   border-left: 1px solid var(--ink-soft);
+}
+
+/* The suggested name is the course's title: room for it whole. */
+.projetos__new #projetos-name {
+  width: min(100%, 22rem);
 }

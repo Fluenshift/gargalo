@@ -1914,7 +1914,8 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
           </p>
         )}
         <div className="dock__actions">
-          <button className="btn btn--ghost" onClick={reset} disabled={running || computing}>
+          {/* Apart from the primary action: it wipes the design (Desfazer brings it back). */}
+          <button className="btn btn--ghost btn--small dock__reset" onClick={reset} disabled={running || computing}>
             {play.free ? 'Recomeçar desenho' : 'Recomeçar fase'}
           </button>
           <button className="btn btn--primary run" onClick={start} disabled={running || computing || !!play.free?.blocked} aria-busy={running || computing}>

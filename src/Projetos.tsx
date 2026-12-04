@@ -676,7 +676,7 @@ export function Projetos({ open }: { open?: string }) {
 
   const create = (e: FormEvent) => {
     e.preventDefault()
-    start(courseId, framework, name.trim() || `Projeto ${list.length + 1}`)
+    start(courseId, framework, name.trim() || courseOf(courseId).title)
   }
 
   // First visit: one obvious way in (the course built for beginners, in Hono); the full form stays below for anyone who knows what they want.
@@ -714,18 +714,25 @@ export function Projetos({ open }: { open?: string }) {
         <h2 id="projetos-new" className="projeto__label">
           {firstTime ? 'Ou escolha o curso' : 'Novo projeto'}
         </h2>
-        <label htmlFor="projetos-name">Nome</label>
-        <input id="projetos-name" type="text" value={name} placeholder={`Projeto ${list.length + 1}`} onChange={(e) => setName(e.target.value)} />
-        <fieldset className="projetos__framework projetos__choices">
+        {/* One card per course, in the order of the trail; the summary's lead ("Depois do básico") is the prerequisite. */}
+        <fieldset className="projetos__courses">
           <legend>Curso</legend>
-          {COURSES.map((c) => (
-            <label key={c.id}>
-              <input type="radio" name="course" value={c.id} checked={courseId === c.id} onChange={() => setCourseId(c.id)} />
-              <span>
-                {c.title} <span className="projetos__hint">· {c.summary}</span>
-              </span>
-            </label>
-          ))}
+          {COURSES.map((c, i) => {
+            const [when, what] = c.summary.includes(': ')
+              ? [c.summary.slice(0, c.summary.indexOf(': ')), c.summary.slice(c.summary.indexOf(': ') + 2)]
+              : ['', c.summary]
+            return (
+              <label key={c.id} className="projetos__course">
+                <input type="radio" name="course" value={c.id} checked={courseId === c.id} onChange={() => setCourseId(c.id)} />
+                <span className="projetos__course-head">
+                  <span className="projetos__course-n">{i + 1}</span>
+                  <strong>{c.title}</strong>
+                </span>
+                {when && <span className="projetos__when">{when}</span>}
+                <span className="projetos__hint">{what.charAt(0).toUpperCase() + what.slice(1)}</span>
+              </label>
+            )
+          })}
         </fieldset>
         {/* A course with its own starter (the code review) fixes the framework. */}
         {!courseOf(courseId).starter && (
@@ -741,6 +748,8 @@ export function Projetos({ open }: { open?: string }) {
             ))}
           </fieldset>
         )}
+        <label htmlFor="projetos-name">Nome</label>
+        <input id="projetos-name" type="text" value={name} placeholder={courseOf(courseId).title} onChange={(e) => setName(e.target.value)} />
         {/* On a first visit "Começar do zero" is the one primary action. */}
         <button type="submit" className={`btn ${firstTime ? 'btn--ghost' : 'btn--primary'}`}>
           Criar projeto
