@@ -65,6 +65,9 @@ jobs:
       # vercel.json gives the Oficina worker its own CSP by file name; renamed, it would lose eval and WASM in production.
       - if: steps.changes.outputs.code == 'true'
         run: ls dist/assets/oficinaWorker-*.js
+      # The build served as Vercel serves it, opened in the runner's Chrome: catches CSP, worker and PGlite failures (#172).
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm run smoke
       # Thresholds (80%) live in vite.config.ts; vitest exits non-zero below them.
       # 100%: every vCPU of the runner. By default vitest leaves one to its main process, which mostly waits.
       - if: steps.changes.outputs.code == 'true'
