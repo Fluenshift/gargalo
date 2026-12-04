@@ -3596,13 +3596,15 @@ textarea::placeholder {
   color: var(--hot);
 }
 
-/* One project: the file tree, the editor with Banco and Console under it, and the right panel (Requisição, Etapa). */
+/* One project (#205): the course strip on top; files on the left; the editor with what the code did under it; the guide on the right. */
 .projeto {
   display: grid;
   grid-template-columns: var(--tree-width) minmax(0, 1fr) var(--inspector-width);
+  grid-template-rows: auto auto 1fr;
   grid-template-areas:
     'head head head'
-    'files main side';
+    'files main side'
+    'files panel side';
   gap: var(--space-14) var(--space-24);
   align-items: start;
 }
@@ -3615,6 +3617,106 @@ textarea::placeholder {
   gap: var(--space-8) var(--space-16);
 }
 
+/* Downloading is for the end of the course: a link at the end of the line, not a button beside the name. */
+.projeto__download {
+  margin-left: auto;
+}
+
+/* The phones' zone tabs (Guia, Código, Saída); wider screens show every zone. */
+.projeto__zones {
+  display: none;
+}
+
+/* The course strip: where the player is, and every stage as a dock (done, here, closed). */
+.faixa {
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-10) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.faixa__where {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.faixa__where strong {
+  color: var(--ink);
+}
+
+.faixa__stages {
+  display: flex;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.faixa__stages li {
+  flex: none;
+}
+
+.faixa__stages button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  max-width: 14rem;
+  padding: var(--space-4) var(--space-10) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  font-size: var(--text-xs);
+  color: var(--ink);
+}
+
+.faixa__stages button:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.faixa__stages button:disabled {
+  cursor: default;
+}
+
+.faixa__n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-control);
+  background: var(--sunk);
+  font-family: var(--mono);
+}
+
+.faixa__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faixa__stages .is-done .faixa__n {
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+
+/* Where the player is: the one yellow mark on the strip. */
+.faixa__stages .is-current button {
+  border-color: var(--ink);
+}
+
+.faixa__stages .is-current .faixa__n {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.faixa__stages .is-locked button {
+  color: var(--ink-soft);
+  border-style: dashed;
+}
+
 .projeto__files {
   grid-area: files;
   display: grid;
@@ -3622,14 +3724,52 @@ textarea::placeholder {
   min-width: 0;
 }
 
-.projeto__file-actions {
+.projeto__files-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-6);
+  align-items: center;
+  justify-content: space-between;
 }
 
 .projeto__files .btn--small {
   padding: var(--space-4) var(--space-10);
+}
+
+/* A one-character action: new file in the panel's head, rename and delete on the open file's row. */
+.projeto__icon {
+  flex: none;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
+.projeto__icon:hover {
+  background: var(--sunk);
+}
+
+.projeto__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.projeto__file > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.projeto__tree .projeto__icon {
+  display: inline-grid;
+  place-items: center;
+  width: auto;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-color: transparent;
 }
 
 .projeto__tree {
@@ -3720,16 +3860,45 @@ textarea::placeholder {
 }
 
 .projeto__panel {
+  grid-area: panel;
   display: grid;
   gap: var(--space-10);
   padding-top: var(--space-10);
   border-top: 1px solid var(--line);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.projeto__panel > .segmented,
+.projeto__panel > * {
+  min-width: 0;
+}
+
+/* The output's tabs, and Rodar testes at the end of the same line. */
+.projeto__panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.projeto__panel-head .segmented {
+  margin-top: 0;
+}
+
 .projeto__back {
   justify-self: start;
+}
+
+/* The editor takes the height the window has left under the strip (at least the 240px of the exercises). */
+.projeto .projeto__editor .cm-content,
+.projeto .projeto__editor .cm-gutter {
+  min-height: max(240px, calc(100dvh - 34rem));
+}
+
+/* The old violet wash behind the heading is not part of the distribution-centre look (#183). */
+.oficina::before {
+  display: none;
 }
 
 .projeto__side > .segmented {
@@ -4180,25 +4349,44 @@ textarea::placeholder {
   }
 }
 
-/* Below 1100px the right panel moves under the editor; at 900px everything stacks. */
+/* Wide: the guide sits beside the editor, so "Voltar ao passo" has nowhere to go back to. */
+@media (min-width: 901px) {
+  .projeto__back {
+    display: none;
+  }
+}
+
+/* Below 1100px the guide moves under the output; at 900px one zone shows at a time. */
 @media (max-width: 1100px) {
   .projeto {
     grid-template-columns: var(--tree-width) minmax(0, 1fr);
+    grid-template-rows: none;
     grid-template-areas:
       'head head'
       'files main'
+      'files panel'
       'files side';
   }
 }
 
 @media (max-width: 900px) {
+  /* A column in DOM order: the hidden zones leave no empty grid rows behind. */
   .projeto {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'head'
-      'files'
-      'main'
-      'side';
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .projeto__zones {
+    display: inline-flex;
+    justify-self: start;
+    margin-top: 0;
+  }
+
+  .projeto[data-zone='guia'] :is(.projeto__files, .projeto__main, .projeto__panel),
+  .projeto[data-zone='codigo'] :is(.projeto__panel, .projeto__side),
+  .projeto[data-zone='saida'] :is(.projeto__files, .projeto__main, .projeto__side) {
+    display: none;
   }
 }
 

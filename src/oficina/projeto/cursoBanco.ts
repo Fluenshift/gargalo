@@ -16,7 +16,7 @@ const PASSOS_CONTAS: GuidedStep[] = [
     title: 'Onde cada coisa mora',
     do: 'Abra src/index.ts e src/routes/health.ts e leia como o projeto se organiza. Nada para digitar ainda.',
     learn:
-      'Toda requisição entra por src/index.ts: new Hono() cria o [app](hono-app) e app.route liga cada prefixo ao arquivo que cuida dele. As rotas ficam em src/routes/ e só cuidam de HTTP; o SQL fica em src/db/, e o banco chega em c.env.db (veja o [Env](env)). Aqui à direita, a aba Requisição chama sua API como um navegador faria, e Rodar testes confere a etapa, com até 3 estrelas.',
+      'Toda requisição entra por src/index.ts: new Hono() cria o [app](hono-app) e app.route liga cada prefixo ao arquivo que cuida dele. As rotas ficam em src/routes/ e só cuidam de HTTP; o SQL fica em src/db/, e o banco chega em c.env.db (veja o [Env](env)). Embaixo do editor, a aba Requisição chama sua API como um navegador faria, e Rodar testes confere a etapa, com até 3 estrelas.',
     file: 'src/index.ts',
     example: {
       file: 'src/routes/health.ts',
@@ -38,7 +38,7 @@ health.get('/', async (c) => {
     byFramework: {
       fetch: {
         learn:
-          'Toda requisição entra por src/index.ts, que exporta um objeto com [fetch(req, env)](fetch-app): o servidor chama essa função e espera um Response. As rotas ficam em src/routes/ e só cuidam de HTTP; o SQL fica em src/db/, e o banco chega em env.db (veja o [Env](env)). Aqui à direita, a aba Requisição chama sua API como um navegador faria, e Rodar testes confere a etapa, com até 3 estrelas.',
+          'Toda requisição entra por src/index.ts, que exporta um objeto com [fetch(req, env)](fetch-app): o servidor chama essa função e espera um Response. As rotas ficam em src/routes/ e só cuidam de HTTP; o SQL fica em src/db/, e o banco chega em env.db (veja o [Env](env)). Embaixo do editor, a aba Requisição chama sua API como um navegador faria, e Rodar testes confere a etapa, com até 3 estrelas.',
         example: {
           file: 'src/routes/health.ts',
           code: String.raw`import { bancoResponde } from '../db/saude' // o SQL mora em src/db/
