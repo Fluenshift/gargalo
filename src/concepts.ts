@@ -15,19 +15,23 @@ export interface Concept {
 
 export const CONCEPTS: Record<Kind, Concept> = {
   dns: {
-    whatIs: 'DNS que responde a cada pessoa com o endereço vivo mais perto dela. Custa $40/mês, responde em 2 ms e não fica em região nenhuma.',
+    whatIs:
+      'DNS que manda cada pessoa ao endereço vivo mais perto dela, em 2 ms. A resposta vale pelo TTL que você escolhe: 300 s ($30/mês), 60 s ($40) ou 5 s ($70).',
     whenToUse: 'Quando o público está em mais de uma região e você tem peças em cada uma delas.',
     gains: [
       'Cada pessoa vai para a região mais próxima, sem pagar a latência entre regiões.',
       'Se uma região cai, manda todo mundo para a próxima: o site segue no ar.',
+      'TTL curto faz o desvio acontecer em segundos.',
     ],
     costs: [
       'Você paga as peças de cada região, em dobro ou mais.',
+      'O desvio espera o TTL: até a resposta guardada vencer, a pessoa segue indo à região morta. TTL curto custa mais.',
       'Com um único banco primário, as escritas ainda cruzam até a região dele e param se ela cair.',
     ],
     mistakes: [
       'Ligar o DNS a peças de uma região só: ele não tem para onde desviar.',
       'Replicar servidores e esquecer os dados: o banco continua em um lugar.',
+      'Deixar TTL de minutos e contar com failover rápido.',
     ],
   },
   client: {
@@ -164,6 +168,38 @@ export const CONCEPTS: Record<Kind, Concept> = {
     mistakes: [
       'Guardar o vídeo no banco: cada upload vira uma escrita gigante.',
       'Deixar a CDN buscar os vídeos no servidor: na estreia, o pico de misses derruba a aplicação.',
+    ],
+  },
+  files: {
+    whatIs:
+      'Uma pasta na rede (NFS; na AWS, o EFS) que vários servidores e funções montam ao mesmo tempo, como se fosse disco. 3.000 operações/s, 3 ms, $60/mês.',
+    whenToUse: 'Quando várias máquinas usam os mesmos arquivos de verdade, como um modelo de IA de 2 GB. É o disco que uma função serverless não tem.',
+    gains: [
+      'Todo servidor e toda função veem os mesmos arquivos: nada some quando o balanceador troca de máquina.',
+      'Lê só o pedaço que precisa, em milissegundos: nada de baixar o arquivo inteiro a cada chamada.',
+    ],
+    costs: [
+      'Custa mais por GB que o armazenamento de objetos e aguenta menos operações por segundo.',
+      'Fala NFS, não HTTP: a CDN e o navegador não buscam nada aqui.',
+    ],
+    mistakes: [
+      'Servir vídeos ao público daqui: para isso, armazenamento de objetos com CDN.',
+      'Gravar arquivos no disco de cada servidor: o próximo pedido cai em outra máquina e não acha.',
+    ],
+  },
+  function: {
+    whatIs:
+      'Código que a nuvem roda por requisição, como o Lambda: até 10.000 req/s sem você somar nada, 25 ms, $0,15 por milhão de requisições e zero parada.',
+    whenToUse: 'Para tráfego em picos, com muito tempo parado entre eles. Com tráfego alto o mês todo, servidores fixos saem mais baratos.',
+    gains: ['Não tem servidor para dimensionar: o pico cabe sem você somar máquinas.', 'Sem tráfego, a conta é zero.'],
+    costs: [
+      'Partida a frio: quem chega no começo de um pico espera 300 ms enquanto uma cópia nova sobe.',
+      'Não guarda nada entre chamadas: o que precisa durar vai para o banco, e arquivos grandes para um sistema de arquivos em rede ou um armazenamento de objetos.',
+      'Com tráfego alto e constante, pagar por requisição sai mais caro que servidores.',
+    ],
+    mistakes: [
+      'Baixar um arquivo de gigabytes do armazenamento de objetos a cada chamada: monte um sistema de arquivos em rede.',
+      'Usar função para um tráfego que nunca para de chegar.',
     ],
   },
   topic: {
@@ -400,7 +436,42 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'dns',
     term: 'DNS',
     definition:
-      'Traduz o nome do site para o endereço de uma peça. O comum aponta para um lugar só; o DNS geográfico responde a cada pessoa com a peça viva mais perto dela.',
+      'Traduz o nome do site para o endereço de uma peça: é o primeiro passo de toda requisição. O comum aponta para um lugar só; o DNS geográfico responde a cada pessoa com a peça viva mais perto dela.',
+  },
+  {
+    id: 'ttl',
+    term: 'TTL',
+    forms: ['time to live'],
+    definition:
+      'Quanto tempo uma resposta do DNS fica guardada no celular e no provedor de quem perguntou. Enquanto não vence, a pessoa nem pergunta de novo: vai direto ao endereço que já tem, mesmo que ele tenha caído.',
+  },
+  {
+    id: 'serverless',
+    term: 'serverless',
+    forms: ['Lambda', 'função serverless', 'funções serverless'],
+    definition:
+      'Jeito de rodar código sem cuidar de servidor: a nuvem sobe uma cópia da função por requisição e cobra por chamada. Escala sozinha, mas cada cópia nova demora a subir e nada fica no disco dela.',
+  },
+  {
+    id: 'partida-a-frio',
+    term: 'partida a frio',
+    forms: ['cold start'],
+    definition:
+      'O tempo que uma função serverless leva para subir uma cópia nova. Quem chega no começo de um pico espera por ela; quem vem depois pega a cópia já quente.',
+  },
+  {
+    id: 'nfs',
+    term: 'NFS',
+    forms: ['EFS', 'sistema de arquivos em rede'],
+    definition:
+      'Protocolo para montar a pasta de outra máquina pela rede como se fosse local. O EFS da AWS é um NFS pronto: vários servidores e funções leem e gravam os mesmos arquivos.',
+  },
+  {
+    id: 'armazenamento-de-objetos',
+    term: 'armazenamento de objetos',
+    forms: ['S3', 'blob store'],
+    definition:
+      'Guarda arquivos inteiros por nome e entrega por HTTP, como o S3 da AWS. Barato e quase sem limite, a CDN busca nele, mas não é uma pasta: não dá para abrir só um pedaço nem editar no lugar.',
   },
   {
     id: 'regiao',

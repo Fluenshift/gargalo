@@ -63,7 +63,7 @@ describe('GLOSSARY', () => {
 
 // What each level teaches: a piece (explained in CONCEPTS) or a term (in GLOSSARY).
 const LEVEL_CONCEPTS: Record<string, string[]> = {
-  'colocar-no-ar': ['db', 'sem-estado'],
+  'colocar-no-ar': ['db', 'sem-estado', 'dns'],
   'primeiro-deploy': ['lb', 'escalar-horizontalmente'],
   'banco-nao-aguenta': ['cache', 'miss'],
   'imagens-pesadas': ['cdn', 'estaticos'],
@@ -78,7 +78,7 @@ const LEVEL_CONCEPTS: Record<string, string[]> = {
   'livro-razao': ['db', 'chave-quente', 'particao'],
   'sql-espalhado': ['repository', 'adapter', 'particao'],
   'clientes-na-europa': ['regiao', 'consistencia-forte', 'consistencia-eventual', 'latencia-entre-regioes'],
-  'fechamento-do-mes': ['cap', 'failover', 'ativo-passivo'],
+  'fechamento-do-mes': ['cap', 'failover', 'ativo-passivo', 'ttl'],
   'pedidos-em-loop': ['n-mais-um', 'db'],
   'catalogo-sem-paginacao': ['paginacao', 'server'],
   'replica-parada': ['injecao-dependencia', 'replica', 'cache'],
@@ -87,6 +87,7 @@ const LEVEL_CONCEPTS: Record<string, string[]> = {
   'upload-trava-servidor': ['storage', 'url-assinada', 'origem'],
   'um-upload-cinco-tarefas': ['topic', 'pub-sub', 'observer', 'evento'],
   'busca-nao-acha': ['search', 'consistencia-eventual'],
+  'legendas-automaticas': ['function', 'files', 'partida-a-frio', 'armazenamento-de-objetos'],
   'estreia-de-serie': ['origem', 'storage', 'search'],
 }
 

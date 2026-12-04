@@ -18,6 +18,8 @@ export type Kind =
   | 'storage'
   | 'topic'
   | 'search'
+  | 'files'
+  | 'function'
 /** What people using the system ask for. */
 export type UserClass = 'static' | 'read' | 'write'
 /**
@@ -129,7 +131,22 @@ export interface Spec {
   httpCache?: boolean
   /** Talks to browsers: links out of it can only use protocols a browser speaks. */
   browserFacing?: boolean
+  /**
+   * Its answers are kept by resolvers for a TTL the player picks (a DNS): the monthly
+   * cost of each TTL, in seconds. A target that falls keeps getting the users whose
+   * answer has not expired yet.
+   */
+  ttlCost?: Record<Ttl, number>
+  /** Dollars per million requests it handles, on top of `cost`: a piece paid by use. */
+  costPerMillion?: number
+  /** What a request pays when it lands on an instance that was not warm (a function's cold start), in ms. */
+  coldStartMs?: number
 }
+
+/** How long resolvers keep a DNS answer, in seconds. */
+export type Ttl = 300 | 60 | 5
+export const TTLS: Ttl[] = [300, 60, 5]
+export const DEFAULT_TTL: Ttl = 60
 
 export interface StepContext {
   /**
@@ -159,6 +176,8 @@ export interface StepResult {
   lagMs?: number
   /** Share of the answers given here this second that are outdated. */
   staleRate?: number
+  /** Share of the requests handled this second that found no warm instance and paid the cold start. */
+  coldShare?: number
 }
 
 /** Requests per second one client may send before a per-client limit refuses the rest. */
@@ -219,6 +238,32 @@ function laggingCopy(feeder: Kind, capacity: number, baseLagMs: number, records:
   }
 }
 
+/** Share of last second's warm instances still up this second. */
+const WARM_KEPT = 0.9
+
+/**
+ * Requests above what ran last second find no warm instance. Instances stay warm a
+ * while, so what the busiest of the last few seconds needed is already up.
+ */
+function coldStart(arriving: ClassLoad, state: NodeState | undefined): StepResult {
+  const total = arriving.static + arriving.read + arriving.write + arriving.bot
+  const warm = state?.warm ?? 0
+  return { load: arriving, state: { warm: Math.max(total, warm * WARM_KEPT) }, coldShare: total > warm ? (total - warm) / total : 0 }
+}
+
+/** Kinds that keep files: a piece sends file reads and uploads there when it has one. */
+const FILE_STORES: Kind[] = ['files', 'storage']
+
+/** Files and uploads go to a file store when there is one; everything else never does. */
+function filesFirst(targets: RouteTarget[], c: RequestClass): RouteTarget[] {
+  const stores = targets.filter((t) => FILE_STORES.includes(t.kind))
+  if (stores.length && (c === 'static' || c === 'write')) return stores
+  return splitByClass(
+    targets.filter((t) => !FILE_STORES.includes(t.kind)),
+    c,
+  )
+}
+
 /** Pieces that only take writes, and pieces that only take reads. */
 const WRITE_ONLY: Kind[] = ['queue', 'payment', 'topic']
 const READ_ONLY: Kind[] = ['replica', 'search']
@@ -267,9 +312,12 @@ export const SPECS: Record<Kind, Spec> = {
     serves: {},
     targets: ['cdn', 'limiter', 'gateway', 'lb', 'server'],
     maxOut: 6,
-    description: 'Responde a cada usuário com o endereço vivo mais perto dele. Se uma região cai, manda todo mundo para a próxima.',
+    description:
+      'Responde a cada usuário com o endereço vivo mais perto dele. Se uma região cai, manda todo mundo para a próxima, mas só quando a resposta guardada (o TTL) vence.',
     route: (targets) => targets.filter((t) => !t.down),
     geo: true,
+    // Shorter TTL: more lookups reach the DNS, and the bill grows with them.
+    ttlCost: { 300: 30, 60: 40, 5: 70 },
     global: true,
     browserFacing: true,
   },
@@ -325,7 +373,7 @@ export const SPECS: Record<Kind, Spec> = {
     baseLatencyMs: 5,
     cost: 60,
     serves: {},
-    targets: ['server'],
+    targets: ['server', 'function'],
     maxOut: 16,
     description: 'Porta única da API: autentica, aplica limite por cliente e divide entre servidores saudáveis.',
     route: (targets) => targets.filter((t) => !t.down),
@@ -339,7 +387,7 @@ export const SPECS: Record<Kind, Spec> = {
     baseLatencyMs: 1,
     cost: 20,
     serves: {},
-    targets: ['server'],
+    targets: ['server', 'function'],
     maxOut: 16,
     description: 'Divide o tráfego igualmente entre servidores saudáveis (health check).',
     route: (targets) => targets.filter((t) => !t.down),
@@ -351,10 +399,10 @@ export const SPECS: Record<Kind, Spec> = {
     baseLatencyMs: 30,
     cost: 50,
     serves: { static: 1 },
-    targets: ['cache', 'db', 'shard', 'queue', 'replica', 'payment', 'topic', 'search'],
+    targets: ['cache', 'db', 'shard', 'queue', 'replica', 'payment', 'topic', 'search', 'files'],
     maxOut: 5,
     description: 'Roda a aplicação. Responde estáticos; leituras e escritas vão adiante.',
-    route: splitByClass,
+    route: filesFirst,
   },
   cache: {
     label: 'Cache',
@@ -488,6 +536,33 @@ export const SPECS: Record<Kind, Spec> = {
     description: 'Responde buscas por texto sem varrer o banco. Só fica sabendo de um vídeo novo pelo evento de um tópico, e ele aparece na busca com atraso.',
     step: laggingCopy('topic', SEARCH_CAPACITY, SEARCH_REFRESH_MS, FRESH_VIDEOS),
   },
+  files: {
+    label: 'Sistema de arquivos em rede',
+    capacity: 3000,
+    baseLatencyMs: 3,
+    cost: 60,
+    serves: { static: 1, write: 1 },
+    targets: [],
+    maxOut: 0,
+    description:
+      'Uma pasta na rede (NFS, como o EFS da AWS) montada em vários servidores e funções ao mesmo tempo: o código lê e grava arquivos como se fossem do disco. Rápido de perto, mais caro que objetos, e a CDN não fala NFS.',
+  },
+  function: {
+    label: 'Função serverless',
+    api: true,
+    capacity: 10_000,
+    baseLatencyMs: 25,
+    cost: 0,
+    costPerMillion: 0.15,
+    coldStartMs: 300,
+    serves: {},
+    targets: ['cache', 'db', 'queue', 'topic', 'files', 'storage'],
+    maxOut: 4,
+    description:
+      'Roda o código por requisição (como o Lambda): sobe cópias sozinha até 10.000 req/s e cobra só o que roda, $0,15 por milhão. Quem chega num pico paga a partida a frio, 300 ms, e nada fica no disco dela entre uma chamada e outra.',
+    route: filesFirst,
+    step: coldStart,
+  },
 }
 
 /** How a balancing piece picks the next target. */
@@ -500,6 +575,8 @@ export interface ArchNode {
   region?: Region
   /** How a balancing piece divides its targets, when the level's code lets the player choose; round robin otherwise. */
   balance?: Balance
+  /** How long resolvers keep this piece's answers, for a piece with a TTL; the default when absent. */
+  ttl?: Ttl
 }
 
 export interface ArchEdge {
@@ -682,9 +759,24 @@ export function levelPieces(level: Level, pieces: Record<string, Spec> = SPECS):
   return out
 }
 
-export function totalCost(arch: Architecture, pieces: Record<string, Spec> = SPECS): number {
-  return arch.nodes.reduce((sum, n) => sum + (pieces[n.kind].external ? 0 : pieces[n.kind].cost), 0)
+/** Fixed monthly cost of one piece: its TTL decides it for a DNS. */
+export function costOf(node: ArchNode, pieces: Record<string, Spec> = SPECS): number {
+  const spec = pieces[node.kind]
+  if (spec.external) return 0
+  return spec.ttlCost?.[node.ttl ?? DEFAULT_TTL] ?? spec.cost
 }
+
+/** Fixed monthly cost of the drawing; pieces paid by use add theirs once a run measures it. */
+export function totalCost(arch: Architecture, pieces: Record<string, Spec> = SPECS): number {
+  return arch.nodes.reduce((sum, n) => sum + costOf(n, pieces), 0)
+}
+
+/** What a piece costs, in words: a monthly price, or a price per million requests for a piece paid by use. */
+export const priceLabel = (spec: Spec, monthly = spec.cost): string =>
+  spec.costPerMillion ? `$${spec.costPerMillion.toLocaleString('pt-BR')} por milhão` : `$${monthly}/mês`
+
+/** Seconds in a 30-day month: a run's average traffic, kept up all month. */
+export const MONTH_S = 2_592_000
 
 function phaseAt(phases: TrafficPhase[], t: number): number {
   let rps = 0

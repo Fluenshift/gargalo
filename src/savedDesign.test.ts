@@ -27,6 +27,16 @@ describe('parseDesign', () => {
     expect(read([{ ...node('s2', 'server'), data: { kind: 'server', balance: 'hash' } }])?.[2].data.balance).toBeUndefined()
   })
 
+  it('keeps a TTL on a DNS and drops it elsewhere, when invalid or when it is the default', () => {
+    const dns = (ttl: unknown, kind = 'dns') => ({ ...node('d', kind), data: { kind, ttl } })
+    const read = (n: unknown) => parseDesign(JSON.stringify({ ...valid, nodes: [...valid.nodes, n] }))?.nodes[2].data.ttl
+    expect(read(dns(5))).toBe(5)
+    expect(read(dns(300))).toBe(300)
+    expect(read(dns(60))).toBeUndefined()
+    expect(read(dns(7))).toBeUndefined()
+    expect(read(dns(5, 'lb'))).toBeUndefined()
+  })
+
   it('keeps a link policy and drops values out of range', () => {
     const edges = [
       { id: 'a', source: 'client', target: 'server', data: { retries: 2, backoff: true, breaker: true, idempotent: true } },

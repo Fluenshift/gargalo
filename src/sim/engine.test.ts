@@ -17,7 +17,7 @@ import {
   instanceCapacity,
   protocolRefusal,
 } from './model'
-import type { ArchEdge, Architecture, CodeChallenge, Kind, Level, Protocol, Region, Spec } from './model'
+import type { ArchEdge, Architecture, CodeChallenge, Kind, Level, Protocol, Region, Spec, Ttl } from './model'
 
 /** Builds an architecture from `kind#n` names, e.g. chain('client', 'server#1'). */
 function arch(edges: [string, string][], extra: string[] = []): Architecture {
@@ -708,6 +708,61 @@ describe('partitioned database', () => {
   })
 })
 
+describe('functions and network file systems', () => {
+  const spike: Level = {
+    ...steady,
+    durationS: 20,
+    mix: { static: 0, read: 0, write: 1 },
+    traffic: [
+      { from: 0, rps: 50 },
+      { from: 5, rps: 2000 },
+    ],
+  }
+  const fn = arch([
+    ['client', 'gateway'],
+    ['gateway', 'function'],
+    ['function', 'files'],
+  ])
+
+  it('pays the cold start at the start of a spike, not once it is warm', () => {
+    const { ticks } = runLevel(fn, spike)
+    expect(ticks[5].nodes.function.coldShare).toBeGreaterThan(0.9)
+    expect(ticks[6].nodes.function.coldShare).toBe(0)
+    expect(ticks[5].p99Ms).toBeGreaterThan(ticks[6].p99Ms + 250)
+  })
+
+  it('costs by use: more traffic, a bigger bill', () => {
+    const quiet = runLevel(fn, { ...spike, traffic: [{ from: 0, rps: 50 }] }).summary.cost
+    const busy = runLevel(fn, spike).summary.cost
+    expect(quiet).toBeLessThan(busy)
+    expect(busy - quiet).toBeCloseTo(((2000 * 15 + 50 * 5) / 20 - 50) * 2.592 * 0.15, 0)
+  })
+
+  it('files and uploads go to the file system; reads go on to the data', () => {
+    const tick = runLevel(
+      arch([
+        ['client', 'gateway'],
+        ['gateway', 'function'],
+        ['function', 'files'],
+        ['function', 'db'],
+      ]),
+      { ...steady, mix: { static: 0, read: 0.5, write: 0.5 } },
+    ).ticks[0]
+    expect(tick.nodes.files.load).toBeCloseTo(400)
+    expect(tick.nodes.db.load).toBeCloseTo(400)
+  })
+
+  it('servers and functions mount the file system; the CDN cannot', () => {
+    const a = arch([['client', 'cdn']], ['server', 'function', 'files', 'lb', 'gateway'])
+    expect(canConnect(a, 'server', 'files')).toBe(true)
+    expect(canConnect(a, 'function', 'files')).toBe(true)
+    expect(canConnect(a, 'lb', 'function')).toBe(true)
+    expect(canConnect(a, 'gateway', 'function')).toBe(true)
+    expect(canConnect(a, 'cdn', 'files')).toBe(false)
+    expect(canConnect(a, 'files', 'server')).toBe(false)
+  })
+})
+
 describe('regions', () => {
   /** Puts the named nodes in `region`; the rest stay in the home region. */
   const placed = (a: Architecture, region: Region, ids: string[]): Architecture => ({
@@ -774,16 +829,34 @@ describe('regions', () => {
 
   it('fails over when a whole region goes dark', () => {
     const outage: Level = { ...reads, regionOutages: [{ region: 'sa', from: 10, to: 20 }] }
-    const { ticks, summary } = runLevel(twoRegions(), outage)
+    const { ticks, summary } = runLevel(withTtl(twoRegions(), 5), outage)
     expect(ticks[15].nodes['lb#sa'].down).toBe(true)
     expect(ticks[15].nodes['lb#us'].load).toBeCloseTo(800)
-    expect(summary.passed.availability).toBe(true)
+    // Only the few seconds before São Paulo's answers expire are lost.
+    expect(summary.availability).toBeGreaterThan(0.94)
     // Everything in one region: the outage takes the whole site down.
     const single = fanOut(3, 'cache', [
       ['client', 'lb'],
       ['cache', 'db'],
     ])
-    expect(runLevel(single, outage).summary.passed.availability).toBe(false)
+    expect(runLevel(single, outage).summary.availability).toBeLessThan(0.7)
+  })
+
+  it('keeps sending users to a dead region until their answer expires', () => {
+    const outage: Level = { ...reads, regionOutages: [{ region: 'sa', from: 10, to: 30 }] }
+    const at = (ttl: Ttl, t: number) => runLevel(withTtl(twoRegions(), ttl), outage).ticks[t].nodes['lb#us'].load
+    // Ten seconds into a 60 s TTL, a sixth of São Paulo's users have asked again.
+    expect(at(60, 20)).toBeCloseTo(400 + 400 / 6)
+    expect(at(5, 20)).toBeCloseTo(800)
+    const lost = (ttl: Ttl) => runLevel(withTtl(twoRegions(), ttl), outage).summary.failed.down
+    expect(lost(5)).toBeLessThan(lost(60))
+    expect(lost(60)).toBeLessThan(lost(300))
+  })
+
+  it('a shorter TTL costs more', () => {
+    const cost = (ttl: Ttl) => runLevel(withTtl(twoRegions(), ttl), reads).summary.cost
+    expect(cost(5)).toBeGreaterThan(cost(60))
+    expect(cost(60)).toBeGreaterThan(cost(300))
   })
 
   it('without a DNS, every user goes to the one place the users point at', () => {
@@ -954,6 +1027,24 @@ const monthEnd = (primary: Region, us: number) =>
     primary,
     (id) => id === 'db',
   )
+const subtitleServers = (n: number): Architecture =>
+  extend(
+    byId('legendas-automaticas').start!,
+    Array.from({ length: n - 2 }, (_, i) => `server#x${i}`).flatMap((s): [string, string][] => [
+      ['lb', s],
+      [s, 'files'],
+      [s, 'cache'],
+    ]),
+  )
+const subtitleFunction = (store: 'files' | 'storage'): Architecture =>
+  arch([
+    ['client', 'lb'],
+    ['lb', 'function'],
+    ['function', store],
+    ['function', 'cache'],
+    ['cache', 'db'],
+  ])
+const withTtl = (a: Architecture, ttl: Ttl): Architecture => ({ ...a, nodes: a.nodes.map((n) => (n.kind === 'dns' ? { ...n, ttl } : n)) })
 const legacyTo = (target: string): [string, string][] => STARTUP_LEGACY.nodes.filter((n) => n.kind === 'server').map((n) => [n.id, target])
 const workers = (n: number): [string, string][] =>
   Array.from(
@@ -1157,7 +1248,9 @@ describe('levels', () => {
     ['fechamento-do-mes', false, extend(STARTUP_LEGACY, servers(4))],
     ['fechamento-do-mes', false, monthEnd('sa', 8)],
     ['fechamento-do-mes', false, monthEnd('us', 5)],
-    ['fechamento-do-mes', true, monthEnd('us', 8)],
+    // With a 60 s TTL, São Paulo's users keep going to the dead region for most of the outage.
+    ['fechamento-do-mes', false, monthEnd('us', 8)],
+    ['fechamento-do-mes', true, withTtl(monthEnd('us', 8), 5)],
     // Streaming, starting from a plain web app.
     // Uploads through the servers drown them; more servers break the budget.
     ['upload-trava-servidor', false, STARTUP_LEGACY],
@@ -1170,6 +1263,12 @@ describe('levels', () => {
     ['busca-nao-acha', false, byId('busca-nao-acha').start!],
     ['busca-nao-acha', false, extend(byId('busca-nao-acha').start!, [['topic', 'search']])],
     ['busca-nao-acha', true, searchIndexes(2)],
+    // Subtitle spikes: fixed servers for the peak break the budget; a function scales and pays by use,
+    // and only reading the model from a network file system keeps each call fast.
+    ['legendas-automaticas', false, byId('legendas-automaticas').start!],
+    ['legendas-automaticas', false, subtitleServers(11)],
+    ['legendas-automaticas', false, subtitleFunction('storage')],
+    ['legendas-automaticas', true, subtitleFunction('files')],
     // The premiere: misses on the servers sink them; storage as origin and three fed indexes hold.
     ['estreia-de-serie', false, STARTUP_LEGACY],
     ['estreia-de-serie', false, premiere(5, 2)],

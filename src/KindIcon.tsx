@@ -11,6 +11,15 @@ const PATHS: Record<Kind, ReactNode> = {
       <path d="M3 10h14M14 14l7 3-3 1.5L16.5 22z" />
     </>
   ),
+  // A folder on a network line: one folder, many machines.
+  files: <path d="M3 6.5V15h18V8.5h-9L10 6.5zM12 15v3.5M4 20.5h16M12 18.5v2" />,
+  // A lambda: code that runs per call.
+  function: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M8 7h2.5L16 17M12.5 11.5 8.5 17" />
+    </>
+  ),
   client: (
     <>
       <circle cx="9" cy="8" r="3" />
