@@ -1,30 +1,17 @@
 import { javascript } from '@codemirror/lang-javascript'
 import { highlightCode } from '@lezer/highlight'
-import { Fragment, useEffect, useState, type FormEvent, type ReactNode, type RefObject, useRef } from 'react'
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode, useRef } from 'react'
 import { Stars } from './Stars'
 import { highlight } from './oficina/editor'
-import { loadSavedResults, revealedHints } from './oficina/progress'
+import { revealedHints } from './oficina/progress'
 import { info, type CheckInfo, type Verdict } from './oficina/projeto/checklist'
 import { KEY_URL, ask, deleteKey, loadKey, saveKey } from './oficina/projeto/assistente'
 import { buildContext } from './oficina/projeto/context'
 import { docsFor } from './oficina/projeto/docs'
-import { explain } from './oficina/projeto/explain'
 import type { Prefill } from './oficina/projeto/http'
 import type { Project } from './oficina/projeto/project'
-import {
-  checkStep,
-  missingInFile,
-  resumeStage,
-  runStage,
-  saveStageResult,
-  splitStatement,
-  stagePassed,
-  stepFor,
-  stepRequest,
-  type ProjectCourse,
-  type Stage,
-  type StageResult,
-} from './oficina/projeto/stage'
+import type { StageState } from './useStage'
+import { checkStep, missingInFile, splitStatement, stepFor, stepRequest, type Stage } from './oficina/projeto/stage'
 
 const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2))
 
@@ -94,14 +81,14 @@ interface GuidedProps {
   course: string
   stage: Stage
   project: Project
-  runRef: RefObject<HTMLButtonElement | null>
+  onRun: () => void
   onOpenFile: (path: string) => void
   onTry: (prefill: Prefill) => void
   onDoc: (id: string) => void
 }
 
 /** A stage's guided steps (#137), one at a time: the concept, the pattern in code, its docs, and a check of that step alone. */
-function Guiado({ course, stage, project, runRef, onOpenFile, onTry, onDoc }: GuidedProps) {
+function Guiado({ course, stage, project, onRun, onOpenFile, onTry, onDoc }: GuidedProps) {
   const steps = stage.steps!.map((s) => stepFor(s, project.framework))
   const last = steps.length - 1
   const [step, go] = useStep(course, stage.id, last)
@@ -111,13 +98,12 @@ function Guiado({ course, stage, project, runRef, onOpenFile, onTry, onDoc }: Gu
   const s = steps[step]
   const card = useRef<HTMLElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
-  const moved = useRef(false)
-  // After Voltar/Prosseguir the panel keeps its scroll: bring the new step's title into view and give it focus, not on first render.
+  // The step on screen: on first render (twice under StrictMode) it is the same step, so opening a project never scrolls the page.
+  const shown = useRef(step)
+  // After Voltar/Prosseguir the panel keeps its scroll: bring the new step's title into view and give it focus.
   useEffect(() => {
-    if (!moved.current) {
-      moved.current = true
-      return
-    }
+    if (shown.current === step) return
+    shown.current = step
     const el = card.current
     const panel = el?.closest<HTMLElement>('.projeto__side')
     // Wide screens: the sticky panel scrolls on its own, so move only it (the editor stays put). Narrow: the page scrolls.
@@ -244,7 +230,7 @@ function Guiado({ course, stage, project, runRef, onOpenFile, onTry, onDoc }: Gu
               Prosseguir
             </button>
           ) : (
-            <button type="button" className="btn btn--primary btn--small" onClick={() => runRef.current?.click()}>
+            <button type="button" className="btn btn--primary btn--small" onClick={onRun}>
               Rodar os testes da etapa
             </button>
           )}
@@ -255,7 +241,7 @@ function Guiado({ course, stage, project, runRef, onOpenFile, onTry, onDoc }: Gu
 }
 
 /** The statement one numbered step at a time (the owner found the whole text too long); "Ver tudo" shows it whole. The step is remembered per course and stage. */
-function Passos({ course, stageId, statement, runRef }: { course: string; stageId: string; statement: string; runRef: RefObject<HTMLButtonElement | null> }) {
+function Passos({ course, stageId, statement, onRun }: { course: string; stageId: string; statement: string; onRun: () => void }) {
   const { intro, steps } = splitStatement(statement)
   const last = steps.length - 1
   const [step, go] = useStep(course, stageId, last)
@@ -287,7 +273,7 @@ function Passos({ course, stageId, statement, runRef }: { course: string; stageI
                 Prosseguir
               </button>
             ) : (
-              <button type="button" className="btn btn--primary btn--small" onClick={() => runRef.current?.focus()}>
+              <button type="button" className="btn btn--primary btn--small" onClick={onRun}>
                 Último passo: rodar os testes
               </button>
             )}
@@ -398,125 +384,64 @@ function Assistente({ context }: { context: () => string }) {
   )
 }
 
-/** The Etapa panel: the current stage, its acceptance tests and checklist, hints, explained errors, "copiar contexto" and the framework's docs. */
-export function Etapa({
+/** The course strip on top of the project: every stage, done, current or still closed, and the steps of the current one. */
+export function StageStrip({ s }: { s: StageState }) {
+  return (
+    <nav className="faixa" aria-label={`Etapas do curso ${s.course.title}`}>
+      <p className="faixa__where">
+        {s.course.title} ·{' '}
+        <strong>
+          Etapa {s.index + 1} de {s.course.stages.length}
+        </strong>
+        : {s.stage.title}
+      </p>
+      {s.course.stages.length > 1 && (
+        <ol className="faixa__stages">
+          {s.course.stages.map((st, i) => {
+            const done = s.done(i)
+            const state = i === s.index ? 'Etapa atual' : done ? 'Feita' : s.open(i) ? 'Aberta' : 'Fechada: passe na etapa anterior'
+            return (
+              <li key={st.id} className={i === s.index ? 'is-current' : done ? 'is-done' : s.open(i) ? undefined : 'is-locked'}>
+                <button
+                  type="button"
+                  onClick={() => s.go(i)}
+                  disabled={s.running || !s.open(i)}
+                  aria-current={i === s.index ? 'step' : undefined}
+                  aria-label={`${i + 1}. ${st.title} (${state})`}
+                  title={`${st.title} · ${state}`}
+                >
+                  <span className="faixa__n">{done && i !== s.index ? '✓' : i + 1}</span>
+                  <span className="faixa__name">{st.title}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </nav>
+  )
+}
+
+/** The Testes panel under the editor: the run's status, the acceptance tests, the planted bugs and the explained error. */
+export function Resultados({
+  s,
   project,
-  course,
   warming,
   onGoTo,
-  onOpenFile,
-  onTry,
 }: {
+  s: StageState
   project: Project
-  course: ProjectCourse
   warming: boolean
   onGoTo: (file: string, line?: number) => void
-  onOpenFile: (path: string) => void
-  onTry: (prefill: Prefill) => void
 }) {
-  const [saved, setSaved] = useState(loadSavedResults)
-  const [index, setIndex] = useState(() => resumeStage(course, loadSavedResults()))
-  const [run, setRun] = useState<{ result: StageResult; xp: number }>()
-  const [running, setRunning] = useState(false)
-  // Failed runs per stage this visit: one hint each.
-  const [failed, setFailed] = useState<Record<string, number>>({})
-  // Hints per stage the player asked for with "Ver próxima dica", on top of hint 1 and one per failed run.
-  const [revealed, setRevealed] = useState<Record<string, number>>({})
-  const [status, setStatus] = useState('')
-  const [assistant, setAssistant] = useState(false)
-  const runRef = useRef<HTMLButtonElement>(null)
-  const docsRef = useRef<HTMLDetailsElement>(null)
-
-  const stage = course.stages[index]
-  const passed = stagePassed(saved, course.id, stage.id)
-  const failure = run?.result.tests.find((t) => !t.passed)
-  const explanation = failure && explain(failure)
-  const visibleHints = revealedHints(stage.hints, failed[stage.id] ?? 0, revealed[stage.id] ?? 0)
-  // Before a run, what the checklist asks; after, how the code did.
-  // Verdicts only once the tests pass: an empty project "passing" a practice is a false signal, and stars need passing tests anyway.
-  const checks: (CheckInfo & Partial<Verdict>)[] = run?.result.passed ? run.result.checklist : stage.checklist.map((c) => info(c.id))
-
-  const go = (i: number) => {
-    setIndex(i)
-    setRun(undefined)
-    setStatus('')
-  }
-
-  const start = async () => {
-    setRunning(true)
-    setStatus('Rodando os testes da etapa…')
-    try {
-      const result = await runStage(project, stage)
-      let xp = 0
-      if (result.passed) {
-        const kept = saveStageResult(course.id, stage.id, result)
-        setSaved(kept.results)
-        xp = kept.xp
-      } else if (!stage.steps) setFailed((f) => ({ ...f, [stage.id]: (f[stage.id] ?? 0) + 1 }))
-      setRun({ result, xp })
-      const count = `${result.tests.filter((t) => t.passed).length} de ${stage.tests.length} testes passaram.`
-      const newHint = !result.passed && !stage.steps && (failed[stage.id] ?? 0) < stage.hints.length
-      setStatus(result.passed ? `${count} ${result.stars} de 3 estrelas.` : `${count}${newHint ? ' Uma dica nova foi liberada.' : ''}`)
-    } catch (err) {
-      setStatus(`Os testes não rodaram: ${err instanceof Error ? err.message : String(err)}`)
-    } finally {
-      setRunning(false)
-    }
-  }
-
-  /** Opens the docs and brings that entry into view. */
-  const showDoc = (id: string) => {
-    docsRef.current!.open = true
-    const entry = document.getElementById(`doc-${id}`)
-    entry?.scrollIntoView({ block: 'start' })
-    entry?.focus({ preventScroll: true })
-  }
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(buildContext({ project, stage, failure, explanation }))
-      setStatus('Contexto copiado: cole num assistente.')
-    } catch {
-      setStatus('O navegador não deixou copiar.')
-    }
-  }
-
+  const { run, stage, explanation } = s
+  const next = s.index + 1 < s.course.stages.length && s.passed
   return (
-    <div className="projeto__slot etapa">
-      <p className="projeto__label">
-        {course.title} · etapa {index + 1} de {course.stages.length}
-      </p>
-      <h3 className="etapa__title">{stage.title}</h3>
-      {stage.steps ? (
-        <Guiado
-          key={`${course.id}:${stage.id}`}
-          course={course.id}
-          stage={stage}
-          project={project}
-          runRef={runRef}
-          onOpenFile={onOpenFile}
-          onTry={onTry}
-          onDoc={showDoc}
-        />
-      ) : (
-        <Passos key={`${course.id}:${stage.id}`} course={course.id} stageId={stage.id} statement={stage.statement} runRef={runRef} />
-      )}
-      <div className="etapa__actions">
-        {/* With guided steps the card holds the one primary action (Prosseguir, then "Rodar os testes da etapa"). */}
-        <button type="button" ref={runRef} className={`btn ${stage.steps ? 'btn--ghost' : 'btn--primary'} btn--small`} onClick={start} disabled={running}>
-          Rodar testes
-        </button>
-        <button type="button" className="btn btn--ghost btn--small" onClick={copy}>
-          Copiar contexto
-        </button>
-        <button type="button" className="btn btn--ghost btn--small" aria-expanded={assistant} onClick={() => setAssistant(!assistant)}>
-          Perguntar à IA
-        </button>
-      </div>
-      {assistant && <Assistente context={() => buildContext({ project, stage, failure, explanation })} />}
+    <div className="projeto__slot resultados">
       <p className="oficina__status" role="status" aria-live="polite">
-        {status || (warming ? 'Carregando o Postgres do navegador…' : '')}
+        {s.status || (warming ? 'Carregando o Postgres do navegador…' : '')}
       </p>
+      {!run && !s.running && <p className="oficina__note">Rode os testes para conferir a etapa {s.index + 1}: o resultado aparece aqui, ao lado do código.</p>}
 
       {run && stage.bugs && (
         <section aria-labelledby="etapa-bugs" className="projeto__slot">
@@ -544,6 +469,15 @@ export function Etapa({
             <div className="stars-line">
               <Stars count={run.result.stars} />
               {run.xp > 0 && <span className="stars-line__xp">+{run.xp} XP</span>}
+            </div>
+          )}
+          {explanation && (
+            <div className="etapa__explain">
+              <p>
+                <strong>{explanation.title}</strong>
+              </p>
+              <p>{explanation.detail}</p>
+              <p>Próximo passo: {explanation.next}</p>
             </div>
           )}
           <ol className="oficina__results">
@@ -581,133 +515,92 @@ export function Etapa({
               </li>
             ))}
           </ol>
-          {explanation && (
-            <div className="etapa__explain">
-              <p>
-                <strong>{explanation.title}</strong>
-              </p>
-              <p>{explanation.detail}</p>
-              <p>Próximo passo: {explanation.next}</p>
-            </div>
-          )}
         </section>
       )}
-
-      {/* With guided steps the stage's details stay one click away, so the current step is what the panel shows. */}
-      {stage.steps ? (
-        <details className="etapa__details">
-          <summary>Detalhes da etapa: arquivos, boas práticas e dicas</summary>
-          <p className="etapa__files">
-            Arquivos:{' '}
-            {stage.files.map((f, i) => (
-              <Fragment key={f}>
-                <span>
-                  {Object.hasOwn(project.files, f) ? (
-                    <button type="button" className="levels__map" onClick={() => onGoTo(f)}>
-                      {f}
-                    </button>
-                  ) : (
-                    `${f} (falta)`
-                  )}
-                  {i < stage.files.length - 1 && ','}
-                </span>{' '}
-              </Fragment>
-            ))}
-          </p>
-
-          {stage.checklist.length > 0 && (
-            <section aria-labelledby="etapa-checklist" className="projeto__slot">
-              <h4 id="etapa-checklist" className="projeto__label">
-                Boas práticas
-              </h4>
-              <ol className="oficina__results">
-                {checks.map((c) => (
-                  <li key={c.id} className={c.passed === undefined ? undefined : c.passed ? 'is-passed' : 'is-failed'}>
-                    <p className="oficina__test">
-                      {c.passed !== undefined && <span>{c.passed ? 'Cumprida' : 'Falta'}</span>} {c.title}
-                    </p>
-                    <p>{c.passed === undefined ? c.why : c.passed ? c.message : `${c.message} ${c.fix}`}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-
-          {visibleHints.length > 0 && (
-            <section aria-labelledby="etapa-hints" className="projeto__slot">
-              <h4 id="etapa-hints" className="projeto__label">
-                Dica {visibleHints.length} de {stage.hints.length}
-              </h4>
-              <ol className="oficina__hints">
-                {visibleHints.map((h) => (
-                  <li key={h}>{h}</li>
-                ))}
-              </ol>
-              {visibleHints.length < stage.hints.length && (
-                <button type="button" className="btn btn--ghost btn--small" onClick={() => setRevealed((r) => ({ ...r, [stage.id]: (r[stage.id] ?? 0) + 1 }))}>
-                  Ver próxima dica
-                </button>
-              )}
-            </section>
-          )}
-        </details>
-      ) : (
-        <>
-          <p className="etapa__files">
-            Arquivos:{' '}
-            {stage.files.map((f, i) => (
-              <Fragment key={f}>
-                <span>
-                  {Object.hasOwn(project.files, f) ? (
-                    <button type="button" className="levels__map" onClick={() => onGoTo(f)}>
-                      {f}
-                    </button>
-                  ) : (
-                    `${f} (falta)`
-                  )}
-                  {i < stage.files.length - 1 && ','}
-                </span>{' '}
-              </Fragment>
-            ))}
-          </p>
-
-          {stage.checklist.length > 0 && (
-            <section aria-labelledby="etapa-checklist" className="projeto__slot">
-              <h4 id="etapa-checklist" className="projeto__label">
-                Boas práticas
-              </h4>
-              <ol className="oficina__results">
-                {checks.map((c) => (
-                  <li key={c.id} className={c.passed === undefined ? undefined : c.passed ? 'is-passed' : 'is-failed'}>
-                    <p className="oficina__test">
-                      {c.passed !== undefined && <span>{c.passed ? 'Cumprida' : 'Falta'}</span>} {c.title}
-                    </p>
-                    <p>{c.passed === undefined ? c.why : c.passed ? c.message : `${c.message} ${c.fix}`}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-
-          {visibleHints.length > 0 && (
-            <section aria-labelledby="etapa-hints" className="projeto__slot">
-              <h4 id="etapa-hints" className="projeto__label">
-                Dica {visibleHints.length} de {stage.hints.length}
-              </h4>
-              <ol className="oficina__hints">
-                {visibleHints.map((h) => (
-                  <li key={h}>{h}</li>
-                ))}
-              </ol>
-              {visibleHints.length < stage.hints.length && (
-                <button type="button" className="btn btn--ghost btn--small" onClick={() => setRevealed((r) => ({ ...r, [stage.id]: (r[stage.id] ?? 0) + 1 }))}>
-                  Ver próxima dica
-                </button>
-              )}
-            </section>
-          )}
-        </>
+      {next && (
+        <button type="button" className="btn btn--primary btn--small resultados__next" onClick={() => s.go(s.index + 1)}>
+          Ir para a etapa {s.index + 2}: {s.course.stages[s.index + 1].title}
+        </button>
       )}
+    </div>
+  )
+}
+
+/** The guide beside the editor: the current step, then, closed, the stage's details, hints and the framework's docs. */
+export function Etapa({
+  s,
+  project,
+  onGoTo,
+  onOpenFile,
+  onTry,
+  onRun,
+}: {
+  s: StageState
+  project: Project
+  onGoTo: (file: string, line?: number) => void
+  onOpenFile: (path: string) => void
+  onTry: (prefill: Prefill) => void
+  onRun: () => void
+}) {
+  const { course, stage, run, passed, failure, explanation } = s
+  // Hints per stage the player asked for with "Ver próxima dica", on top of hint 1 and one per failed run.
+  const [revealed, setRevealed] = useState<Record<string, number>>({})
+  const [note, setNote] = useState('')
+  const [assistant, setAssistant] = useState(false)
+  const docsRef = useRef<HTMLDetailsElement>(null)
+
+  const visibleHints = revealedHints(stage.hints, s.failed, revealed[stage.id] ?? 0)
+  // Before a run, what the checklist asks; after, how the code did.
+  // Verdicts only once the tests pass: an empty project "passing" a practice is a false signal, and stars need passing tests anyway.
+  const checks: (CheckInfo & Partial<Verdict>)[] = run?.result.passed ? run.result.checklist : stage.checklist.map((c) => info(c.id))
+
+  /** Opens the docs and brings that entry into view. */
+  const showDoc = (id: string) => {
+    docsRef.current!.open = true
+    const entry = document.getElementById(`doc-${id}`)
+    entry?.scrollIntoView({ block: 'start' })
+    entry?.focus({ preventScroll: true })
+  }
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(buildContext({ project, stage, failure, explanation }))
+      setNote('Contexto copiado: cole num assistente.')
+    } catch {
+      setNote('O navegador não deixou copiar.')
+    }
+  }
+
+  return (
+    <div className="projeto__slot etapa">
+      <h3 className="etapa__title">{stage.title}</h3>
+      {stage.steps ? (
+        <Guiado
+          key={`${course.id}:${stage.id}`}
+          course={course.id}
+          stage={stage}
+          project={project}
+          onRun={onRun}
+          onOpenFile={onOpenFile}
+          onTry={onTry}
+          onDoc={showDoc}
+        />
+      ) : (
+        <Passos key={`${course.id}:${stage.id}`} course={course.id} stageId={stage.id} statement={stage.statement} onRun={onRun} />
+      )}
+      <div className="etapa__actions etapa__help">
+        <button type="button" className="levels__map" onClick={copy}>
+          Copiar contexto
+        </button>
+        <button type="button" className="levels__map" aria-expanded={assistant} onClick={() => setAssistant(!assistant)}>
+          Perguntar à IA
+        </button>
+      </div>
+      {assistant && <Assistente context={() => buildContext({ project, stage, failure, explanation })} />}
+      <p className="oficina__status" role="status" aria-live="polite">
+        {note}
+      </p>
+
       {passed && (
         <section aria-labelledby="etapa-explanation" className="projeto__slot">
           <h4 id="etapa-explanation" className="projeto__label">
@@ -717,22 +610,62 @@ export function Etapa({
         </section>
       )}
 
-      {course.stages.length > 1 && (
-        <div className="etapa__actions">
-          <button type="button" className="btn btn--ghost btn--small" onClick={() => go(index - 1)} disabled={running || index === 0}>
-            Etapa anterior
-          </button>
-          {/* The next stage opens once this one's tests pass. */}
-          <button
-            type="button"
-            className="btn btn--ghost btn--small"
-            onClick={() => go(index + 1)}
-            disabled={running || !passed || index === course.stages.length - 1}
-            title={passed ? undefined : 'Passe nos testes desta etapa para abrir a próxima'}
-          >
-            Próxima etapa
-          </button>
-        </div>
+      {/* Closed by default: the current step is what the guide shows; the rest is one click away. */}
+      <details className="etapa__details">
+        <summary>Arquivos e boas práticas da etapa</summary>
+        <p className="etapa__files">
+          Arquivos:{' '}
+          {stage.files.map((f, i) => (
+            <Fragment key={f}>
+              <span>
+                {Object.hasOwn(project.files, f) ? (
+                  <button type="button" className="levels__map" onClick={() => onGoTo(f)}>
+                    {f}
+                  </button>
+                ) : (
+                  `${f} (ainda não existe)`
+                )}
+                {i < stage.files.length - 1 && ','}
+              </span>{' '}
+            </Fragment>
+          ))}
+        </p>
+        {stage.checklist.length > 0 && (
+          <section aria-labelledby="etapa-checklist" className="projeto__slot">
+            <h4 id="etapa-checklist" className="projeto__label">
+              Boas práticas
+            </h4>
+            <ol className="oficina__results">
+              {checks.map((c) => (
+                <li key={c.id} className={c.passed === undefined ? undefined : c.passed ? 'is-passed' : 'is-failed'}>
+                  <p className="oficina__test">
+                    {c.passed !== undefined && <span>{c.passed ? 'Cumprida' : 'Falta'}</span>} {c.title}
+                  </p>
+                  <p>{c.passed === undefined ? c.why : c.passed ? c.message : `${c.message} ${c.fix}`}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </details>
+
+      {visibleHints.length > 0 && (
+        // Without guided steps the hints are the help a stuck player needs: open; with steps, the step already guides.
+        <details className="etapa__details" open={!stage.steps}>
+          <summary>
+            Dicas ({visibleHints.length} de {stage.hints.length})
+          </summary>
+          <ol className="oficina__hints">
+            {visibleHints.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ol>
+          {visibleHints.length < stage.hints.length && (
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setRevealed((r) => ({ ...r, [stage.id]: (r[stage.id] ?? 0) + 1 }))}>
+              Ver próxima dica
+            </button>
+          )}
+        </details>
       )}
 
       <details className="etapa__docs" ref={docsRef}>

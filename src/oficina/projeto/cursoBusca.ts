@@ -70,7 +70,7 @@ const PASSOS_LISTAGEM: GuidedStep[] = [
     title: 'Conheça a tela',
     do: 'Clique em Testar agora: o projeto já responde GET /health. Os arquivos ficam à esquerda e este painel guia cada passo.',
     learn:
-      'À esquerda ficam os arquivos do projeto; embaixo, o Banco (tabelas e migrações) e o Console (o que sua API registrou). Aqui à direita, a aba Requisição chama sua API como um navegador faria, e Rodar testes confere a etapa e dá até 3 estrelas. O projeto já responde GET /health: clique em Testar agora para ver.',
+      'À esquerda ficam os arquivos do projeto. Embaixo do editor ficam Testes, Requisição (chama sua API como um navegador faria), Banco e Console, e Rodar testes confere a etapa e dá até 3 estrelas. O projeto já responde GET /health: clique em Testar agora para ver.',
     check: { kind: 'request', path: '/health', status: 200, body: { status: 'ok' } },
   },
   {

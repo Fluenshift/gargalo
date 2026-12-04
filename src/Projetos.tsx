@@ -20,7 +20,8 @@ import { buildOpenApi, requestsOf } from './oficina/projeto/openapi'
 import { loadSavedResults } from './oficina/progress'
 import { zip } from './oficina/projeto/zip'
 import { applyMigrations, dropDev, listTables, prewarm, resetDev, tableRows } from './oficina/projeto/runner'
-import { Etapa } from './Etapa'
+import { Etapa, Resultados, StageStrip } from './Etapa'
+import { useStage } from './useStage'
 import { HttpClient } from './HttpClient'
 import { COURSES, courseOf } from './oficina/projeto/courses'
 import { OpenApi } from './OpenApi'
@@ -267,14 +268,18 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
   useEffect(() => {
     if (form === null) formOpener.current?.focus()
   }, [form])
-  const [panel, setPanel] = useState<'banco' | 'console'>('banco')
-  const [side, setSide] = useState<'requisicao' | 'etapa' | 'openapi' | 'carga'>('etapa')
+  // Under the editor, what the code did: the stage's tests, a request by hand, the dev database, the logs.
+  const [panel, setPanel] = useState<'testes' | 'requisicao' | 'banco' | 'console'>('testes')
+  const [side, setSide] = useState<'etapa' | 'openapi' | 'carga'>('etapa')
+  // Phones show one zone at a time, starting with the step: what to do comes before the code.
+  const [zone, setZone] = useState<'guia' | 'codigo' | 'saida'>('guia')
   // "Testar agora" in a guided step: what the Requisição tab sends once (the step's earlier requests, then the one it opens with).
   const [prefill, setPrefill] = useState<Prefill>()
-  const pick = (next: typeof side) => {
-    setSide(next)
+  const show = (next: typeof panel) => {
+    setPanel(next)
     setPrefill(undefined)
   }
+  const course = courseOf(entry.course)
   const [routes, setRoutes] = useState<Route[]>()
   const [logs, setLogs] = useState<ConsoleLine[]>([])
   const [saveFailed, setSaveFailed] = useState(false)
@@ -282,6 +287,13 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
   const view = useRef<EditorView | null>(null)
   const pendingLine = useRef<number | null>(null)
   const latest = useRef(project)
+  const stage = useStage(project, course)
+  const runTests = () => {
+    if (stage.running) return
+    setPanel('testes')
+    setZone('saida')
+    void stage.start()
+  }
 
   useEffect(() => {
     prewarm()
@@ -379,7 +391,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
   const download = () => {
     const { history, saved } = loadClient(project.id)
     const openapi = buildOpenApi({ title: entry.name, routes, requests: requestsOf(history, saved) })
-    const bytes = zip(exportFiles(project, { name: entry.name, course: courseOf(entry.course), results: loadSavedResults(), openapi }))
+    const bytes = zip(exportFiles(project, { name: entry.name, course: course, results: loadSavedResults(), openapi }))
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/zip' }))
     Object.assign(document.createElement('a'), { href: url, download: `${slugOf(entry.name)}.zip` }).click()
     setTimeout(() => URL.revokeObjectURL(url), 0) // revoking in the same tick cancels the download in some browsers
@@ -387,54 +399,62 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
 
   const rows = treeOf(Object.keys(files))
 
+  /** Opening a file from the guide or the output shows the code, on phones too. */
+  const goToCode = (file: string, line?: number) => {
+    setZone('codigo')
+    goTo(file, line)
+  }
+  const openForm = (kind: 'new' | 'rename', opener: HTMLButtonElement) => {
+    formOpener.current = opener
+    setForm(kind)
+  }
+
   return (
-    <div className="projeto">
+    // Ctrl+Enter runs the stage's tests from anywhere in the project, the editor included (captured before CodeMirror's own binding).
+    <div
+      className="projeto"
+      data-zone={zone}
+      onKeyDownCapture={(e) => {
+        if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
+        e.preventDefault()
+        e.stopPropagation()
+        runTests()
+      }}
+    >
       <div className="projeto__head">
         <a className="levels__map" href={PROJETOS_PATH} onClick={followLink}>
           ← Projetos
         </a>
         <h2 className="oficina__title">{entry.name}</h2>
         <span className="projeto__framework">{frameworkName(project.framework)}</span>
-        <button type="button" className="btn btn--ghost btn--small" onClick={download}>
+        <button type="button" className="levels__map projeto__download" onClick={download}>
           Baixar projeto
         </button>
+        <StageStrip s={stage} />
+      </div>
+
+      {/* Phones: one zone at a time. Wider screens show all three side by side and hide these tabs. */}
+      <div className="segmented segmented--small projeto__zones" role="group" aria-label="Mostrar">
+        {(
+          [
+            ['guia', 'Guia'],
+            ['codigo', 'Código'],
+            ['saida', 'Saída'],
+          ] as const
+        ).map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={zone === key} onClick={() => setZone(key)}>
+            {label}
+          </button>
+        ))}
       </div>
 
       <section className="projeto__files" aria-labelledby="projeto-files">
-        <h3 id="projeto-files" className="projeto__label">
-          Arquivos
-        </h3>
-        <div className="projeto__file-actions">
-          <button
-            type="button"
-            className="btn btn--ghost btn--small"
-            onClick={(e) => {
-              formOpener.current = e.currentTarget
-              setForm('new')
-            }}
-          >
-            Novo arquivo
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--small"
-            onClick={(e) => {
-              formOpener.current = e.currentTarget
-              setForm('rename')
-            }}
-            disabled={active === ENTRY}
-            title={active === ENTRY ? `${ENTRY} é a entrada do projeto` : undefined}
-          >
-            Renomear
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--small"
-            onClick={remove}
-            disabled={active === ENTRY}
-            title={active === ENTRY ? `${ENTRY} não pode ser apagado` : undefined}
-          >
-            Apagar
+        <div className="projeto__files-head">
+          <h3 id="projeto-files" className="projeto__label">
+            Arquivos
+          </h3>
+          <button type="button" className="projeto__icon" aria-label="Novo arquivo" title="Novo arquivo" onClick={(e) => openForm('new', e.currentTarget)}>
+            +
           </button>
         </div>
         {form === 'new' && <NameForm label="Caminho do arquivo" initial="src/routes/" action="Criar" submit={create} onCancel={() => setForm(null)} />}
@@ -447,9 +467,28 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
               {r.kind === 'folder' ? (
                 <span className="projeto__folder">{r.name}/</span>
               ) : (
-                <button type="button" aria-current={r.path === active ? 'true' : undefined} onClick={() => open(r.path)}>
-                  {r.name}
-                </button>
+                <span className="projeto__file">
+                  <button type="button" aria-current={r.path === active ? 'true' : undefined} onClick={() => open(r.path)}>
+                    {r.name}
+                  </button>
+                  {/* The open file's own actions, on its row; the entry file can be neither renamed nor deleted. */}
+                  {r.path === active && r.path !== ENTRY && (
+                    <>
+                      <button
+                        type="button"
+                        className="projeto__icon"
+                        aria-label={`Renomear ${r.path}`}
+                        title="Renomear"
+                        onClick={(e) => openForm('rename', e.currentTarget)}
+                      >
+                        ✎
+                      </button>
+                      <button type="button" className="projeto__icon" aria-label={`Apagar ${r.path}`} title="Apagar" onClick={remove}>
+                        ×
+                      </button>
+                    </>
+                  )}
+                </span>
               )}
             </li>
           ))}
@@ -457,116 +496,140 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
       </section>
 
       <section className="projeto__main" aria-label="Editor">
-        <div className="projeto__tabs" role="group" aria-label="Arquivos abertos">
-          {tabs.map((t) => (
-            <span key={t} className="projeto__tab">
-              <button type="button" aria-pressed={t === active} onClick={() => setActive(t)} title={t}>
-                {t.split('/').at(-1)}
-              </button>
-              {tabs.length > 1 && (
+        {/* One open file is already marked in the tree: tabs only once there are two. */}
+        {tabs.length > 1 && (
+          <div className="projeto__tabs" role="group" aria-label="Arquivos abertos">
+            {tabs.map((t) => (
+              <span key={t} className="projeto__tab">
+                <button type="button" aria-pressed={t === active} onClick={() => setActive(t)} title={t}>
+                  {t.split('/').at(-1)}
+                </button>
                 <button type="button" className="projeto__close" aria-label={`Fechar ${t}`} onClick={() => close(t)}>
                   ×
                 </button>
-              )}
-            </span>
-          ))}
-        </div>
+              </span>
+            ))}
+          </div>
+        )}
         <FileEditor key={active} path={active} text={files[active] ?? ''} onChange={(code) => setFiles((f) => ({ ...f, [active]: code }))} onView={onView} />
         <p id="projeto-keys" className="oficina__note">
-          {active} · salvo sozinho. Tab indenta; Esc e depois Tab sai do editor.
+          {active} · salvo sozinho. Ctrl+Enter roda os testes. Tab indenta; Esc e depois Tab sai do editor.
           {saveFailed && ' O navegador não deixou salvar: o projeto vale só nesta visita.'}
         </p>
+      </section>
 
-        <div className="projeto__panel">
+      {/* What the code did, under the editor: run, then read the result beside the code being fixed. */}
+      <section className="projeto__panel" aria-label="Saída">
+        <div className="projeto__panel-head">
           <div className="segmented segmented--small" role="group" aria-label="Painel">
-            <button type="button" aria-pressed={panel === 'banco'} onClick={() => setPanel('banco')}>
+            <button type="button" aria-pressed={panel === 'testes'} onClick={() => show('testes')}>
+              Testes
+            </button>
+            <button type="button" aria-pressed={panel === 'requisicao'} onClick={() => show('requisicao')}>
+              Requisição
+            </button>
+            <button type="button" aria-pressed={panel === 'banco'} onClick={() => show('banco')}>
               Banco
             </button>
-            <button type="button" aria-pressed={panel === 'console'} onClick={() => setPanel('console')}>
+            <button type="button" aria-pressed={panel === 'console'} onClick={() => show('console')}>
               Console{logs.length > 0 && ` (${logs.length})`}
             </button>
           </div>
-          {panel === 'banco' ? (
-            <Banco project={project} />
-          ) : (
-            <div className="projeto__console">
-              {logs.length === 0 ? (
-                <p className="oficina__note">Os console.log das requisições aparecem aqui.</p>
-              ) : (
-                <>
-                  <ol aria-label="Console">
-                    {logs.map((l, i) => {
-                      // A thrown error carries its place; one Hono caught and logged ends with it.
-                      const at = l.error?.file ? { file: l.error.file, line: l.error.line } : logLocation(l.text)
-                      return (
-                        <li key={i} className={`projeto__log is-${l.level}`}>
-                          <span className="projeto__level">{l.level}</span> {l.text}
-                          {at && Object.hasOwn(files, at.file) && (
-                            <>
-                              {' '}
-                              <button type="button" className="levels__map" onClick={() => goTo(at.file, at.line)}>
-                                Ir para {at.file}
-                                {at.line !== undefined && `:${at.line}`}
-                              </button>
-                            </>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ol>
-                  <button type="button" className="btn btn--ghost btn--small" onClick={() => setLogs([])}>
-                    Limpar
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* The right panel: the HTTP client, or the stage of the course. */}
-      <aside className="projeto__side" aria-label="Requisição e etapa">
-        <div className="segmented segmented--small" role="group" aria-label="Painel da direita">
-          <button type="button" aria-pressed={side === 'etapa'} onClick={() => pick('etapa')}>
-            Etapa
-          </button>
-          <button type="button" aria-pressed={side === 'requisicao'} onClick={() => pick('requisicao')}>
-            Requisição
-          </button>
-          <button type="button" aria-pressed={side === 'openapi'} onClick={() => pick('openapi')}>
-            OpenAPI
-          </button>
-          <button type="button" aria-pressed={side === 'carga'} onClick={() => pick('carga')}>
-            Carga
+          {/* With guided steps the step card holds the one primary action; without, running the tests is it. */}
+          <button
+            type="button"
+            className={`btn ${stage.stage.steps ? 'btn--ghost' : 'btn--primary'} btn--small`}
+            onClick={runTests}
+            disabled={stage.running}
+            aria-busy={stage.running}
+            title="Ctrl+Enter"
+          >
+            Rodar testes
           </button>
         </div>
-        {side === 'requisicao' ? (
+        {panel === 'testes' ? (
+          <Resultados s={stage} project={project} warming={warming} onGoTo={goToCode} />
+        ) : panel === 'requisicao' ? (
           <>
-            {/* Came from "Testar agora": the way back to the step, where the player was. */}
+            {/* Came from "Testar agora" on a phone: the way back to the step, where the player was. */}
             {prefill && (
-              <button type="button" className="btn btn--ghost btn--small projeto__back" onClick={() => pick('etapa')}>
+              <button type="button" className="btn btn--ghost btn--small projeto__back" onClick={() => setZone('guia')}>
                 ← Voltar ao passo
               </button>
             )}
             <HttpClient project={project} warming={warming} prefill={prefill} onSent={(d, outcome) => record(d.method, d.path, outcome)} />
           </>
-        ) : side === 'openapi' ? (
+        ) : panel === 'banco' ? (
+          <Banco project={project} />
+        ) : (
+          <div className="projeto__console">
+            {logs.length === 0 ? (
+              <p className="oficina__note">Os console.log das requisições aparecem aqui.</p>
+            ) : (
+              <>
+                <ol aria-label="Console">
+                  {logs.map((l, i) => {
+                    // A thrown error carries its place; one Hono caught and logged ends with it.
+                    const at = l.error?.file ? { file: l.error.file, line: l.error.line } : logLocation(l.text)
+                    return (
+                      <li key={i} className={`projeto__log is-${l.level}`}>
+                        <span className="projeto__level">{l.level}</span> {l.text}
+                        {at && Object.hasOwn(files, at.file) && (
+                          <>
+                            {' '}
+                            <button type="button" className="levels__map" onClick={() => goToCode(at.file, at.line)}>
+                              Ir para {at.file}
+                              {at.line !== undefined && `:${at.line}`}
+                            </button>
+                          </>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ol>
+                <button type="button" className="btn btn--ghost btn--small" onClick={() => setLogs([])}>
+                  Limpar
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* The guide: the step to do now; OpenAPI and Carga describe the API as it stands. */}
+      <aside className="projeto__side" aria-label="Guia">
+        <div className="segmented segmented--small" role="group" aria-label="Guia">
+          <button type="button" aria-pressed={side === 'etapa'} onClick={() => setSide('etapa')}>
+            Passo
+          </button>
+          <button type="button" aria-pressed={side === 'openapi'} onClick={() => setSide('openapi')}>
+            OpenAPI
+          </button>
+          <button type="button" aria-pressed={side === 'carga'} onClick={() => setSide('carga')}>
+            Carga
+          </button>
+        </div>
+        {side === 'openapi' ? (
           <OpenApi project={project} name={entry.name} routes={routes} />
         ) : side === 'carga' ? (
           <Carga project={project} routes={routes} />
         ) : null}
-        {/* Always mounted, only hidden: leaving for Requisição ("Testar agora") must not lose the run, the checks or the hints. */}
+        {/* Always mounted, only hidden: switching tabs must not lose the step or the hints. */}
         <div hidden={side !== 'etapa'}>
           <Etapa
+            s={stage}
             project={project}
-            course={courseOf(entry.course)}
-            warming={warming}
-            onGoTo={goTo}
-            onOpenFile={openOrCreate}
-            onTry={(next) => {
-              setPrefill(next)
-              setSide('requisicao')
+            onGoTo={goToCode}
+            onOpenFile={(path) => {
+              setZone('codigo')
+              openOrCreate(path)
             }}
+            onTry={(next) => {
+              setPanel('requisicao')
+              setPrefill(next)
+              setZone('saida')
+            }}
+            onRun={runTests}
           />
         </div>
       </aside>
