@@ -883,6 +883,85 @@ const segundos = (agora.getTime() - balde.atualizado_em.getTime()) / 1000`,
   ],
 }
 
+const WEBHOOKS_DOCS: DocSection = {
+  title: 'Webhooks',
+  entries: [
+    {
+      id: 'webhook',
+      url: 'https://docs.github.com/pt/webhooks/about-webhooks',
+      title: 'Webhook',
+      text: 'Um POST que a sua API manda para a URL que outro sistema cadastrou, avisando que algo aconteceu. Quem recebe responde 2xx rápido e trata o aviso depois. Como um aviso pode chegar mais de uma vez, quem recebe usa um id para ignorar repetidos.',
+      code: String.raw`POST https://loja.exemplo/webhooks
+X-Webhook-Id: 42
+X-Webhook-Signature: sha256=…
+{ "tipo": "pagamento.aprovado", "pagamento": { "id": 1, "valor_centavos": 1500 } }`,
+    },
+    {
+      id: 'outbox',
+      url: 'https://www.postgresql.org/docs/current/tutorial-transactions.html',
+      title: 'Outbox',
+      text: 'Gravar o dado e o aviso sobre ele na mesma transação, numa tabela que funciona como fila. Ou os dois ficam, ou nenhum: o aviso nunca se perde e nunca fala de algo que não foi gravado. Outra rota (ou um worker) lê a fila e entrega.',
+      code: String.raw`await db.transaction(async (tx) => {
+  const [pagamento] = await tx.query('INSERT INTO pagamentos (valor_centavos) VALUES ($1) RETURNING id', [1500])
+  await tx.query('INSERT INTO entregas (url, corpo) VALUES ($1, $2)', [url, JSON.stringify({ pagamento })])
+})`,
+    },
+    {
+      id: 'loja-exemplo',
+      title: 'env.fetch e a loja de teste',
+      text: 'O jogo bloqueia a internet. env.fetch tem o formato do fetch, mas só alcança https://loja.exemplo: /webhooks aceita toda entrega assinada, /instavel recusa as duas primeiras tentativas de cada entrega com 503, e /fora-do-ar sempre responde 503. Outro endereço lança um erro, como se a rede tivesse caído. O que a loja faz aparece no Console.',
+      code: String.raw`const resposta = await env.fetch('https://loja.exemplo/webhooks', { method: 'POST', headers, body })`,
+    },
+    {
+      id: 'hmac-webhook',
+      url: 'https://www.rfc-editor.org/rfc/rfc2104',
+      title: 'Assinatura HMAC',
+      text: 'HMAC-SHA256 mistura um segredo com o corpo e dá uma assinatura que só quem conhece o segredo consegue calcular. Quem manda põe a assinatura num cabeçalho; quem recebe refaz a conta com os mesmos bytes do corpo e compara. Igual: o aviso veio de você e ninguém mexeu no corpo.',
+      code: String.raw`X-Webhook-Signature: sha256=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd`,
+    },
+    {
+      id: 'subtle-sign',
+      url: 'https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign',
+      title: 'crypto.subtle.sign',
+      text: 'A criptografia que vem no navegador, no Node e no Deno. importKey transforma o segredo numa chave, e sign calcula a assinatura de bytes; TextEncoder transforma texto em bytes. O resultado é um ArrayBuffer, que se escreve em hexadecimal para ir num cabeçalho.',
+      code: String.raw`const bytes = new TextEncoder()
+const chave = await crypto.subtle.importKey('raw', bytes.encode(segredo), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+const assinatura = await crypto.subtle.sign('HMAC', chave, bytes.encode(corpo))
+const hex = [...new Uint8Array(assinatura)].map((b) => b.toString(16).padStart(2, '0')).join('')`,
+    },
+    {
+      id: 'fetch-enviar',
+      url: 'https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch',
+      title: 'Enviar com fetch',
+      text: 'fetch(url, { method, headers, body }) faz a requisição e devolve um Response. resposta.ok é true para qualquer status de 200 a 299. Um status de erro não lança: só a falta de rede lança.',
+      code: String.raw`const resposta = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo })
+if (resposta.ok) // entregue`,
+    },
+    {
+      id: 'backoff',
+      url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After',
+      title: 'Backoff exponencial',
+      text: 'Depois de uma falha, tentar de novo esperando o dobro do tempo da última vez: 2, 4, 8, 16 segundos. Dá tempo para o outro lado voltar sem afogá-lo, e um limite de tentativas impede que um aviso morto fique na fila para sempre. Em produção soma-se um pouco de acaso à espera (jitter).',
+      code: String.raw`const espera = 2 ** tentativas // segundos: 2, 4, 8, 16
+if (tentativas >= 5) // desiste`,
+    },
+    {
+      id: 'make-interval',
+      url: 'https://www.postgresql.org/docs/current/functions-datetime.html',
+      title: 'make_interval e now()',
+      text: 'now() é o momento da transação, e make_interval(secs => n) é um intervalo de n segundos. Somados, dão uma data no futuro, boa para marcar quando tentar de novo. Um WHERE proxima_em <= now() pega só o que já venceu.',
+      code: String.raw`UPDATE entregas SET proxima_em = now() + make_interval(secs => $2) WHERE id = $1`,
+    },
+    {
+      id: 'promise-catch',
+      url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/catch',
+      title: '.catch numa Promise',
+      text: 'promessa.catch(fn) troca um erro por um valor: se a promessa falhar, vale o que fn devolver. Serve para tratar a falta de rede como uma tentativa que falhou, sem derrubar a rota.',
+      code: String.raw`const entregue = await enviar(env, entrega).catch(() => false)`,
+    },
+  ],
+}
+
 /** The reference beside the editor: the framework's sections, the API's errors, the Env, Express, then each course's own sections. */
 export const docsFor = (framework: Framework): DocSection[] => [
   ...(framework === 'hono' ? HONO : FETCH),
@@ -891,4 +970,5 @@ export const docsFor = (framework: Framework): DocSection[] => [
   EXPRESS_DOCS,
   ...PROJETO_DOCS,
   LIMITE_DOCS,
+  WEBHOOKS_DOCS,
 ]

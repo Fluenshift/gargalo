@@ -155,6 +155,7 @@ import { serve } from '@hono/node-server'
 import type { Env } from '../env'
 import app from '../index'
 import { abrirBanco } from './banco'
+import { WEBHOOK_SEGREDO, receptor } from './loja'
 import { migrar } from './migrar'
 
 const banco = await abrirBanco()
@@ -162,7 +163,9 @@ const aplicadas = await migrar(banco)
 if (aplicadas.length) console.log('Migrações aplicadas: ' + aplicadas.join(', '))
 
 const porta = Number(process.env.PORT ?? 3000)
-const env: Env = { db: banco }
+// Not a literal: a course whose Env has only db must still compile. The test store logs each delivery here, as in the game's Console.
+const fora = { db: banco, fetch: receptor((nivel, texto) => console[nivel](texto)), WEBHOOK_SEGREDO }
+const env: Env = fora
 const servidor = serve({ fetch: (req: Request) => (app as { fetch(req: Request, env: Env): Response | Promise<Response> }).fetch(req, env), port: porta })
 console.log('Ouvindo em http://localhost:' + porta)
 
@@ -180,6 +183,7 @@ import { expect } from 'vitest'
 import type { Env } from '../src/env'
 import app from '../src/index'
 import { pgliteBanco, type Banco, type Db } from '../src/infra/banco'
+import { WEBHOOK_SEGREDO, receptor } from '../src/infra/loja'
 import { migrar } from '../src/infra/migrar'
 
 export interface Pedido {
@@ -280,7 +284,8 @@ async function chamar(banco: Banco, pedido: Pedido): Promise<Resposta> {
   if (pedido.body !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/json')
   const req = new Request(new URL(pedido.path, 'http://localhost'), { method: pedido.method ?? 'GET', headers, body: pedido.body === undefined ? undefined : JSON.stringify(pedido.body) })
   const conta = { consultas: 0 }
-  const env: Env = { db: contando(banco, conta) }
+  const fora = { db: contando(banco, conta), fetch: receptor(), WEBHOOK_SEGREDO }
+  const env: Env = fora
   const res = await (app as { fetch(req: Request, env: Env): Response | Promise<Response> }).fetch(req, env)
   const texto = await res.text()
   let body: unknown = texto

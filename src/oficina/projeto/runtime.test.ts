@@ -61,7 +61,9 @@ describe('loading a project', () => {
       'src/lib/c.ts': `export const c = 'c'`,
       'src/shared/a.ts': `export const a: string = 'a'`,
     })
-    return expect(Promise.resolve(app.fetch(new Request('http://x/'), { db: undefined! })).then((r) => r.text())).resolves.toBe('abc')
+    return expect(
+      Promise.resolve(app.fetch(new Request('http://x/'), { db: undefined!, fetch: undefined!, WEBHOOK_SEGREDO: '' })).then((r) => r.text()),
+    ).resolves.toBe('abc')
   })
 
   it('blocks imports outside the project and the list, naming the import, the allowed packages, the file and the line', () => {

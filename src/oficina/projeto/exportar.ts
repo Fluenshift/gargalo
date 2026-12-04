@@ -3,6 +3,7 @@
 
 import type { Results } from '../../score'
 import { evaluateChecklist, info } from './checklist'
+import LOJA from './receptor.ts?raw'
 import { BANCO, COMPOSE, ENV_EXAMPLE, GITIGNORE, MIGRAR, SERVIDOR, SUPORTE, TSCONFIG, VITEST_CONFIG, VITEST_HISTORICO } from './exportarFontes'
 import { stringify, type OpenApiDoc } from './openapi'
 import type { Project } from './project'
@@ -199,6 +200,7 @@ export function exportFiles(project: Project, ctx: ExportContext): Record<string
   return {
     ...project.files,
     [`${INFRA}/banco.ts`]: BANCO,
+    [`${INFRA}/loja.ts`]: LOJA,
     [`${INFRA}/migrar.ts`]: MIGRAR,
     [`${INFRA}/servidor.ts`]: SERVIDOR,
     'package.json': packageJson(project, slug),
