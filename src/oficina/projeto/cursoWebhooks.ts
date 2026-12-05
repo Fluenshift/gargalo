@@ -349,14 +349,6 @@ const testesEntrega: TestCase[] = [
   },
 ]
 
-const checklist = (fila: boolean): Stage['checklist'] => [
-  { id: 'sql-parametrizado' },
-  { id: 'camadas' },
-  { id: 'sem-select-estrela' },
-  { id: 'transacao' },
-  { id: 'problem-json', request: fila ? pagar('nada') : { ...PROCESSAR, method: 'GET' } },
-]
-
 const fila: Stage = {
   id: 'fila',
   title: 'O aviso na fila',
@@ -364,7 +356,6 @@ const fila: Stage = {
   steps: PASSOS_FILA,
   files: ['src/index.ts', 'src/env.ts', 'src/http.ts', 'src/pagamento.ts', 'src/db/entregas.ts', 'src/routes/pagamentos.ts', 'migrations/001_webhooks.sql'],
   tests: testesFila,
-  checklist: checklist(true),
   hints: [
     'A migração cria pagamentos (id, valor_centavos, url_notificacao) e entregas (id, url, corpo text, status com DEFAULT pendente, tentativas, proxima_em).',
     'Em src/db/entregas.ts, criarPagamento usa db.transaction: INSERT INTO pagamentos … RETURNING id, valor_centavos, e depois INSERT INTO entregas (url, corpo) com JSON.stringify do evento.',
@@ -393,7 +384,6 @@ const assinar: Stage = {
       db: { sql: doPagamento('status, tentativas'), rows: [{ status: 'falhou', tentativas: 1 }] },
     },
   ],
-  checklist: checklist(false),
   hints: [
     "assinar importa o segredo com crypto.subtle.importKey('raw', …, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']) e assina o corpo com crypto.subtle.sign('HMAC', chave, bytes). Os bytes do texto vêm de new TextEncoder().encode(texto).",
     "A loja espera o cabeçalho X-Webhook-Signature com 'sha256=' e a assinatura em hexadecimal, e o X-Webhook-Id com o id da entrega. Assine com env.WEBHOOK_SEGREDO o mesmo texto que vai no body.",
@@ -450,7 +440,6 @@ const backoff: Stage = {
       db: { sql: doPagamento('status, tentativas'), rows: [{ status: 'pendente', tentativas: 1 }] },
     },
   ],
-  checklist: checklist(false),
   hints: [
     'Hoje uma falha vira falhou na hora. Em vez disso, conte a tentativa e marque proxima_em para mais tarde: entregasVencidas já ignora o que não venceu.',
     'reagendar faz UPDATE entregas SET tentativas = tentativas + 1, proxima_em = now() + make_interval(secs => $2) WHERE id = $1. A espera é 2 ** tentativas, com tentativas = entrega.tentativas + 1.',

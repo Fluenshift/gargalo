@@ -257,7 +257,6 @@ export const revisaoStage: Stage = {
   steps: PASSOS_REVISAO,
   files: ['src/index.ts', 'migrations/001_init.sql'],
   tests,
-  checklist: [{ id: 'sql-parametrizado' }, { id: 'sem-select-estrela' }, { id: 'sem-vazar-campos', requests: [{ path: '/usuarios' }], fields: ['senha_hash'] }],
   hints: [
     'Procure onde uma rota devolve linhas sem escolher as colunas, onde a entrada do usuário vira texto de SQL, onde o código lê e depois grava o mesmo dado e onde há uma consulta dentro de um laço.',
     'A lista de usuários usa SELECT *: liste as colunas. A busca concatena o nome no SQL: use $1 e passe o valor em params. A compra lê o estoque e grava depois: deixe o banco decidir com UPDATE ... WHERE estoque > 0 RETURNING.',

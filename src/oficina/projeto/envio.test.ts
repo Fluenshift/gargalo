@@ -2,12 +2,11 @@ import { PGlite } from '@electric-sql/pglite'
 import { deflateRawSync } from 'node:zlib'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { TestResult } from '../exercise'
-import { checkTests } from './checklist'
 import { COURSES } from './courses'
 import { MAX_BYTES, MAX_FILES, readSubmission, zipEntries, type UploadEntry } from './envio'
 import type { Framework, Project } from './project'
 import { executeProjectTests } from './runtime'
-import { evaluateStage, type Stage, type StageResult } from './stage'
+import { evaluateStage, judgeTests, type Stage, type StageResult } from './stage'
 import { crc32, zip } from './zip'
 
 let pg: PGlite
@@ -17,12 +16,8 @@ beforeAll(async () => {
 
 async function run(project: Project, stage: Stage): Promise<StageResult> {
   const out: TestResult[] = []
-  await executeProjectTests(
-    { project, tests: [...stage.tests, ...checkTests(stage.checklist)], seed: stage.seed },
-    pg,
-    ({ index, result }) => (out[index] = result),
-  )
-  return evaluateStage(project, stage, out)
+  await executeProjectTests({ project, tests: judgeTests(stage), seed: stage.seed }, pg, ({ index, result }) => (out[index] = result))
+  return evaluateStage(stage, out)
 }
 
 /** The verdict without timings, which vary from run to run. */
@@ -30,7 +25,7 @@ const verdict = (r: StageResult) => ({
   passed: r.passed,
   stars: r.stars,
   tests: r.tests.map((t) => [t.name, t.passed, t.message]),
-  checklist: r.checklist.map((c) => [c.id, c.passed]),
+  hidden: r.hidden.map((t) => [t.name, t.passed, t.message]),
 })
 
 const enc = new TextEncoder()

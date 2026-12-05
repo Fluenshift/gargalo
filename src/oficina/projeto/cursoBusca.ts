@@ -2,7 +2,14 @@
 // Based on the old exercises paginacao.ts and busca.ts.
 
 import { HTTP, referencia } from './cursoBuscaRef'
+import type { TestCase } from '../exercise'
 import type { GuidedStep, ProjectCourse, Stage } from './stage'
+
+/** Hidden test (only the judge runs it): an error answers in problem+json, the format the course teaches. */
+const emProblemJson = (path: string): TestCase => ({
+  name: `${path} responde 404 em problem+json`,
+  requests: [{ request: { path }, expect: { status: 404, headers: { 'content-type': 'application/problem+json' }, body: { status: 404 } } }],
+})
 
 const SEED_ESTAGIO_1 = `INSERT INTO produtos (id, nome, preco_centavos) VALUES
   (1, 'Teclado mecânico', 34990),
@@ -648,6 +655,7 @@ const prefixo = termo.trim().toLowerCase().replace(/[\\%_]/g, '\\$&') + '%'
 ]
 
 const listagem: Stage = {
+  hidden: [emProblemJson('/nada')],
   id: 'listagem',
   title: 'Listagem simples de produtos',
   statement: 'Crie GET /produtos, que lista { id, nome, preco_centavos } em ordem de id, e faça rotas desconhecidas responderem 404 em problem+json.',
@@ -673,7 +681,6 @@ const listagem: Stage = {
       requests: [{ request: { path: '/nada' }, expect: { status: 404, body: { status: 404 } } }],
     },
   ],
-  checklist: [{ id: 'camadas' }, { id: 'sem-select-estrela' }, { id: 'sql-parametrizado' }, { id: 'problem-json', request: { path: '/nada' } }],
   hints: [
     'Consulte src/routes/health.ts e src/index.ts para ver como estruturar rotas: copie o padrão new Hono + app.route; o banco chega em c.env.db. Para responder erros como 404 no formato problem+json, use o helper problema (ou ErroHttp) de src/http.ts.',
     'No banco, monte SELECT id, nome, preco_centavos FROM produtos ORDER BY id. Na rota Hono, use c.json(await listarProdutos(c.env.db)) (ou Response.json(await listarProdutos(env.db)) no fetch puro).',
@@ -752,13 +759,6 @@ const paginacao: Stage = {
         },
       ],
     },
-  ],
-  checklist: [
-    { id: 'paginacao-cursor', path: '/produtos?limite=1000', max: 50 },
-    { id: 'problem-json', request: { path: '/produtos?limite=0' } },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'sql-parametrizado' },
   ],
   hints: [
     'Atualize src/db/produtos.ts para receber os parâmetros de paginação e crie a validação com zod em src/validacao.ts.',
@@ -889,14 +889,6 @@ const busca: Stage = {
         rows: [{ n: 1 }],
       },
     },
-  ],
-  checklist: [
-    { id: 'problem-json', request: { path: '/produtos?busca=' } },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'sql-parametrizado' },
-    { id: 'paginacao-cursor', path: '/produtos?limite=1000', max: 50 },
-    { id: 'indice-busca' },
   ],
   hints: [
     'Crie o arquivo migrations/002_indice_busca.sql com o CREATE INDEX e adicione a função de busca em src/db/produtos.ts.',

@@ -2,12 +2,11 @@ import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { TestResult } from '../exercise'
 import { cursoBanco } from './cursoBanco'
-import { checkTests } from './checklist'
 import { starter, type Framework, type Project } from './project'
 import { executeProjectTests } from './runtime'
 import { docsFor } from './docs'
 import { referencia } from './cursoBancoRef'
-import { evaluateStage, missingInFile, stepFor, stepTest, type Stage, type StageResult } from './stage'
+import { evaluateStage, judgeTests, missingInFile, stepFor, stepTest, type Stage, type StageResult } from './stage'
 
 let pg: PGlite
 beforeAll(async () => {
@@ -16,38 +15,21 @@ beforeAll(async () => {
 
 async function run(project: Project, stage: Stage): Promise<StageResult> {
   const out: TestResult[] = []
-  const tests = [...stage.tests, ...checkTests(stage.checklist)]
+  const tests = judgeTests(stage)
   await executeProjectTests({ project, tests, seed: stage.seed }, pg, ({ index, result }) => (out[index] = result))
-  return evaluateStage(project, stage, out)
+  return evaluateStage(stage, out)
 }
 
 const failures = (r: StageResult) => [
   ...r.tests.filter((t) => !t.passed).map((t) => t.name + ': ' + t.message),
-  ...r.checklist.filter((c) => !c.passed).map((c) => c.id + ': ' + c.message),
+  ...[...r.hidden, ...r.change].filter((t) => !t.passed).map((t) => t.name + ': ' + t.message),
 ]
 
 /** The mistake a beginner makes at each stage, applied to a file the two frameworks share. */
-const NAIVE: [file: string, from: string, to: string, breaks: 'tests' | 'checklist'][] = [
-  ['src/http.ts', "'application/problem+json'", "'application/json'", 'checklist'],
-  [
-    'src/db/transferencias.ts',
-    `    await tx.query('SELECT id FROM contas WHERE id = ANY($1) ORDER BY id FOR UPDATE', [[de, para]])
-    const [origem] = await tx.query<{ saldo_centavos: number }>(
-      'UPDATE contas SET saldo_centavos = saldo_centavos - $1 WHERE id = $2 AND saldo_centavos >= $1 RETURNING saldo_centavos',
-      [valor, de],
-    )
-    if (!origem) {
-      const existe = await tx.query('SELECT 1 FROM contas WHERE id = $1', [de])
-      if (!existe.length) throw new ErroHttp(404, 'Conta não encontrada', 'Conta de origem não encontrada.')
-      throw new ErroHttp(409, 'Saldo insuficiente', 'Saldo insuficiente para realizar a transferência.')
-    }`,
-    `    const [origem] = await tx.query<{ saldo_centavos: number }>('SELECT saldo_centavos FROM contas WHERE id = $1', [de])
-    if (!origem) throw new ErroHttp(404, 'Conta não encontrada', 'Conta de origem não encontrada.')
-    if (origem.saldo_centavos < valor) throw new ErroHttp(409, 'Saldo insuficiente', 'Saldo insuficiente para realizar a transferência.')
-    origem.saldo_centavos -= valor
-    await tx.query('UPDATE contas SET saldo_centavos = $1 WHERE id = $2', [origem.saldo_centavos, de])`,
-    'checklist',
-  ],
+const NAIVE: [file: string, from: string, to: string, breaks: 'tests' | 'hidden'][] = [
+  ['src/http.ts', "'application/problem+json'", "'application/json'", 'hidden'],
+  // Leaving the balance check to the table's CHECK: overdrawing becomes a 500 from the database, not a 409.
+  ['src/db/transferencias.ts', 'WHERE id = $2 AND saldo_centavos >= $1 RETURNING', 'WHERE id = $2 RETURNING', 'tests'],
   ['src/db/pagamentos.ts', 'ON CONFLICT (chave) DO NOTHING ', '', 'tests'],
 ]
 
@@ -68,7 +50,7 @@ describe('curso do projeto Banco', () => {
         const project = (files: Record<string, string>): Project => ({ id: 'curso', framework, files })
 
         it(
-          'etapa ' + (i + 1) + ' ' + stage.id + ': a referência passa com o checklist completo',
+          'etapa ' + (i + 1) + ' ' + stage.id + ': a referência passa com as 3 estrelas',
           async () => {
             const r = await run(project(stage.reference[framework]), stage)
             expect(failures(r)).toEqual([])
@@ -85,7 +67,7 @@ describe('curso do projeto Banco', () => {
             expect(files[file], file).toContain(from)
             files[file] = files[file].replace(from, to)
             const r = await run(project(files), stage)
-            expect(breaks === 'tests' ? r.passed : r.checklist.every((c) => c.passed)).toBe(false)
+            expect(breaks === 'tests' ? r.passed : r.stars === 3).toBe(false)
           },
           60_000,
         )

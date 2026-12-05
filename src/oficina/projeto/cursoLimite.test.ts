@@ -1,13 +1,12 @@
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { TestResult } from '../exercise'
-import { checkTests } from './checklist'
 import { cursoLimite } from './cursoLimite'
 import { referencia } from './cursoLimiteRef'
 import { docsFor } from './docs'
 import { starter, type Framework, type Project } from './project'
 import { executeProjectTests } from './runtime'
-import { evaluateStage, missingInFile, stepFor, stepTest, type Stage, type StageResult } from './stage'
+import { evaluateStage, judgeTests, missingInFile, stepFor, stepTest, type Stage, type StageResult } from './stage'
 
 let pg: PGlite
 beforeAll(async () => {
@@ -16,14 +15,14 @@ beforeAll(async () => {
 
 async function run(project: Project, stage: Stage): Promise<StageResult> {
   const out: TestResult[] = []
-  const tests = [...stage.tests, ...checkTests(stage.checklist)]
+  const tests = judgeTests(stage)
   await executeProjectTests({ project, tests, seed: stage.seed }, pg, ({ index, result }) => (out[index] = result))
-  return evaluateStage(project, stage, out)
+  return evaluateStage(stage, out)
 }
 
 const failures = (r: StageResult) => [
   ...r.tests.filter((t) => !t.passed).map((t) => t.name + ': ' + t.message),
-  ...r.checklist.filter((c) => !c.passed).map((c) => c.id + ': ' + c.message),
+  ...[...r.hidden, ...r.change].filter((t) => !t.passed).map((t) => t.name + ': ' + t.message),
 ]
 
 /** The mistake a beginner makes at each stage: a bucket that never refills, and a read-then-write outside a transaction. */
@@ -48,7 +47,7 @@ describe('curso do projeto Rate limit', () => {
         const project = (files: Record<string, string>): Project => ({ id: 'curso', framework, files })
 
         it(
-          'etapa ' + (i + 1) + ' ' + stage.id + ': a referência passa com o checklist completo',
+          'etapa ' + (i + 1) + ' ' + stage.id + ': a referência passa com as 3 estrelas',
           async () => {
             const r = await run(project(stage.reference[framework]), stage)
             expect(failures(r)).toEqual([])

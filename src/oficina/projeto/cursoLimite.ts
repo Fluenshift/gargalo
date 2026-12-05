@@ -235,13 +235,6 @@ const testesBalde: Stage['tests'] = [
   },
 ]
 
-const checklistBalde: Stage['checklist'] = [
-  { id: 'sql-parametrizado' },
-  { id: 'camadas' },
-  { id: 'sem-select-estrela' },
-  { id: 'problem-json', before: cinco('ana'), request: frase('ana') },
-]
-
 const balde: Stage = {
   id: 'balde',
   title: 'Token bucket no banco',
@@ -250,7 +243,6 @@ const balde: Stage = {
   files: ['src/index.ts', 'src/env.ts', 'src/http.ts', 'src/limite.ts', 'src/db/baldes.ts', 'src/routes/frase.ts', 'migrations/001_baldes.sql'],
   seed: SEED,
   tests: testesBalde,
-  checklist: checklistBalde,
   hints: [
     'A migração cria baldes (cliente text PRIMARY KEY, fichas double precision, atualizado_em timestamptz). Em src/db/baldes.ts, garantirBalde usa INSERT … ON CONFLICT (cliente) DO NOTHING, e lerBalde faz SELECT fichas, atualizado_em FROM baldes WHERE cliente = $1.',
     'Reabasteça antes de conferir: segundos = (agora - atualizado_em) / 1000, e fichas = Math.min(CAPACIDADE, balde.fichas + segundos / SEGUNDOS_POR_FICHA). Sem o Math.min, um cliente parado por uma hora juntaria 300 fichas.',
@@ -279,7 +271,6 @@ const rajada: Stage = {
       db: { sql: "SELECT fichas >= 0 AND fichas < 1 AS vazio FROM baldes WHERE cliente = 'rajada'", rows: [{ vazio: true }] },
     },
   ],
-  checklist: checklistBalde,
   hints: [
     'Hoje gastarFicha lê o balde e grava depois: na rajada, todas as requisições leem 5 fichas antes de alguém gravar. A leitura, a conta e a gravação precisam acontecer numa transação.',
     'Envolva o corpo de gastarFicha em return db.transaction(async (tx) => { … }) e passe tx, não db, para garantirBalde, lerBalde e salvarBalde.',

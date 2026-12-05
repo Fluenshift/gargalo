@@ -4,7 +4,6 @@ import { Fragment, useEffect, useState, type FormEvent, type ReactNode, useRef }
 import { Stars } from './Stars'
 import { highlight } from './oficina/editor'
 import { revealedHints } from './oficina/progress'
-import { info, type CheckInfo, type Verdict } from './oficina/projeto/checklist'
 import { KEY_URL, ask, deleteKey, loadKey, saveKey } from './oficina/projeto/assistente'
 import { buildContext } from './oficina/projeto/context'
 import { docsFor } from './oficina/projeto/docs'
@@ -542,7 +541,7 @@ export function Etapa({
   onTry: (prefill: Prefill) => void
   onRun: () => void
 }) {
-  const { course, stage, run, passed, failure, explanation } = s
+  const { course, stage, passed, failure, explanation } = s
   // Hints per stage the player asked for with "Ver próxima dica", on top of hint 1 and one per failed run.
   const [revealed, setRevealed] = useState<Record<string, number>>({})
   const [note, setNote] = useState('')
@@ -550,9 +549,6 @@ export function Etapa({
   const docsRef = useRef<HTMLDetailsElement>(null)
 
   const visibleHints = revealedHints(stage.hints, s.failed, revealed[stage.id] ?? 0)
-  // Before a run, what the checklist asks; after, how the code did.
-  // Verdicts only once the tests pass: an empty project "passing" a practice is a false signal, and stars need passing tests anyway.
-  const checks: (CheckInfo & Partial<Verdict>)[] = run?.result.passed ? run.result.checklist : stage.checklist.map((c) => info(c.id))
 
   /** Opens the docs and brings that entry into view. */
   const showDoc = (id: string) => {
@@ -630,23 +626,6 @@ export function Etapa({
             </Fragment>
           ))}
         </p>
-        {stage.checklist.length > 0 && (
-          <section aria-labelledby="etapa-checklist" className="projeto__slot">
-            <h4 id="etapa-checklist" className="projeto__label">
-              Boas práticas
-            </h4>
-            <ol className="oficina__results">
-              {checks.map((c) => (
-                <li key={c.id} className={c.passed === undefined ? undefined : c.passed ? 'is-passed' : 'is-failed'}>
-                  <p className="oficina__test">
-                    {c.passed !== undefined && <span>{c.passed ? 'Cumprida' : 'Falta'}</span>} {c.title}
-                  </p>
-                  <p>{c.passed === undefined ? c.why : c.passed ? c.message : `${c.message} ${c.fix}`}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
       </details>
 
       {visibleHints.length > 0 && (

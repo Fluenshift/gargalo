@@ -97,7 +97,6 @@ describe('exportFiles on the e-commerce reference project', () => {
       '# Minha API de Pedidos',
       '## O que a API faz',
       '## Etapas concluídas',
-      '## Boas práticas do checklist',
       '## Como rodar',
       'Com Docker',
       'Sem Docker',
@@ -123,7 +122,6 @@ describe('exportFiles on the e-commerce reference project', () => {
     expect(at).toEqual([...at].sort((a, b) => a - b))
     expect(readme).toContain('token de acesso pessoal')
     expect(readme).toContain('noreply')
-    expect(readme).toContain('SQL parametrizado')
   })
 
   it('holds the OpenAPI document as JSON', () => {
@@ -134,18 +132,7 @@ describe('exportFiles on the e-commerce reference project', () => {
     const f = exportFiles(starter('p2', 'fetch'), ctx({ results: {} }))
     expect(f['src/index.ts']).toContain('export default {')
     expect(f['README.md']).toContain('fetch puro')
-    expect(f['README.md']).toContain('_Nenhuma prática confirmada ainda._')
     expect(Object.keys(f).filter((p) => p.startsWith('tests/etapa'))).toEqual(['tests/etapa-01-primeiros-passos.test.ts'])
-  })
-
-  it('lists only the practices the code proves when a stage has fewer than three stars', () => {
-    const stage = cursoPedidos.stages.find((s) => s.id === 'produtos')!
-    const two = exportFiles(reference, ctx({ results: { [stageResultId('ecommerce', 'produtos')]: { stars: 2, cost: 0, p99Ms: 0, availability: 1 } } }))[
-      'README.md'
-    ]
-    const lines = two.split('\n').filter((l) => l.endsWith('(Produtos)') || l.endsWith(`(${stage.title})`))
-    expect(lines.length).toBeGreaterThan(0)
-    expect(lines.length).toBeLessThan(stage.checklist.length + 1)
   })
 
   it('makes a slug for the repository name', () => {

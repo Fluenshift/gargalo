@@ -4,13 +4,13 @@ import { RESULTS_KEY, XP_PER_LEVEL, XP_PER_STAR, totalXp } from '../../score'
 import type { TestResult, TestStep } from '../exercise'
 import { loadSavedResults } from '../progress'
 import { prewarm, type StartWorker, type WorkerMessage } from '../runner'
-import { checkTests } from './checklist'
 import { COURSES, courseOf } from './courses'
 import type { Project } from './project'
 import { executeProjectTests, type ProjectTestsInput } from './runtime'
 import {
   checkStep,
   evaluateStage,
+  judgeTests,
   missingInFile,
   missingInResponse,
   resumeStage,
@@ -37,7 +37,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const MIGRATION = 'CREATE TABLE produtos (id serial PRIMARY KEY, nome text NOT NULL);'
 
-/** A stage: create a product, then read it back at its Location, with two checklist items. */
+/** A stage: create a product, then read it back at its Location; the hidden test asks for a 404 in problem+json. */
 const stage: Stage = {
   id: 'criar-produto',
   title: 'Criar produto',
@@ -54,7 +54,12 @@ const stage: Stage = {
       db: { sql: 'SELECT nome FROM produtos', rows: [{ nome: 'Caneta' }] },
     },
   ],
-  checklist: [{ id: 'sem-select-estrela' }, { id: 'problem-json', request: { path: '/produtos/99' } }],
+  hidden: [
+    {
+      name: 'produto que não existe responde 404 em problem+json',
+      requests: [{ request: { path: '/produtos/99' }, expect: { status: 404, headers: { 'content-type': 'application/problem+json' } } }],
+    },
+  ],
   hints: ['a', 'b', 'c'],
   explanation: 'Location aponta o recurso novo.',
   reference: { hono: {}, fetch: {} },
@@ -83,38 +88,37 @@ const PLAIN = 'new Response(null, { status: 404 })'
 /** What a worker answers: the project's tests run here on a real Postgres. */
 async function results(p: Project, input = stage): Promise<TestResult[]> {
   const out: TestResult[] = []
-  const tests = [...input.tests, ...checkTests(input.checklist)]
+  const tests = judgeTests(input)
   await executeProjectTests({ project: p, tests, seed: input.seed }, pg, ({ result }) => out.push(result))
   return out
 }
 
 describe('stageStars', () => {
-  it('1 for the tests, +1 for half the checklist, +1 for all of it', () => {
-    const c = (...passed: boolean[]) => passed.map((p) => ({ passed: p }))
-    expect(stageStars(false, c(true, true))).toBe(0)
-    expect(stageStars(true, c(false, false, false))).toBe(1)
-    expect(stageStars(true, c(true, false, false))).toBe(1)
-    expect(stageStars(true, c(true, false))).toBe(2)
-    expect(stageStars(true, c(true, true))).toBe(3)
-    expect(stageStars(true, [])).toBe(3)
+  it('1 for the visible tests, +1 for the hidden ones, +1 for the requirement change', () => {
+    expect(stageStars(false, true, true)).toBe(0)
+    expect(stageStars(true, false, true)).toBe(1)
+    expect(stageStars(true, false, false)).toBe(1)
+    expect(stageStars(true, true, false)).toBe(2)
+    expect(stageStars(true, true, true)).toBe(3)
   })
 })
 
 describe('evaluateStage', () => {
-  it('gives 3 stars and their XP when the tests and the whole checklist pass', async () => {
+  it('gives 3 stars and their XP when the visible and hidden tests pass, with no change to count', async () => {
     const p = project('SELECT id, nome', PROBLEM)
-    const r = evaluateStage(p, stage, await results(p))
+    const r = evaluateStage(stage, await results(p))
     expect(r.tests).toMatchObject([{ name: 'cria e lê pelo Location', passed: true }])
-    expect(r.checklist.map((c) => [c.id, c.passed])).toEqual([
-      ['sem-select-estrela', true],
-      ['problem-json', true],
-    ])
-    expect(r).toMatchObject({ passed: true, stars: 3, xp: XP_PER_LEVEL + 3 * XP_PER_STAR })
+    expect(r.hidden).toMatchObject([{ passed: true }])
+    expect(r).toMatchObject({ passed: true, stars: 3, change: [], xp: XP_PER_LEVEL + 3 * XP_PER_STAR })
   })
 
-  it('drops a star per missed half of the checklist, and gives none when a test fails', async () => {
-    expect(evaluateStage(project('SELECT *', PROBLEM), stage, await results(project('SELECT *', PROBLEM)))).toMatchObject({ passed: true, stars: 2 })
-    expect(evaluateStage(project('SELECT *', PLAIN), stage, await results(project('SELECT *', PLAIN)))).toMatchObject({ passed: true, stars: 1 })
+  it('gives 1 star when a hidden test fails, 2 when the change fails, and none when a visible test fails', async () => {
+    expect(evaluateStage(stage, await results(project('SELECT *', PLAIN)))).toMatchObject({ passed: true, stars: 1, hidden: [{ passed: false }] })
+    const withChange: Stage = { ...stage, change: [{ name: 'lista', requests: [{ request: { path: '/produtos' }, expect: { status: 200 } }] }] }
+    expect(evaluateStage(withChange, await results(project('SELECT id, nome', PROBLEM), withChange))).toMatchObject({ passed: true, stars: 2 })
+    // No hidden tests: that group counts as passed, so the change alone decides the third star.
+    const noHidden: Stage = { ...withChange, hidden: undefined }
+    expect(stageStars(true, true, false)).toBe(evaluateStage(noHidden, await results(project('SELECT id, nome', PLAIN), noHidden)).stars)
     const broken: Project = {
       ...project('SELECT id, nome', PROBLEM),
       files: {
@@ -122,10 +126,10 @@ describe('evaluateStage', () => {
         'migrations/001_init.sql': 'CREATE TABLE produtos (id serial PRIMARY KEY, nome text, extra int NOT NULL);',
       },
     }
-    const r = evaluateStage(broken, stage, await results(broken))
+    const r = evaluateStage(stage, await results(broken))
     expect(r).toMatchObject({ passed: false, stars: 0, xp: 0, tests: [{ passed: false }] })
     // A short list of results (the worker died) is a failure, not a pass.
-    expect(evaluateStage(broken, stage, []).passed).toBe(false)
+    expect(evaluateStage(stage, []).passed).toBe(false)
   })
 })
 
@@ -148,7 +152,7 @@ describe('runStage', () => {
       }
     }
 
-  it('sends the acceptance tests then the checklist tests, with the seed, and judges what comes back', async () => {
+  it('sends the visible tests then the hidden ones, with the seed, and judges what comes back', async () => {
     const posted: WorkerMessage[] = []
     const p = project('SELECT id, nome', PROBLEM)
     const start = fakeWorker(
@@ -161,7 +165,9 @@ describe('runStage', () => {
       posted,
     )
     const r = await runStage(p, { ...stage, seed: 'SELECT 1' }, start)
-    expect(posted).toMatchObject([{ project: p, seed: 'SELECT 1', tests: [{ name: 'cria e lê pelo Location' }, { name: 'checklist:problem-json' }] }])
+    expect(posted).toMatchObject([
+      { project: p, seed: 'SELECT 1', tests: [{ name: 'cria e lê pelo Location' }, { name: 'produto que não existe responde 404 em problem+json' }] },
+    ])
     expect(r).toMatchObject({ passed: true, stars: 3 })
   })
 })

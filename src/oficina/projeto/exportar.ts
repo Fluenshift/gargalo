@@ -2,7 +2,6 @@
 // Pure: files in, files out. The zip is zip.ts; the download is the page's.
 
 import type { Results } from '../../score'
-import { evaluateChecklist, info } from './checklist'
 import LOJA from './receptor.ts?raw'
 import {
   BANCO,
@@ -116,17 +115,9 @@ describe(${JSON.stringify(`Etapa ${index + 1}: ${stage.title}`)}, () => {
   ]
 }
 
-/** Checklist items the stage met: all of them with 3 stars; otherwise only the ones the code alone proves (static items). */
-function practices(stage: Stage, stars: number, files: Record<string, string>): string[] {
-  return stage.checklist
-    .filter((ref) => stars >= 3 || (info(ref.id).kind === 'static' && evaluateChecklist([ref], files, [])[0].passed))
-    .map((ref) => info(ref.id).title)
-}
-
 function readme(project: Project, ctx: ExportContext, done: Stage[], current: Stage): string {
   const operations = Object.entries(ctx.openapi.paths).flatMap(([path, methods]) => Object.keys(methods).map((m) => `- \`${m.toUpperCase()} ${path}\``))
   const stars = (s: Stage) => ctx.results[stageResultId(ctx.course.id, s.id)]?.stars ?? 0
-  const met = done.flatMap((s) => practices(s, stars(s), project.files).map((p) => `- ${p} (${s.title})`))
   return [
     `# ${ctx.name}`,
     '',
@@ -141,10 +132,6 @@ function readme(project: Project, ctx: ExportContext, done: Stage[], current: St
     '## Etapas concluídas',
     '',
     ...(done.length ? done.map((s) => `- ${s.title} (${stars(s)} de 3 estrelas)`) : ['_Nenhuma etapa concluída ainda._']),
-    '',
-    '## Boas práticas do checklist',
-    '',
-    ...(met.length ? met : ['_Nenhuma prática confirmada ainda._']),
     '',
     '## Como rodar',
     '',
