@@ -1,0 +1,98 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>gargalo · Oficina · A, mesa de conferência</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>:root{--ink:#121417;--ink2:#4a5058;--floor:#eef0f2;--paper:#fbfaf6;--sunk:#e6e9ec;--line:#c3c9cf;--yellow:#ffc800;--ok:#2b8a3e;--warm:#c77700;--bad:#c92a2a;--co:#2747d8;--wash:color-mix(in srgb,#2747d8 10%,#fbfaf6)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{background:var(--floor);color:var(--ink);font:400 15px/1.45 Barlow,sans-serif}
+.mono,code{font-family:"JetBrains Mono",monospace;font-size:.88em}
+.cond,h1,h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:700}
+.bar{height:56px;background:var(--ink);color:#b8bec6;display:flex;align-items:center;gap:32px;padding:0 28px;font-weight:500}
+.bar .brand{font:700 25px/1 "Barlow Condensed",sans-serif;color:#fff}
+.bar a{color:inherit;text-decoration:none}.bar a.on{color:#fff;border-bottom:3px solid var(--yellow);padding:16px 0 13px}
+.bar .who{margin-left:auto}.bar .who b{color:var(--yellow);font-family:"JetBrains Mono",monospace}
+.hazard{height:6px;background:repeating-linear-gradient(-45deg,var(--yellow) 0 9px,var(--ink) 9px 18px)}
+.label{background:var(--paper);border:1.5px solid var(--ink);border-radius:3px}
+.eyebrow{font:600 12.5px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper);padding:7px 14px;font:600 14px/1 Barlow,sans-serif;color:var(--ink);text-decoration:none}
+.btn.primary{background:var(--yellow);box-shadow:0 2px 0 var(--ink)}
+.rn{font:700 12px/1 "JetBrains Mono",monospace;background:var(--ink);color:#fff;border-radius:2px;padding:3px 5px;margin-right:6px}
+.doc{color:var(--ink);text-decoration:underline;text-decoration-color:var(--co);text-decoration-thickness:2px;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font:600 12.5px/1 "Barlow Condensed",sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2)}
+.star{font-size:20px;line-height:1;color:var(--line)}.star.on{color:var(--yellow);text-shadow:0 0 0 var(--ink);-webkit-text-stroke:1px var(--ink)}
+
+.head{display:flex;align-items:baseline;gap:16px;padding:18px 28px 12px}
+.head h2{font-size:30px}.head .crumb{color:var(--ink2);font-weight:600}.head .fw{margin-left:6px;border:1px solid var(--line);border-radius:3px;padding:1px 8px;font-size:13px}
+.head .progress{margin-left:auto;display:flex;gap:6px;align-items:center}
+.pip{width:30px;height:8px;border:1.5px solid var(--ink);border-radius:2px;background:var(--paper)}.pip.done{background:var(--ink)}.pip.now{background:var(--yellow)}
+.grid{display:grid;grid-template-columns:1fr 420px;gap:20px;padding:0 28px;height:calc(900px - 62px - 70px)}
+.briefing{padding:22px 28px;overflow:hidden;background:var(--wash);border-left:6px solid var(--co)}
+.briefing h1{font-size:34px;line-height:1.05;margin:6px 0 4px}.lede{color:var(--ink2);margin-bottom:12px}
+.tabs{display:flex;gap:4px;margin-bottom:12px}.tabs a{padding:6px 12px;border:1.5px solid var(--ink);border-radius:3px;font-weight:600;font-size:14px;background:var(--paper)}.tabs a.on{background:var(--ink);color:#fff}
+.rules{list-style:none;display:grid;gap:8px;margin-bottom:16px}.rules li{background:var(--paper);border:1px solid var(--line);border-radius:3px;padding:8px 10px}
+.rules li.later{opacity:.55}.rules em{font-style:normal;font-size:12px;color:var(--ink2);margin-left:6px}
+.sub{margin:4px 0 6px}.briefing table{background:var(--paper)}
+.side{display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.card{background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;padding:12px 14px}
+.card h3{font-size:19px;display:flex;align-items:center;gap:8px;margin-bottom:6px}.card h3 .n{font:700 12px/1 "JetBrains Mono",monospace;border:1.5px solid var(--ink);border-radius:50%;width:22px;height:22px;display:grid;place-items:center}
+.kit{display:flex;align-items:center;gap:10px;font-size:14px}.kit code{background:var(--sunk);padding:2px 5px;border-radius:2px}
+.steps{list-style:none;display:grid;gap:5px;font-size:14px}.steps li{display:flex;gap:8px;align-items:flex-start;padding:5px 6px;border-radius:3px}
+.steps .ck{flex:none;width:16px;height:16px;border:1.5px solid var(--ink);border-radius:2px;margin-top:2px;display:grid;place-items:center;font-size:11px}
+.steps .done .ck{background:var(--ok);border-color:var(--ok);color:#fff}.steps .done{color:var(--ink2)}
+.steps .now{background:#fff5cc;outline:1.5px solid var(--ink)}.steps .now .ck{background:var(--yellow)}
+.drop{border:2px dashed var(--ink2);border-radius:3px;padding:12px;display:flex;align-items:center;gap:12px;font-size:14px;color:var(--ink2)}
+.drop .btn.primary{flex:none}
+.despacho{position:relative;background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;box-shadow:0 3px 0 rgba(18,20,23,.18)}
+.despacho .top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1.5px dashed var(--ink)}
+.despacho .top .stars{margin-left:auto;display:flex;gap:2px}
+.despacho .row{display:flex;justify-content:space-between;padding:6px 14px;font-size:14px;border-bottom:1px solid var(--line)}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.mut{color:var(--ink2)}
+.fail{margin:10px 14px 12px;border-left:4px solid var(--bad);padding:6px 10px;background:#fff5f5;font-size:14px}
+.fail b{display:block}
+.tools{display:flex;gap:6px;font-size:13px}.tools a{border:1px solid var(--line);border-radius:3px;padding:4px 8px;background:var(--paper)}
+</style></head><body>
+<div class="bar"><span class="brand">gargalo</span><a>Carreira</a><a>Modo livre</a><a>Desafio do dia #20</a><a class="on">Oficina</a><a>Perfil</a><span class="who">Estagiário · <b>140 XP</b></span></div><div class="hazard"></div>
+<div class="head"><a class="crumb">← Projetos</a><h2>Lista de tarefas</h2><span class="fw">Hono</span>
+<span class="progress"><span class="eyebrow">Entrega 2 de 6</span><i class="pip done"></i><i class="pip now"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></span></div>
+<div class="grid">
+<article class="briefing">
+  <p class="eyebrow">Briefing · Lista de tarefas</p>
+  <h1>Uma API de tarefas para a escola</h1>
+  <p class="lede">O app dos alunos já existe; falta a API. Cada aluno vê só as próprias tarefas.</p>
+  <nav class="tabs"><a class="on">Regras</a><a>Contrato</a><a>Entregas</a><a>Documentação</a></nav>
+  <ol class="rules">
+    <li><span class="rn">RN-1</span>Uma tarefa tem título obrigatório, de 1 a 120 caracteres depois de tirar os espaços das pontas.</li>
+    <li><span class="rn">RN-2</span>Uma tarefa nasce pendente (<code>concluida: false</code>) e guarda quando foi criada.</li>
+    <li><span class="rn">RN-3</span>Pedir, editar ou apagar uma tarefa que não existe responde 404. Um id que não é número também é 404, nunca 500.</li>
+    <li class="later"><span class="rn">RN-4</span>Toda requisição diz quem é o aluno no cabeçalho <code>X-Aluno</code>. Sem ele, 401. <em>Entrega 5</em></li>
+    <li class="later"><span class="rn">RN-5</span>Um aluno só vê, edita e apaga as próprias tarefas. A de outro aluno responde 404. <em>Entrega 5</em></li>
+  </ol>
+  <h3 class="eyebrow sub">Contrato desta entrega</h3>
+  <table>
+    <tr><th>Endpoint</th><th>Entrada</th><th>Saída</th><th>Erros</th></tr>
+    <tr><td><code>POST /tarefas</code></td><td><code>{ "titulo": "Estudar SQL" }</code></td><td>201 <code>{ id, titulo, concluida, criadaEm }</code></td><td>400 · RN-1</td></tr>
+    <tr><td><code>GET /tarefas</code></td><td>–</td><td>200 <code>[tarefa, …]</code>, da mais nova</td><td>–</td></tr>
+  </table>
+</article>
+
+<aside class="side">
+  <section class="card"><h3><span class="n">1</span>Baixe o kit e abra na sua IDE</h3>
+    <div class="kit"><a class="btn">Baixar kit da entrega 2</a><span class="mut">rode <code>npm test</code></span></div></section>
+  <section class="card"><h3><span class="n">2</span>Siga os passos</h3>
+    <ol class="steps">
+      <li class="done"><span class="ck">✓</span>Crie <code>migrations/001_tarefas.sql</code> (RN-2)</li>
+      <li class="done"><span class="ck">✓</span><code>POST /tarefas</code> responde 201</li>
+      <li class="now"><span class="ck"></span><span>Responda 400 ao título vazio ou só com espaços (RN-1). Veja <a class="doc">Status 400</a>.</span></li>
+      <li><span class="ck"></span><code>GET /tarefas</code>, da mais nova (RN-7)</li>
+    </ol></section>
+  <section class="card"><h3><span class="n">3</span>Envie para conferir</h3>
+    <div class="drop"><a class="btn primary">Enviar pasta</a><span>ou solte o <code>.zip</code> aqui. Lemos <code>src/</code> e <code>migrations/</code>.</span></div></section>
+  <section class="despacho">
+    <div class="top"><span class="eyebrow">Conferência · envio das 14:32</span><span class="stars"><span class="star on">★</span><span class="star">★</span><span class="star">★</span></span></div>
+    <div class="row"><span>Testes visíveis</span><span class="ok">4 de 4</span></div>
+    <div class="row"><span>Testes escondidos</span><span class="bad">2 de 3</span></div>
+    <div class="row"><span>Mudança de requisito</span><span class="mut">na entrega 6</span></div>
+    <div class="fail"><b>RN-1: o título não pode ser só espaços.</b><code>POST /tarefas { "titulo": "   " }</code> respondeu 201. Entra no passo 3.</div>
+  </section>
+  <div class="tools"><span class="eyebrow" style="align-self:center">Último envio:</span><a>Requisição</a><a>Console</a><a>OpenAPI</a><a>Carga</a></div>
+</aside>
+</div></body></html>

@@ -1,0 +1,90 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>gargalo · Oficina · B, doca e esteira</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>:root{--ink:#121417;--ink2:#4a5058;--floor:#eef0f2;--paper:#fbfaf6;--sunk:#e6e9ec;--line:#c3c9cf;--yellow:#ffc800;--ok:#2b8a3e;--warm:#c77700;--bad:#c92a2a;--co:#2747d8;--wash:color-mix(in srgb,#2747d8 10%,#fbfaf6)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{background:var(--floor);color:var(--ink);font:400 15px/1.45 Barlow,sans-serif}
+.mono,code{font-family:"JetBrains Mono",monospace;font-size:.88em}
+.cond,h1,h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:700}
+.bar{height:56px;background:var(--ink);color:#b8bec6;display:flex;align-items:center;gap:32px;padding:0 28px;font-weight:500}
+.bar .brand{font:700 25px/1 "Barlow Condensed",sans-serif;color:#fff}
+.bar a{color:inherit;text-decoration:none}.bar a.on{color:#fff;border-bottom:3px solid var(--yellow);padding:16px 0 13px}
+.bar .who{margin-left:auto}.bar .who b{color:var(--yellow);font-family:"JetBrains Mono",monospace}
+.hazard{height:6px;background:repeating-linear-gradient(-45deg,var(--yellow) 0 9px,var(--ink) 9px 18px)}
+.label{background:var(--paper);border:1.5px solid var(--ink);border-radius:3px}
+.eyebrow{font:600 12.5px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper);padding:7px 14px;font:600 14px/1 Barlow,sans-serif;color:var(--ink);text-decoration:none}
+.btn.primary{background:var(--yellow);box-shadow:0 2px 0 var(--ink)}
+.rn{font:700 12px/1 "JetBrains Mono",monospace;background:var(--ink);color:#fff;border-radius:2px;padding:3px 5px;margin-right:6px}
+.doc{color:var(--ink);text-decoration:underline;text-decoration-color:var(--co);text-decoration-thickness:2px;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font:600 12.5px/1 "Barlow Condensed",sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2)}
+.star{font-size:20px;line-height:1;color:var(--line)}.star.on{color:var(--yellow);text-shadow:0 0 0 var(--ink);-webkit-text-stroke:1px var(--ink)}
+
+.yard{height:78px;background:var(--paper);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:22px;padding:0 28px}
+.yard h2{font-size:26px}.yard .fw{border:1px solid var(--line);border-radius:3px;padding:1px 8px;font-size:13px}
+.docks{display:flex;gap:10px;margin-left:24px;list-style:none;align-items:flex-end}
+.dk{display:flex;flex-direction:column;align-items:center;gap:4px;font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2)}
+.door{width:44px;height:30px;border:1.5px solid var(--ink);border-bottom-width:3px;border-radius:2px 2px 0 0;background:repeating-linear-gradient(#e6e9ec 0 3px,#a3aab2 3px 4.5px);display:grid;place-items:center;font:700 13px/1 "JetBrains Mono",monospace}
+.dk.done .door{background:#fff;color:var(--ok)}.dk.now .door{background:var(--yellow);outline:2px solid var(--ink);outline-offset:2px}.dk.now{color:var(--ink)}
+.yard .kitbtn{margin-left:auto}
+.grid{display:grid;grid-template-columns:1fr 400px;grid-template-rows:1fr 168px;gap:16px;padding:16px 28px;height:calc(900px - 62px - 78px)}
+.briefing{grid-row:1;padding:18px 26px;overflow:hidden;background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;border-top:6px solid var(--co)}
+.briefing h1{font-size:30px;line-height:1.05;margin:4px 0 2px}.lede{color:var(--ink2);margin-bottom:10px}
+.tabs{display:flex;gap:18px;margin-bottom:10px;border-bottom:1px solid var(--line)}.tabs a{padding:6px 0;font-weight:600;font-size:14px;color:var(--ink2)}.tabs a.on{color:var(--ink);border-bottom:3px solid var(--co)}
+.rules{list-style:none;display:grid;gap:6px;margin-bottom:12px;font-size:14.5px}.rules li.later{display:none}
+.sub{margin:4px 0 4px}
+.now{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;gap:14px}
+.step{background:#fff8d6;border:1.5px solid var(--ink);border-radius:3px;padding:16px 18px;box-shadow:0 3px 0 rgba(18,20,23,.18)}
+.step .eyebrow{color:var(--ink)}.step h3{font-size:24px;margin:6px 0 8px;line-height:1.1}.step p{font-size:15px;margin-bottom:10px}
+.step .dots{display:flex;gap:6px;margin-top:6px}.step .dots i{width:10px;height:10px;border:1.5px solid var(--ink);border-radius:50%}.step .dots i.d{background:var(--ink)}.step .dots i.c{background:var(--yellow)}
+.drop{flex:1;border:2px dashed var(--ink);border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:repeating-linear-gradient(-45deg,transparent 0 14px,rgba(18,20,23,.03) 14px 28px);text-align:center;font-size:14px;color:var(--ink2);padding:16px}
+.drop svg{width:44px;height:44px;fill:none;stroke:var(--ink);stroke-width:1.5}
+.tools{display:flex;gap:6px;font-size:13px;justify-content:center}.tools a{border:1px solid var(--line);border-radius:3px;padding:4px 8px;background:var(--paper)}
+.belt{grid-row:2;grid-column:1;background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;padding:10px 16px;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center}
+.belt .eyebrow{grid-column:1/3;display:flex;gap:12px;align-items:center}.belt .stars{margin-left:auto;display:flex;gap:2px}
+.lane{display:flex;align-items:flex-end;gap:6px;height:40px;padding:0 6px 4px;background:linear-gradient(transparent 32px,#bcc2c9 32px,#bcc2c9 36px,transparent 36px),repeating-linear-gradient(90deg,transparent 0 10px,#8e959d 10px 11.5px) bottom/100% 4px no-repeat}
+.lname{font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);width:92px}
+.pk{width:30px;height:26px;border:1.5px solid var(--ink);border-radius:2px;display:grid;place-items:center;font-size:13px;font-weight:700;background:#fff}
+.pk.ok{background:#e3f4e6;color:var(--ok)}.pk.bad{background:#fde3e3;color:var(--bad);transform:translateY(-6px) rotate(-6deg)}.pk.sealed{background:#c9a678;color:#5a4426}.pk.off{border-style:dashed;background:transparent;color:var(--ink2)}
+.why{grid-column:2;font-size:14px;border-left:4px solid var(--bad);padding:2px 8px;background:#fff5f5}
+</style></head><body>
+<div class="bar"><span class="brand">gargalo</span><a>Carreira</a><a>Modo livre</a><a>Desafio do dia #20</a><a class="on">Oficina</a><a>Perfil</a><span class="who">Estagiário · <b>140 XP</b></span></div><div class="hazard"></div>
+<div class="yard"><a class="crumb">←</a><h2>Lista de tarefas</h2><span class="fw">Hono</span>
+<ol class="docks"><li class="dk done"><span class="door">✓</span>Responde</li><li class="dk now"><span class="door">2</span>Criar e listar</li><li class="dk"><span class="door">3</span>Uma tarefa</li><li class="dk"><span class="door">4</span>Validar</li><li class="dk"><span class="door">5</span>Cada aluno</li><li class="dk"><span class="door">6</span>Avisar</li></ol>
+<a class="btn kitbtn">Baixar kit da entrega 2</a></div>
+<div class="grid">
+<article class="briefing">
+  <p class="eyebrow">Briefing · Lista de tarefas</p>
+  <h1>Uma API de tarefas para a escola</h1>
+  <p class="lede">O app dos alunos já existe; falta a API. Cada aluno vê só as próprias tarefas.</p>
+  <nav class="tabs"><a class="on">Regras</a><a>Contrato</a><a>Entregas</a><a>Documentação</a></nav>
+  <ol class="rules">
+    <li><span class="rn">RN-1</span>Uma tarefa tem título obrigatório, de 1 a 120 caracteres depois de tirar os espaços das pontas.</li>
+    <li><span class="rn">RN-2</span>Uma tarefa nasce pendente (<code>concluida: false</code>) e guarda quando foi criada.</li>
+    <li><span class="rn">RN-3</span>Pedir, editar ou apagar uma tarefa que não existe responde 404. Um id que não é número também é 404, nunca 500.</li>
+    <li class="later"><span class="rn">RN-4</span>Toda requisição diz quem é o aluno no cabeçalho <code>X-Aluno</code>. Sem ele, 401. <em>Entrega 5</em></li>
+    <li class="later"><span class="rn">RN-5</span>Um aluno só vê, edita e apaga as próprias tarefas. A de outro aluno responde 404. <em>Entrega 5</em></li>
+  </ol>
+  <h3 class="eyebrow sub">Contrato desta entrega</h3>
+  <table>
+    <tr><th>Endpoint</th><th>Entrada</th><th>Saída</th><th>Erros</th></tr>
+    <tr><td><code>POST /tarefas</code></td><td><code>{ "titulo": "Estudar SQL" }</code></td><td>201 <code>{ id, titulo, concluida, criadaEm }</code></td><td>400 · RN-1</td></tr>
+    <tr><td><code>GET /tarefas</code></td><td>–</td><td>200 <code>[tarefa, …]</code>, da mais nova</td><td>–</td></tr>
+  </table>
+</article>
+
+<aside class="now">
+  <section class="step"><span class="eyebrow">Faça agora · passo 3 de 4</span><h3>Recuse título vazio</h3>
+    <p>Em <code>src/index.ts</code>, responda 400 quando o título vier vazio ou só com espaços. <span class="rn">RN-1</span></p>
+    <p>Veja <a class="doc">Status 400</a> e <a class="doc">trim</a>.</p><div class="dots"><i class="d"></i><i class="d"></i><i class="c"></i><i></i></div></section>
+  <section class="drop"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5v10l-9 5-9-5z M3 9l9 5 9-5 M12 14v10"/></svg>
+    <strong style="color:var(--ink);font-size:16px">Solte a pasta do projeto ou o .zip</strong><span>Lemos <code>src/</code> e <code>migrations/</code>; <code>node_modules</code> fica de fora.</span>
+    <a class="btn primary">Enviar pasta</a></section>
+  <div class="tools"><span class="eyebrow" style="align-self:center">Último envio:</span><a>Requisição</a><a>Console</a><a>OpenAPI</a><a>Carga</a></div>
+</aside>
+<section class="belt"><div class="eyebrow">Conferência do envio das 14:32<span class="stars"><span class="star on">★</span><span class="star">★</span><span class="star">★</span></span></div>
+  <span class="lname">Visíveis</span><div class="lane"><span class="pk ok">✓</span><span class="pk ok">✓</span><span class="pk ok">✓</span><span class="pk ok">✓</span></div>
+  <span class="lname">Escondidos</span><div class="lane"><span class="pk sealed">✓</span><span class="pk bad">✕</span><span class="pk sealed">✓</span><span class="pk off" title="Mudança de requisito: entrega 6">★</span></div>
+  <span></span><div class="why"><b>RN-1:</b> <code>POST /tarefas { "titulo": "   " }</code> respondeu 201; esperava 400. Entra no passo 3.</div>
+</section>
+</div></body></html>
