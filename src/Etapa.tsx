@@ -81,13 +81,12 @@ interface GuidedProps {
   stage: Stage
   project: Project
   onRun: () => void
-  onOpenFile: (path: string) => void
   onTry: (prefill: Prefill) => void
   onDoc: (id: string) => void
 }
 
 /** A stage's guided steps (#137), one at a time: the concept, the pattern in code, its docs, and a check of that step alone. */
-function Guiado({ course, stage, project, onRun, onOpenFile, onTry, onDoc }: GuidedProps) {
+function Guiado({ course, stage, project, onRun, onTry, onDoc }: GuidedProps) {
   const steps = stage.steps!.map((s) => stepFor(s, project.framework))
   const last = steps.length - 1
   const [step, go] = useStep(course, stage.id, last)
@@ -99,17 +98,11 @@ function Guiado({ course, stage, project, onRun, onOpenFile, onTry, onDoc }: Gui
   const title = useRef<HTMLHeadingElement>(null)
   // The step on screen: on first render (twice under StrictMode) it is the same step, so opening a project never scrolls the page.
   const shown = useRef(step)
-  // After Voltar/Prosseguir the panel keeps its scroll: bring the new step's title into view and give it focus.
+  // After Voltar/Prosseguir: bring the new step's title into view and give it focus.
   useEffect(() => {
     if (shown.current === step) return
     shown.current = step
-    const el = card.current
-    const panel = el?.closest<HTMLElement>('.projeto__side')
-    // Wide screens: the sticky panel scrolls on its own, so move only it (the editor stays put). Narrow: the page scrolls.
-    if (el && panel && panel.scrollHeight > panel.clientHeight) {
-      const top = el.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - 12
-      panel.scrollTo({ top, behavior: 'smooth' })
-    } else el?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    card.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
     title.current?.focus({ preventScroll: true })
   }, [step])
   const docs = docsFor(project.framework).flatMap((d) => d.entries)
@@ -191,13 +184,8 @@ function Guiado({ course, stage, project, onRun, onOpenFile, onTry, onDoc }: Gui
             })}
           </p>
         )}
-        {(s.file || s.check) && (
+        {s.check && (
           <div className="etapa__actions">
-            {s.file && (
-              <button type="button" className="btn btn--ghost btn--small" onClick={() => onOpenFile(s.file!)}>
-                Abrir {s.file}
-              </button>
-            )}
             {request && (
               <button type="button" className="btn btn--ghost btn--small" onClick={() => onTry({ request: stepRequest(request), before: request.before })}>
                 Testar agora
@@ -225,12 +213,12 @@ function Guiado({ course, stage, project, onRun, onOpenFile, onTry, onDoc }: Gui
             Voltar
           </button>
           {step < last ? (
-            <button type="button" className="btn btn--primary btn--small" onClick={next}>
+            <button type="button" className="btn btn--ghost btn--small" onClick={next}>
               Prosseguir
             </button>
           ) : (
-            <button type="button" className="btn btn--primary btn--small" onClick={onRun}>
-              Rodar os testes da etapa
+            <button type="button" className="btn btn--ghost btn--small" onClick={onRun}>
+              Conferir o último envio
             </button>
           )}
         </div>
@@ -422,17 +410,10 @@ export function StageStrip({ s }: { s: StageState }) {
 }
 
 /** The Testes panel under the editor: the run's status, the acceptance tests, the planted bugs and the explained error. */
-export function Resultados({
-  s,
-  project,
-  warming,
-  onGoTo,
-}: {
-  s: StageState
-  project: Project
-  warming: boolean
-  onGoTo: (file: string, line?: number) => void
-}) {
+/** "3 de 4": how many of a group passed. */
+const count = (tests: { passed: boolean }[]) => `${tests.filter((t) => t.passed).length} de ${tests.length}`
+
+export function Resultados({ s, project, warming }: { s: StageState; project: Project; warming: boolean }) {
   const { run, stage, explanation } = s
   const next = s.index + 1 < s.course.stages.length && s.passed
   return (
@@ -440,7 +421,7 @@ export function Resultados({
       <p className="oficina__status" role="status" aria-live="polite">
         {s.status || (warming ? 'Carregando o Postgres do navegador…' : '')}
       </p>
-      {!run && !s.running && <p className="oficina__note">Rode os testes para conferir a etapa {s.index + 1}: o resultado aparece aqui, ao lado do código.</p>}
+      {!run && !s.running && <p className="oficina__note">Envie o projeto para conferir a etapa {s.index + 1}: o resultado aparece aqui.</p>}
 
       {run && stage.bugs && (
         <section aria-labelledby="etapa-bugs" className="projeto__slot">
@@ -462,7 +443,7 @@ export function Resultados({
       {run && (
         <section aria-labelledby="etapa-results" className="projeto__slot">
           <h4 id="etapa-results" className="projeto__label">
-            Testes de aceitação
+            Conferência
           </h4>
           {run.result.passed && (
             <div className="stars-line">
@@ -470,6 +451,32 @@ export function Resultados({
               {run.xp > 0 && <span className="stars-line__xp">+{run.xp} XP</span>}
             </div>
           )}
+          <dl className="despacho">
+            <div>
+              <dt>Testes visíveis</dt>
+              <dd>{count(run.result.tests)}</dd>
+            </div>
+            {stage.hidden && (
+              <div>
+                <dt>Testes escondidos</dt>
+                <dd>{count(run.result.hidden)}</dd>
+              </div>
+            )}
+            {stage.change && (
+              <div>
+                <dt>Mudança de requisito</dt>
+                <dd>{count(run.result.change)}</dd>
+              </div>
+            )}
+          </dl>
+          {/* Hidden tests say which rule they check, never the request: the kit doesn't have them. */}
+          {[...run.result.hidden, ...run.result.change]
+            .filter((t) => !t.passed)
+            .map((t) => (
+              <p key={t.name} className="despacho__fail">
+                <strong>{t.name}</strong> {t.message}
+              </p>
+            ))}
           {explanation && (
             <div className="etapa__explain">
               <p>
@@ -489,13 +496,11 @@ export function Resultados({
                   <p>
                     {t.message}
                     {t.file && Object.hasOwn(project.files, t.file) && (
-                      <>
+                      <span className="projeto__at">
                         {' '}
-                        <button type="button" className="levels__map" onClick={() => onGoTo(t.file!, t.line)}>
-                          Ir para {t.file}
-                          {t.line !== undefined && `:${t.line}`}
-                        </button>
-                      </>
+                        ({t.file}
+                        {t.line !== undefined && `:${t.line}`})
+                      </span>
                     )}
                   </p>
                 )}
@@ -526,21 +531,7 @@ export function Resultados({
 }
 
 /** The guide beside the editor: the current step, then, closed, the stage's details, hints and the framework's docs. */
-export function Etapa({
-  s,
-  project,
-  onGoTo,
-  onOpenFile,
-  onTry,
-  onRun,
-}: {
-  s: StageState
-  project: Project
-  onGoTo: (file: string, line?: number) => void
-  onOpenFile: (path: string) => void
-  onTry: (prefill: Prefill) => void
-  onRun: () => void
-}) {
+export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Project; onTry: (prefill: Prefill) => void; onRun: () => void }) {
   const { course, stage, passed, failure, explanation } = s
   // Hints per stage the player asked for with "Ver próxima dica", on top of hint 1 and one per failed run.
   const [revealed, setRevealed] = useState<Record<string, number>>({})
@@ -571,16 +562,7 @@ export function Etapa({
     <div className="projeto__slot etapa">
       <h3 className="etapa__title">{stage.title}</h3>
       {stage.steps ? (
-        <Guiado
-          key={`${course.id}:${stage.id}`}
-          course={course.id}
-          stage={stage}
-          project={project}
-          onRun={onRun}
-          onOpenFile={onOpenFile}
-          onTry={onTry}
-          onDoc={showDoc}
-        />
+        <Guiado key={`${course.id}:${stage.id}`} course={course.id} stage={stage} project={project} onRun={onRun} onTry={onTry} onDoc={showDoc} />
       ) : (
         <Passos key={`${course.id}:${stage.id}`} course={course.id} stageId={stage.id} statement={stage.statement} onRun={onRun} />
       )}
@@ -608,19 +590,13 @@ export function Etapa({
 
       {/* Closed by default: the current step is what the guide shows; the rest is one click away. */}
       <details className="etapa__details">
-        <summary>Arquivos e boas práticas da etapa</summary>
+        <summary>Arquivos da etapa</summary>
         <p className="etapa__files">
           Arquivos:{' '}
           {stage.files.map((f, i) => (
             <Fragment key={f}>
               <span>
-                {Object.hasOwn(project.files, f) ? (
-                  <button type="button" className="levels__map" onClick={() => onGoTo(f)}>
-                    {f}
-                  </button>
-                ) : (
-                  `${f} (ainda não existe)`
-                )}
+                {Object.hasOwn(project.files, f) ? <code>{f}</code> : `${f} (ainda não está no envio)`}
                 {i < stage.files.length - 1 && ','}
               </span>{' '}
             </Fragment>
