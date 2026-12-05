@@ -1,6 +1,6 @@
 # Curso: Lista de tarefas (#214, fase 4)
 
-Status: **rascunho para o dono aprovar**. É o primeiro produto da Oficina como especificação (`docs/specs/oficina-na-ide.md`, decisões 5, 6, 7 e 9). Nada daqui vira código antes da aprovação. As perguntas abertas estão no fim.
+Status: aprovada pelo dono em 2026-12-05, com as respostas propostas às perguntas do fim. É o primeiro produto da Oficina como especificação (`docs/specs/oficina-na-ide.md`, decisões 5, 6, 7 e 9).
 
 O jogador é iniciante (`PRODUCT.md`): este curso ensina a ler um briefing e construir um CRUD com banco, validação e dono, um conceito novo por entrega. JWT, paginação por cursor e idempotência ficam para os produtos seguintes.
 
@@ -88,9 +88,9 @@ Para cada entrega, nos dois frameworks (Hono e fetch), como pede o `CLAUDE.md`:
 - **Referência**: 3 estrelas.
 - **Ingênuo** que falha: entrega 2 aceita título vazio; entrega 3 responde 500 a `abc`; entrega 5 filtra por aluno só no `GET /tarefas` (vaza no `GET /tarefas/:id`); entrega 6 chama `env.fetch` dentro da rota.
 
-## Perguntas para o dono
+## Decisões do dono
 
-1. **Identidade (RN-4):** cabeçalho `X-Aluno` simples, sem senha, porque login e JWT têm curso próprio. Serve, ou o curso já deve ter cadastro e senha?
-2. **Erros:** problem+json desde a entrega 4 (antes disso, só o status), ou `{ "erro": "…" }`, mais simples, e problem+json fica para a loja?
-3. **Mudança de requisito:** pede que `src/index.ts` exporte `criarApp(deps)` além do `export default`. Isso entra no runtime do juiz (hoje ele só lê o `export default`). Ok o curso pedir essa forma desde a entrega 5?
-4. **Tamanho:** 6 entregas. Cortar a 6 (avisos) e levar a mudança de requisito para a 5 (só o repositório em memória)?
+1. **Identidade (RN-4):** cabeçalho `X-Aluno`, sem senha; login e JWT ficam no curso próprio.
+2. **Erros:** problem+json a partir da entrega 4; antes dela, só o status conta.
+3. **Mudança de requisito:** a partir da entrega 5, `src/index.ts` exporta `criarApp(deps)` além do `export default`, e o runtime do juiz passa a ler essa exportação no teste da 3ª estrela.
+4. **Tamanho:** 6 entregas.
