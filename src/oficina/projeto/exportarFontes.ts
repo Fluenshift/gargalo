@@ -336,20 +336,75 @@ export const VITEST_HISTORICO = `import { defineConfig } from 'vitest/config'
 export default defineConfig({ test: { include: ['tests/historico/*.test.ts'], testTimeout: 30_000, hookTimeout: 60_000 } })
 `
 
+// The player's code (src/, minus the kit's src/infra/) gets no Node types: the judge runs it in a browser worker, where
+// Request, Response and fetch exist and process, fs and Buffer do not. The kit's runtime and the tests run on Node.
 export const TSCONFIG = `{
-  "compilerOptions": {
-    "target": "ES2023",
+  "files": [],
+  "references": [{ "path": "./tsconfig.src.json" }, { "path": "./tsconfig.node.json" }]
+}
+`
+
+const COMPILER = `"target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true`
+
+export const TSCONFIG_SRC = `{
+  "compilerOptions": {
+    ${COMPILER},
+    "types": []
   },
-  "include": ["src", "tests", "vitest.config.ts", "vitest.historico.config.ts"]
+  "include": ["src"],
+  "exclude": ["src/infra"]
+}
+`
+
+export const TSCONFIG_NODE = `{
+  "compilerOptions": {
+    ${COMPILER},
+    "types": ["node"]
+  },
+  "include": ["src/infra", "tests", "vitest.config.ts", "vitest.historico.config.ts"]
+}
+`
+
+/** npm test runs it first: an import the judge refuses fails here, with file, line and reason, before any test. */
+export const conferir = (
+  packages: string[],
+) => String.raw`// npm run conferir: the imports the Gargalo's judge accepts. Packages: ${packages.join(', ')}; project files with ./ or ../.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const PERMITIDOS = new Set(${JSON.stringify(packages)})
+
+function arquivos(pasta: string): string[] {
+  return readdirSync(pasta, { withFileTypes: true }).flatMap((e) => {
+    const caminho = join(pasta, e.name).replaceAll('\\', '/')
+    if (e.isDirectory()) return caminho === 'src/infra' ? [] : arquivos(caminho)
+    return caminho.endsWith('.ts') ? [caminho] : []
+  })
+}
+
+const problemas: string[] = []
+for (const arquivo of arquivos('src')) {
+  readFileSync(arquivo, 'utf8')
+    .split('\n')
+    .forEach((linha, i) => {
+      for (const m of linha.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+        const nome = m[1]
+        if (nome.startsWith('./') || nome.startsWith('../') || PERMITIDOS.has(nome)) continue
+        problemas.push(${'`'}${'$'}{arquivo}:${'$'}{i + 1}: import "${'$'}{nome}" não é permitido no Gargalo. Pacotes permitidos: ${'$'}{[...PERMITIDOS].join(', ')}; arquivos do projeto com ./ ou ../.${'`'})
+      }
+    })
+}
+if (problemas.length) {
+  console.error(problemas.join('\n'))
+  process.exit(1)
 }
 `
 
