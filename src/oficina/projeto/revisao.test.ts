@@ -1,7 +1,6 @@
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { TestResult } from '../exercise'
-import { checkTests } from './checklist'
 import { docsFor } from './docs'
 import type { Project } from './project'
 import {
@@ -16,7 +15,7 @@ import {
   revisaoStarter,
 } from './revisao'
 import { executeProjectTests } from './runtime'
-import { checkStep, evaluateStage, missingInFile, stepFor, stepTest, type RunTests } from './stage'
+import { checkStep, evaluateStage, judgeTests, missingInFile, stepFor, stepTest, type RunTests } from './stage'
 
 let pg: PGlite
 beforeAll(async () => {
@@ -26,7 +25,7 @@ beforeAll(async () => {
 async function run(index: string): Promise<{ results: TestResult[]; project: Project }> {
   const project: Project = { ...revisaoStarter, files: { ...revisaoStarter.files, 'src/index.ts': index } }
   const results: TestResult[] = []
-  const tests = [...revisaoStage.tests, ...checkTests(revisaoStage.checklist)]
+  const tests = judgeTests(revisaoStage)
   await executeProjectTests({ project, tests, seed: revisaoStage.seed }, pg, ({ index: i, result }) => (results[i] = result))
   return { results, project }
 }
@@ -42,19 +41,19 @@ describe('revisão de código', () => {
   })
 
   it('o projeto com bugs falha em cada bug, cada um pelo seu motivo', async () => {
-    const { results, project } = await run(mixed([]))
+    const { results } = await run(mixed([]))
     expect(results.slice(0, 4).map((r) => r.passed)).toEqual([false, false, false, false])
     // The leak and the N+1 answer what the client asked for: the column that must not leave and the query count give them away.
     expect(results[0].message).toBe('A resposta traz o campo senha_hash, que não pode sair.')
     expect(results[3].message).toBe('A requisição fez 5 consultas ao banco; o máximo é 2.')
     expect(judgeRevisao(results).map((b) => b.fixed)).toEqual([false, false, false, false])
-    expect(evaluateStage(project, revisaoStage, results).passed).toBe(false)
+    expect(evaluateStage(revisaoStage, results).passed).toBe(false)
   }, 60_000)
 
   it('a versão corrigida passa em tudo, com 3 estrelas', async () => {
-    const { results, project } = await run(revisaoStage.reference.fetch['src/index.ts'])
+    const { results } = await run(revisaoStage.reference.fetch['src/index.ts'])
     expect(judgeRevisao(results).map((b) => b.fixed)).toEqual([true, true, true, true])
-    const stage = evaluateStage(project, revisaoStage, results)
+    const stage = evaluateStage(revisaoStage, results)
     expect(stage.passed).toBe(true)
     expect(stage.stars).toBe(3)
   }, 60_000)
@@ -143,7 +142,7 @@ describe('os quatro veredictos, pelos mesmos checks do jogador', () => {
     const project = withIndex(index)
     const steps: (string | undefined)[] = []
     for (const bug of REVISAO_BUGS) steps.push(await checkStep(project, REVISAO_FIX_CHECKS[bug.id], revisaoStage.seed, onPg))
-    const stage = evaluateStage(project, revisaoStage, await onPg(project, [...revisaoStage.tests], revisaoStage.seed))
+    const stage = evaluateStage(revisaoStage, await onPg(project, [...revisaoStage.tests], revisaoStage.seed))
     return { steps, panel: revisaoStage.bugs!(stage.tests) }
   }
 

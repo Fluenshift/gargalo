@@ -1,8 +1,7 @@
 // Projeto 1 of the Oficina: the E-commerce orders API, in six stages (docs/specs/oficina-projetos.md).
 // To plug it in, register `cursoPedidos` where the Projetos screen lists its courses.
 
-import type { RequestSpec, TestStep } from '../exercise'
-import type { CheckRef } from './checklist'
+import type { RequestSpec, TestCase, TestStep } from '../exercise'
 import { referencia } from './cursoPedidosRef'
 import type { GuidedStep, ProjectCourse, Stage, StepCheck } from './stage'
 
@@ -24,6 +23,12 @@ const SEM_PEDIDOS = {
   rows: [{ pedidos: 0, itens: 0 }],
 }
 const PRODUTO_RUIM = { nome: '', preco_centavos: -5 }
+
+/** Hidden test (only the judge runs it): an error answers in problem+json, the format the course teaches. */
+const emProblemJson = (path: string): TestCase => ({
+  name: `${path} responde 404 em problem+json`,
+  requests: [{ request: { path }, expect: { status: 404, headers: { 'content-type': 'application/problem+json' }, body: { status: 404 } } }],
+})
 
 const cadastro = (email: string) => post('/usuarios', { email, senha: 'segredo123' })
 const login = (email: string, senha = 'segredo123') => post('/login', { email, senha })
@@ -1518,7 +1523,6 @@ const primeirosPassos: Stage = {
     { name: 'GET /ola responde 200 com a mensagem', requests: [{ request: { path: '/ola' }, expect: { status: 200, body: { mensagem: 'olá' } } }] },
     { name: 'GET /health continua respondendo ok', requests: [{ request: { path: '/health' }, expect: { status: 200, body: { status: 'ok' } } }] },
   ],
-  checklist: [{ id: 'camadas' }],
   hints: [
     'Siga os passos ao lado na ordem: cada um traz o código inteiro do arquivo. Confira cada passo antes de prosseguir.',
     'Em src/routes/ola.ts exporte um roteador com uma rota GET na raiz que responde JSON; em src/index.ts, app.route("/ola", ola) e app.route("/health", health). No fetch puro, um if para cada caminho.',
@@ -1531,6 +1535,7 @@ const primeirosPassos: Stage = {
 
 const health: Stage = {
   id: 'health',
+  hidden: [emProblemJson('/nada')],
   title: 'Health check',
   statement: 'Padronize os erros da API em problem+json: crie src/http.ts e faça toda rota desconhecida responder 404 nesse formato.',
   steps: PASSOS_HEALTH,
@@ -1539,7 +1544,6 @@ const health: Stage = {
     { name: 'GET /health responde ok', requests: [{ request: { path: '/health' }, expect: { status: 200, body: { status: 'ok' } } }] },
     { name: 'rota que não existe responde 404', requests: [{ request: { path: '/nada' }, expect: { status: 404, body: { status: 404 } } }] },
   ],
-  checklist: [{ id: 'camadas' }, { id: 'problem-json', request: { path: '/nada' } }],
   hints: [
     'O /health da etapa anterior já responde. O que falta é o 404: toda rota desconhecida cai no mesmo lugar.',
     'No Hono, app.notFound(() => …) e app.onError(…) cuidam das respostas de erro; no fetch puro, o fim do roteador devolve o 404.',
@@ -1615,13 +1619,6 @@ const produtos: Stage = {
       ],
     },
   ],
-  checklist: [
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'criado-201-location', request: post('/produtos', { nome: 'Lápis', preco_centavos: 150 }) },
-    { id: 'problem-json', request: { path: '/produtos/999' } },
-  ],
   hints: [
     'Comece pelo banco: um módulo src/db/produtos.ts com uma função por operação (criar, buscar, listar, atualizar, remover). As rotas só chamam essas funções.',
     'INSERT … RETURNING id, nome, preco_centavos devolve a linha criada numa ida só ao banco; UPDATE e DELETE também aceitam RETURNING, e sem linha de volta o produto não existia (404).',
@@ -1686,14 +1683,6 @@ const pedidos: Stage = {
     },
     { name: 'pedido que não existe responde 404', requests: [{ request: { path: '/pedidos/999' }, expect: { status: 404 } }] },
   ],
-  checklist: [
-    { id: 'transacao' },
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'criado-201-location', request: post('/pedidos', PEDIDO) },
-    { id: 'problem-json', request: { path: '/pedidos/999' } },
-  ],
   hints: [
     'O pedido tem duas escritas (pedidos e itens_pedido). Se a segunda falhar, a primeira não pode ficar: as duas vão juntas ou nenhuma vai.',
     'db.transaction(async (tx) => { … }) desfaz tudo se a função lançar um erro. Dentro dela use tx.query, nunca db.query.',
@@ -1735,14 +1724,6 @@ const validacao: Stage = {
     { name: 'entrada válida continua passando', requests: [{ request: post('/produtos', { nome: 'Lápis', preco_centavos: 150 }), expect: { status: 201 } }] },
     { name: 'o 404 também sai em problem+json', requests: [{ request: { path: '/produtos/999' }, expect: { status: 404, body: { status: 404 } } }] },
   ],
-  checklist: [
-    { id: 'validacao-400', request: post('/produtos', PRODUTO_RUIM), fields: ['nome', 'preco_centavos'] },
-    { id: 'problem-json', request: post('/pedidos', { itens: [] }) },
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'transacao' },
-  ],
   hints: [
     'Descreva a forma da entrada uma vez: z.object({ nome: z.string().min(1), preco_centavos: z.number().int().min(0) }). Números vindos do JSON são number, não string.',
     'schema.safeParse(corpo) não lança: devolve { success, data } ou { success: false, error }. Os campos errados estão em error.issues, cada um com path e message.',
@@ -1755,6 +1736,17 @@ const validacao: Stage = {
 
 const paginacao: Stage = {
   id: 'paginacao',
+  hidden: [
+    {
+      name: 'limite acima do teto devolve no máximo 50 itens',
+      requests: [
+        {
+          request: { path: '/produtos?limite=1000' },
+          expect: { status: 200, body: { itens: itensDe(...Array.from({ length: 50 }, (_, i) => i + 1)), proximoCursor: 50 } },
+        },
+      ],
+    },
+  ],
   title: 'Paginação e filtros',
   statement: 'Pagine GET /produtos por cursor, com limite máximo e filtros opcionais por nome e preço: a resposta vira { itens, proximoCursor }.',
   steps: PASSOS_PAGINACAO,
@@ -1786,13 +1778,6 @@ const paginacao: Stage = {
       requests: [{ request: { path: '/produtos?q=produto%206' }, expect: { status: 200, body: { itens: itensDe(6, 60), proximoCursor: null } } }],
     },
     { name: 'limite inválido responde 400', requests: [{ request: { path: '/produtos?limite=0' }, expect: { status: 400 } }] },
-  ],
-  checklist: [
-    { id: 'paginacao-cursor', path: '/produtos?limite=1000', max: 50 },
-    { id: 'problem-json', request: { path: '/produtos?limite=0' } },
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
   ],
   hints: [
     'Cursor é "o id do último item que você viu": WHERE id > $1 ORDER BY id LIMIT n. Diferente de OFFSET, não pula nem repete itens quando alguém cria ou apaga no meio.',
@@ -1857,21 +1842,6 @@ const auth: Stage = {
     },
     { name: 'cadastro inválido responde 400', requests: [{ request: post('/usuarios', { email: 'ruim', senha: '1' }), expect: { status: 400 } }] },
   ],
-  checklist: [
-    { id: 'senha-hash', request: cadastro('ana@loja.com'), password: 'segredo123', sql: 'SELECT * FROM usuarios' },
-    {
-      id: 'auth-401-403',
-      before: USUARIOS,
-      anonymous: post('/produtos', { nome: 'Lápis', preco_centavos: 150 }),
-      forbidden: post('/produtos', { nome: 'Lápis', preco_centavos: 150 }, bearer('cliente')),
-    },
-    { id: 'sem-vazar-campos', requests: [cadastro('ana@loja.com'), login('ana@loja.com')], fields: ['senha', 'senha_hash'] },
-    { id: 'validacao-400', request: post('/usuarios', { email: 'ruim', senha: '1' }), fields: ['email', 'senha'] },
-    { id: 'problem-json', request: login('ninguem@loja.com') },
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-  ] as CheckRef[],
   hints: [
     'Senha nunca vai para o banco como veio. Derive um hash com crypto.subtle (importKey + deriveBits com PBKDF2), com um sal aleatório por usuário, e grave sal e hash.',
     'O token é "dados.assinatura": um JSON com o id, o papel e a expiração, e a assinatura HMAC dele com um segredo só do servidor. Para validar, refaça a assinatura e confira a expiração.',

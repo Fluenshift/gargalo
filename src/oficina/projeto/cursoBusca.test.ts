@@ -2,13 +2,12 @@ import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { pgliteDb } from '../db'
 import type { TestResult } from '../exercise'
-import { checkTests } from './checklist'
 import { cursoBusca } from './cursoBusca'
 import { starter, type Framework, type Project } from './project'
 import { executeProjectTests, migrate } from './runtime'
 import { docsFor } from './docs'
 import { referencia } from './cursoBuscaRef'
-import { evaluateStage, missingInFile, stepFor, stepTest, type Stage, type StageResult } from './stage'
+import { evaluateStage, judgeTests, missingInFile, stepFor, stepTest, type Stage, type StageResult } from './stage'
 
 let pg: PGlite
 beforeAll(async () => {
@@ -17,20 +16,20 @@ beforeAll(async () => {
 
 async function run(project: Project, stage: Stage): Promise<StageResult> {
   const out: TestResult[] = []
-  const tests = [...stage.tests, ...checkTests(stage.checklist)]
+  const tests = judgeTests(stage)
   await executeProjectTests({ project, tests, seed: stage.seed }, pg, ({ index, result }) => (out[index] = result))
-  return evaluateStage(project, stage, out)
+  return evaluateStage(stage, out)
 }
 
 const failures = (r: StageResult) => [
   ...r.tests.filter((t) => !t.passed).map((t) => t.name + ': ' + t.message),
-  ...r.checklist.filter((c) => !c.passed).map((c) => c.id + ': ' + c.message),
+  ...[...r.hidden, ...r.change].filter((t) => !t.passed).map((t) => t.name + ': ' + t.message),
 ]
 
 /** The mistake a beginner makes at each stage, applied to a file the two frameworks share. */
-const NAIVE: [file: string, from: string, to: string, breaks: 'tests' | 'checklist'][] = [
-  ['src/db/produtos.ts', "'SELECT id, nome, preco_centavos FROM produtos ORDER BY id'", "'SELECT * FROM produtos ORDER BY id'", 'checklist'],
-  ['src/db/produtos.ts', 'Math.min(filtro.limite, LIMITE_MAX)', 'filtro.limite', 'checklist'],
+const NAIVE: [file: string, from: string, to: string, breaks: 'tests' | 'hidden'][] = [
+  ['src/http.ts', "'application/problem+json'", "'application/json'", 'hidden'],
+  ['src/db/produtos.ts', 'Math.min(filtro.limite, LIMITE_MAX)', 'filtro.limite', 'tests'],
   ['migrations/002_indice_busca.sql', 'CREATE INDEX produtos_nome_idx ON produtos (lower(nome) text_pattern_ops);', '-- sem indice', 'tests'],
 ]
 
@@ -49,7 +48,7 @@ describe('curso de busca e paginação', () => {
       const project = (files: Record<string, string>): Project => ({ id: 'curso-busca', framework, files })
       for (const [i, stage] of cursoBusca.stages.entries()) {
         it(
-          'etapa ' + (i + 1) + ' ' + stage.id + ': a referência passa com o checklist completo',
+          'etapa ' + (i + 1) + ' ' + stage.id + ': a referência passa com as 3 estrelas',
           async () => {
             const r = await run(project(stage.reference[framework]), stage)
             expect(failures(r)).toEqual([])
@@ -66,7 +65,7 @@ describe('curso de busca e paginação', () => {
             expect(files[file], file).toContain(from)
             files[file] = files[file].replace(from, to)
             const r = await run(project(files), stage)
-            expect(breaks === 'tests' ? r.passed : r.checklist.every((c) => c.passed)).toBe(false)
+            expect(breaks === 'tests' ? r.passed : r.stars === 3).toBe(false)
           },
           60_000,
         )
@@ -91,7 +90,7 @@ describe('curso de busca e paginação', () => {
         expect(files['src/db/produtos.ts']).toContain(from)
         files['src/db/produtos.ts'] = files['src/db/produtos.ts'].replace(from, to)
         const r = await run(project(files), stage)
-        expect(r.passed && r.checklist.every((c) => c.passed)).toBe(false)
+        expect(r.stars).toBeLessThan(3)
       }, 60_000)
     })
   }

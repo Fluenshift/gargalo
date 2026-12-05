@@ -30,14 +30,11 @@ try {
     await page.locator('h1').first().waitFor(WAIT)
     await page.waitForLoadState('networkidle', WAIT)
     if (path === '/oficina') {
-      // The run goes through the worker (eval, WASM under its own CSP) and PGlite (its .data and .wasm); the starter code fails its tests,
-      // so the signal is that the run finishes and the Tabelas group shows up once the database opened.
+      // The run goes through the worker (eval, WASM under its own CSP) and PGlite (its .data and .wasm): the starter fails its
+      // tests, so the signal is that the check of the last envio finishes.
       await page.getByRole('button', { name: 'Começar do zero' }).first().click(WAIT)
-      await page.getByRole('button', { name: 'Rodar testes', exact: true }).click(WAIT)
+      await page.getByRole('button', { name: 'Conferir o último envio de novo' }).click(WAIT)
       await page.locator('.oficina__status', { hasText: 'testes passaram' }).waitFor({ timeout: 60_000 })
-      // Banco is a tab under the editor: open it to see the database's tables.
-      await page.getByRole('button', { name: 'Banco', exact: true }).click(WAIT)
-      await page.getByRole('group', { name: 'Tabelas' }).waitFor({ timeout: 60_000 })
     }
     console.log(`ok ${path} (${Date.now() - started} ms)`)
     await page.close()

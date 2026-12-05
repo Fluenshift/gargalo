@@ -1,8 +1,14 @@
 // Projeto Banco of the Oficina: guided project created from transferencia.ts and pagamento.ts.
 
-import type { RequestSpec } from '../exercise'
+import type { RequestSpec, TestCase } from '../exercise'
 import { HTTP, referencia } from './cursoBancoRef'
 import type { GuidedStep, ProjectCourse, Stage } from './stage'
+
+/** Hidden test (only the judge runs it): an error answers in problem+json, the format the course teaches. */
+const emProblemJson = (path: string): TestCase => ({
+  name: `${path} responde 404 em problem+json`,
+  requests: [{ request: { path }, expect: { status: 404, headers: { 'content-type': 'application/problem+json' }, body: { status: 404 } } }],
+})
 
 const post = (path: string, body: unknown, headers?: Record<string, string>): RequestSpec => ({ method: 'POST', path, body, headers })
 
@@ -679,6 +685,7 @@ return guardado // repetição idêntica: a mesma resposta de antes`,
 ]
 
 const contas: Stage = {
+  hidden: [emProblemJson('/contas/999')],
   id: 'contas',
   title: 'Contas e validação',
   statement: 'Crie as rotas de contas (POST, GET e GET por id), com valores em centavos, validação com Zod e erros em problem+json.',
@@ -739,14 +746,6 @@ const contas: Stage = {
       ],
       db: { sql: 'SELECT count(*)::int AS n FROM contas', rows: [{ n: 3 }] },
     },
-  ],
-  checklist: [
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'criado-201-location', request: post('/contas', { titular: 'Daniel', saldo_centavos: 7500 }) },
-    { id: 'problem-json', request: { path: '/contas/999' } },
-    { id: 'validacao-400', request: post('/contas', { titular: '', saldo_centavos: -100 }), fields: ['titular', 'saldo_centavos'] },
   ],
   hints: [
     'Veja como src/routes/health.ts e src/index.ts já estão organizados no projeto: copie o padrão new Hono + app.route; o banco chega em c.env.db. Para padronizar os erros no formato problem+json, use ErroHttp e problema de src/http.ts.',
@@ -830,15 +829,6 @@ const transferencias: Stage = {
       },
     },
   ],
-  checklist: [
-    { id: 'transacao' },
-    { id: 'saldo-atomico' },
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'problem-json', request: post('/transferencias', { de: 3, para: 1, valor_centavos: 100 }) },
-    { id: 'validacao-400', request: post('/transferencias', { de: -1, para: -2, valor_centavos: 0 }), fields: ['de', 'para', 'valor_centavos'] },
-  ],
   hints: [
     'Crie src/db/transferencias.ts com a função transferir e conecte a rota POST /transferencias em src/routes/transferencias.ts.',
     'Use a cláusula WHERE saldo_centavos >= $1 no próprio UPDATE da conta de origem: se nenhuma linha for modificada (RETURNING vazio), o saldo era insuficiente (409) ou a conta não existe (404).',
@@ -913,18 +903,6 @@ const pagamentos: Stage = {
       ],
       db: { sql: 'SELECT count(*)::int AS n FROM pagamentos', rows: [{ n: 1 }] },
     },
-  ],
-  checklist: [
-    {
-      id: 'idempotencia',
-      request: post('/pagamentos', { valor_centavos: 1200 }, { 'Idempotency-Key': 'chave-idemp-check' }),
-      sql: "SELECT id, chave, valor_centavos FROM pagamentos WHERE chave = 'chave-idemp-check'",
-    },
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'problem-json', request: post('/pagamentos', { valor_centavos: 1000 }) },
-    { id: 'validacao-400', request: post('/pagamentos', { valor_centavos: -50 }, { 'Idempotency-Key': 'pedido-err' }), fields: ['valor_centavos'] },
   ],
   hints: [
     'Obtenha a chave pelo cabeçalho (c.req.header("idempotency-key") no Hono ou req.headers.get("idempotency-key") no fetch puro) em src/routes/pagamentos.ts.',

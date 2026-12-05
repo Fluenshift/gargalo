@@ -1,10 +1,9 @@
-// A guided project is a course of stages; each stage has acceptance tests, a good-practice checklist, hints and a reference.
+// A guided project is a course of stages; each stage has acceptance tests (visible, hidden, the requirement change), hints and a reference.
 
 import { XP_PER_LEVEL, XP_PER_STAR, PROJETO_PREFIX, type LevelResult, type Results } from '../../score'
 import type { RequestSpec, TestCase, TestResult, TestStep } from '../exercise'
 import { keepResult } from '../progress'
 import type { StartWorker } from '../runner'
-import { checkTests, evaluateChecklist, type CheckOutcome, type CheckRef } from './checklist'
 import type { Method } from './http'
 import type { Framework, Project } from './project'
 import { runTests } from './runner'
@@ -27,7 +26,7 @@ export interface RequestCheck {
   /** The most database queries the request may make: an N+1 goes over it. */
   maxQueries?: number
   /**
-   * Requests sent first, in order, on the same database (sign up, log in…), like a checklist item's `before`:
+   * Requests sent first, in order, on the same database (sign up, log in…), like a test's earlier steps:
    * their `expect` is checked too, and what they `save` fills `{{name}}` in the requests after them.
    */
   before?: TestStep[]
@@ -107,9 +106,12 @@ export interface Stage {
   steps?: GuidedStep[]
   /** Paths this stage creates or expects, e.g. `src/routes/produtos.ts`, `migrations/002_pedidos.sql`. */
   files: string[]
-  /** Acceptance tests; `sequential` ones carry values between requests with `save` and `{{name}}`. */
+  /** Acceptance tests, the visible ones: the kit has them too. `sequential` ones carry values between requests with `save` and `{{name}}`. */
   tests: TestCase[]
-  checklist: CheckRef[]
+  /** Edge cases of the rules that only the judge runs, never in the kit: the second star. */
+  hidden?: TestCase[]
+  /** The client's requirement change (the last delivery's): passes when the code depends on interfaces. The third star. */
+  change?: TestCase[]
   /** In order: one unlocked per failed run (`unlockedHints`). */
   hints: [string, string, string]
   /** Shown once the stage passes. */
@@ -138,37 +140,44 @@ export interface ProjectCourse {
 
 export interface StageResult {
   tests: TestResult[]
-  checklist: CheckOutcome[]
-  /** Every acceptance test passed. */
+  hidden: TestResult[]
+  change: TestResult[]
+  /** Every visible acceptance test passed. */
   passed: boolean
   stars: number
   /** What this result is worth: a base and a bonus per star, like an exercise (0 when it didn't pass). */
   xp: number
 }
 
+const allPassed = (results: TestResult[]) => results.every((t) => t.passed)
+
 /**
- * 0 unless every acceptance test passes; then 1, plus 1 when at least half the checklist passes, plus 1 when all of it does.
- * A stage with no checklist gets 3 once its tests pass.
+ * 0 unless every visible test passes; then 1, plus 1 when the hidden ones pass too, plus 1 when the requirement change
+ * does as well. A stage without hidden tests or without a change counts that group as passed (decided in #214).
  */
-export function stageStars(testsPassed: boolean, checklist: Pick<CheckOutcome, 'passed'>[]): number {
-  if (!testsPassed) return 0
-  const ok = checklist.filter((c) => c.passed).length
-  return 1 + Number(ok * 2 >= checklist.length) + Number(ok === checklist.length)
+export function stageStars(visible: boolean, hidden: boolean, change: boolean): number {
+  if (!visible) return 0
+  return 1 + Number(hidden) + Number(hidden && change)
 }
 
-/** Judges a stage from the results of its tests followed by its checklist's tests (what runStage runs). */
-export function evaluateStage(project: Project, stage: Stage, results: TestResult[]): StageResult {
-  const tests = results.slice(0, stage.tests.length)
-  const checklist = evaluateChecklist(stage.checklist, project.files, results.slice(stage.tests.length))
-  const passed = tests.length > 0 && tests.length === stage.tests.length && tests.every((t) => t.passed)
-  const stars = stageStars(passed, checklist)
-  return { tests, checklist, passed, stars, xp: stars ? XP_PER_LEVEL + XP_PER_STAR * stars : 0 }
+/** Judges a stage from the results of its visible, hidden and change tests, in that order (what runStage runs). */
+export function evaluateStage(stage: Stage, results: TestResult[]): StageResult {
+  const visible = stage.tests.length
+  const hiddenCount = stage.hidden?.length ?? 0
+  const tests = results.slice(0, visible)
+  const hidden = results.slice(visible, visible + hiddenCount)
+  const change = results.slice(visible + hiddenCount)
+  const passed = tests.length > 0 && tests.length === visible && allPassed(tests)
+  const stars = stageStars(passed, allPassed(hidden), allPassed(change))
+  return { tests, hidden, change, passed, stars, xp: stars ? XP_PER_LEVEL + XP_PER_STAR * stars : 0 }
 }
 
-/** Runs the stage's acceptance tests and its checklist's behaviour tests on fresh test databases, then judges the whole. */
+/** Every test the judge runs for a stage, in the order evaluateStage reads them. */
+export const judgeTests = (stage: Stage): TestCase[] => [...stage.tests, ...(stage.hidden ?? []), ...(stage.change ?? [])]
+
+/** Runs the stage's tests on fresh test databases, then judges the whole. */
 export async function runStage(project: Project, stage: Stage, start?: StartWorker): Promise<StageResult> {
-  const results = await runTests(project, [...stage.tests, ...checkTests(stage.checklist)], stage.seed, start)
-  return evaluateStage(project, stage, results)
+  return evaluateStage(stage, await runTests(project, judgeTests(stage), stage.seed, start))
 }
 
 export const stageResultId = (course: string, stage: string) => `${PROJETO_PREFIX}${course}:${stage}`

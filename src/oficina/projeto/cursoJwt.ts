@@ -400,13 +400,6 @@ const loginStage: Stage = {
       ],
     },
   ],
-  checklist: [
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'problem-json', request: post('/login', { ...ANA, senha: 'chute' }) },
-    { id: 'sem-vazar-campos', requests: [post('/login', ANA)], fields: ['senha', 'senha_hash'] },
-  ],
   hints: [
     'A migração cria a tabela e grava a Ana: confira se 001_usuarios.sql tem o INSERT com o hash completo. Em src/db/usuarios.ts, buscarCredenciais faz SELECT id, senha_hash FROM usuarios WHERE email = $1.',
     "O token sai de criarAccessToken: no Hono, sign({ sub: String(usuarioId), exp }, SEGREDO, 'HS256') de 'hono/jwt'; no fetch puro, crypto.subtle.sign('HMAC', …) sobre \"cabeçalho.dados\" em base64url. exp é Math.floor(Date.now() / 1000) + 60.",
@@ -451,13 +444,6 @@ const protegida: Stage = {
       name: 'token vencido responde 401 Token expirado',
       requests: [{ request: eu(TOKEN_VENCIDO), expect: { status: 401, body: { status: 401, title: 'Token expirado' } } }],
     },
-  ],
-  checklist: [
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'problem-json', request: eu(TOKEN_VENCIDO) },
-    { id: 'sem-vazar-campos', before: [login], requests: [post('/login', ANA), eu('{{token}}')], fields: ['senha', 'senha_hash'] },
   ],
   hints: [
     'Leia o cabeçalho com req.headers.get("Authorization") (no Hono, c.req.raw é a Request) e separe "Bearer <token>" no espaço. Sem o "Bearer" ou sem o token, lance ErroHttp(401, "Não autenticado").',
@@ -512,13 +498,6 @@ const refresh: Stage = {
         { request: post('/refresh', {}), expect: { status: 400, body: { status: 400 } } },
       ],
     },
-  ],
-  checklist: [
-    { id: 'sql-parametrizado' },
-    { id: 'camadas' },
-    { id: 'sem-select-estrela' },
-    { id: 'problem-json', request: post('/refresh', { refresh_token: 'inventado' }) },
-    { id: 'sem-vazar-campos', requests: [post('/login', ANA)], fields: ['senha', 'senha_hash'] },
   ],
   hints: [
     "A tabela é refresh_tokens (token text PRIMARY KEY, usuario_id int REFERENCES usuarios (id), expira_em timestamptz). Guarde com crypto.randomUUID() e now() + interval '7 days'.",

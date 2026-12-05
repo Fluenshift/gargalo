@@ -25,13 +25,13 @@ export default function Oficina() {
     <>
       <TopBar screen="oficina" />
       <div className="career free oficina">
-        {/* An open project needs the whole height for the editor and the step beside it: the title stays for screen readers. */}
+        {/* An open project needs the whole height for the stage and the desk beside it: the title stays for screen readers. */}
         <header className={place.project ? 'sr-only' : 'career__head'}>
           <h1 ref={heading} tabIndex={-1}>
             Oficina
           </h1>
           <p className="career__lede">
-            Construa uma API do zero, em Hono ou fetch puro: vários arquivos, migrações SQL e um banco Postgres que fica salvo no navegador.
+            Construa uma API na sua própria IDE, em Hono ou fetch puro, com Postgres: baixe o kit de cada etapa, escreva o código e envie para o jogo conferir.
           </p>
         </header>
 
