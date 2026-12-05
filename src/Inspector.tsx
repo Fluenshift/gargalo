@@ -4,6 +4,9 @@ import { escapeFor } from './keys'
 import { CONCEPTS, splitTerms } from './concepts'
 import type { GlossaryEntry } from './concepts'
 import { KindIcon } from './KindIcon'
+import { LockIcon } from './LockIcon'
+import { levelStatus, piecePhases } from './career'
+import type { Passed } from './career'
 import { REGIONS, SPECS, TTLS, endpointsOf, priceLabel } from './sim/model'
 import type { Balance, Kind, Level, Region, Ttl } from './sim/model'
 
@@ -34,6 +37,8 @@ export function Inspector({
   capacity,
   code,
   links,
+  sheet,
+  onOpenSheet,
 }: {
   kind: Kind
   /** The level on screen: a server lists its routes. */
@@ -60,6 +65,10 @@ export function Inspector({
   region?: { value: Region; choices: Region[]; editable: boolean; onChange: (r: Region) => void }
   /** Pieces the selected one can link to: the way to draw a link without dragging (keyboard, screen readers). */
   links?: { targets: { id: string; label: string }[]; editable: boolean; onLink: (targetId: string) => void }
+  /** Shows the piece's whole ficha: opened for a kind (parts list, result), not for a piece of the drawing. */
+  sheet?: { passed: Passed; onPlay: (levelId: string) => void }
+  /** On a piece of the drawing: opens its kind's ficha, giving focus back to `opener` on close. */
+  onOpenSheet?: (opener: HTMLElement) => void
 }) {
   const spec = SPECS[kind]
   const concept = CONCEPTS[kind]
@@ -132,6 +141,12 @@ export function Inspector({
                 ? `${fmt(shownCapacity)} req/s, ${spec.baseLatencyMs} ms, de outra empresa`
                 : `${fmt(shownCapacity)} req/s, ${spec.baseLatencyMs} ms, ${priceLabel(spec, ttl ? spec.ttlCost?.[ttl.value] : spec.cost)}${shownCapacity !== spec.capacity ? ' · máquina antiga' : ''}`}
           </p>
+          {/* Stays mounted, hidden, while the ficha shows: closing it gives the focus back to this very button. */}
+          {onOpenSheet && (
+            <button type="button" className="meter__link inspector__sheet-link" hidden={!!sheet} onClick={(e) => onOpenSheet(e.currentTarget)}>
+              Como funciona
+            </button>
+          )}
         </div>
         <button type="button" className="inspector__close" onClick={onClose} aria-label="Fechar painel" title="Fechar (Esc)">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
@@ -277,6 +292,39 @@ export function Inspector({
         <p>{rich(concept.whatIs)}</p>
       </section>
 
+      {sheet && (
+        <section>
+          <h3>Como funciona</h3>
+          <p>{rich(concept.howItWorks)}</p>
+        </section>
+      )}
+
+      {sheet && finite && (
+        <section>
+          <h3 id={`${titleId}-numbers`}>Números no jogo</h3>
+          <dl className="facts" aria-labelledby={`${titleId}-numbers`}>
+            <dt>Capacidade</dt>
+            <dd>{fmt(spec.capacity)} req/s</dd>
+            <dt>Latência</dt>
+            <dd>{spec.baseLatencyMs} ms</dd>
+            <dt>Custo</dt>
+            <dd>{spec.external ? 'de outra empresa, fora do orçamento' : priceLabel(spec)}</dd>
+            {spec.crashesAbove && (
+              <>
+                <dt>Cai</dt>
+                <dd>acima de {fmt(spec.crashesAbove)}× a capacidade</dd>
+              </>
+            )}
+            {spec.maxCount && (
+              <>
+                <dt>No desenho</dt>
+                <dd>no máximo {spec.maxCount}</dd>
+              </>
+            )}
+          </dl>
+        </section>
+      )}
+
       <section>
         <h3>Quando usar</h3>
         <p>{rich(concept.whenToUse)}</p>
@@ -309,6 +357,64 @@ export function Inspector({
           ))}
         </ul>
       </section>
+
+      {sheet && (
+        <>
+          <section>
+            <h3>No mundo real</h3>
+            <ul className="world">
+              {concept.realWorld.map((r) => (
+                <li key={r.url}>
+                  <a href={r.url} target="_blank" rel="noreferrer">
+                    {r.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section>
+            <h3>O que o jogo simplifica</h3>
+            <p className="inspector__note">{concept.simulated}</p>
+          </section>
+
+          <section>
+            <h3 id={`${titleId}-phases`}>Fases</h3>
+            {kind === 'client' ? (
+              <p className="inspector__note">Está em todas as fases.</p>
+            ) : (
+              <ol className="piece-phases" aria-labelledby={`${titleId}-phases`}>
+                {piecePhases(kind).map(({ stage, unlocks }) => {
+                  const locked = levelStatus(stage.level.id, sheet.passed) === 'locked'
+                  const here = stage.level.id === level?.id
+                  return (
+                    <li key={stage.level.id}>
+                      <button
+                        type="button"
+                        className="piece-phases__level"
+                        data-company={stage.company.id}
+                        aria-current={here ? 'step' : undefined}
+                        disabled={locked || here}
+                        onClick={() => sheet.onPlay(stage.level.id)}
+                      >
+                        <span className="piece-phases__where">
+                          {stage.company.name} · {stage.isBoss ? 'chefão' : stage.number}
+                        </span>
+                        <span className="piece-phases__title">{stage.level.title}</span>
+                        <span className="piece-phases__tags">
+                          {unlocks && <span>libera a peça</span>}
+                          {here && <span>fase atual</span>}
+                          {locked && <LockIcon label="bloqueada" />}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
+          </section>
+        </>
+      )}
 
       {children && (
         <section className="inspector__run">

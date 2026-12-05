@@ -149,6 +149,21 @@ export function pieceUnlock(kind: Kind, companyIndex: number, companies: Company
   return { unlocked: false, by: by === -1 ? undefined : companies[by] }
 }
 
+/**
+ * The levels a piece's ficha lists: the first level of the company that unlocks it,
+ * and every level that puts it on its own starting drawing, breaks it or changes it.
+ * The users are in every level, so they list none.
+ */
+export function piecePhases(kind: Kind, companies: Company[] = COMPANIES): { stage: Stage; unlocks: boolean }[] {
+  if (kind === 'client') return []
+  return stages(companies).flatMap((stage) => {
+    const { level, company } = stage
+    const unlocks = company.unlocks.includes(kind) && stage.number === 1
+    const uses = !!level.start?.nodes.some((n) => n.kind === kind) || level.failures.some((f) => f.kind === kind) || !!level.tweaks?.[kind]
+    return unlocks || uses ? [{ stage, unlocks }] : []
+  })
+}
+
 /** What is on the drawing when a level opens with no saved design. Always has the users. */
 export function startArchitecture(stage: Pick<Stage, 'company' | 'level'>): Architecture {
   const start = stage.level.start ?? stage.company.start

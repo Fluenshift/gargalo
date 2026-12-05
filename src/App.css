@@ -993,6 +993,92 @@ ul {
   content: '×';
 }
 
+/* A piece's ficha: its numbers from SPECS, real services, and the levels that use it. */
+.inspector__sheet-link {
+  margin-top: var(--space-4);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-4) var(--space-14);
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--ink-soft);
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--mono);
+}
+
+.world {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-14);
+  font-size: var(--text-sm);
+}
+
+.world a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+.piece-phases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.piece-phases__level {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--space-8);
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-left: 3px solid var(--company, var(--ink-soft));
+  border-radius: var(--radius-control);
+  padding: var(--space-6) var(--space-10);
+  font-size: var(--text-sm);
+}
+
+.piece-phases__level:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.piece-phases__level:disabled {
+  color: var(--ink-soft);
+}
+
+.piece-phases__where {
+  grid-column: 1;
+  color: var(--company, var(--ink-soft));
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.piece-phases__title {
+  grid-column: 1;
+}
+
+.piece-phases__tags {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
 .inspector__run {
   border-top: 1px dashed var(--line);
   padding-top: var(--space-10);

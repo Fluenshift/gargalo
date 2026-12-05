@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { COMPANIES, CURRENT_KEY, PASSED_KEY, companyOpen, levelStatus, loadProgress, nextLevel, pieceUnlock, stages, startArchitecture } from './career'
+import {
+  COMPANIES,
+  CURRENT_KEY,
+  PASSED_KEY,
+  companyOpen,
+  levelStatus,
+  loadProgress,
+  nextLevel,
+  pieceUnlock,
+  piecePhases,
+  stages,
+  startArchitecture,
+} from './career'
 import type { Company } from './career'
 import { BLACK_FRIDAY, LEVELS } from './levels'
 import type { Level } from './sim/model'
+import { CONCEPTS } from './concepts'
 
 const lvl = (id: string): Level => ({ ...LEVELS[0], id, title: id })
 
@@ -205,5 +218,34 @@ describe('progress migration', () => {
 
   it('points at the last level when everything is done', () => {
     expect(nextLevel(LEVELS.map((l) => l.id))).toBe('estreia-de-serie')
+  })
+})
+
+describe('piece phases', () => {
+  const ids = (kind: Parameters<typeof piecePhases>[0]) => piecePhases(kind).map((p) => p.stage.level.id)
+
+  it('starts with the level that unlocks the piece', () => {
+    expect(piecePhases('queue')[0]).toMatchObject({ unlocks: true, stage: { level: { id: 'checkout-travando' } } })
+    expect(piecePhases('cdn')[0]).toMatchObject({ unlocks: true, stage: { level: { id: 'colocar-no-ar' } } })
+  })
+
+  it('lists the levels that break, change or start with the piece', () => {
+    expect(ids('payment')).toEqual(expect.arrayContaining(['pagamento-instavel', 'black-friday']))
+    expect(ids('replica')).toContain('replica-parada')
+    expect(piecePhases('payment').every((p) => !p.unlocks)).toBe(true)
+  })
+
+  it('lists no levels for the users, who are in all of them', () => {
+    expect(piecePhases('client')).toEqual([])
+  })
+
+  it('gives every other piece at least one level, in career order', () => {
+    const order = stages().map((s) => s.level.id)
+    for (const kind of Object.keys(CONCEPTS) as (keyof typeof CONCEPTS)[]) {
+      if (kind === 'client') continue
+      const found = ids(kind)
+      expect(found.length, kind).toBeGreaterThan(0)
+      expect(found, kind).toEqual([...found].sort((a, b) => order.indexOf(a) - order.indexOf(b)))
+    }
   })
 })
