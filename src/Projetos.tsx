@@ -393,7 +393,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
   const download = () => {
     const { history, saved } = loadClient(project.id)
     const openapi = buildOpenApi({ title: entry.name, routes, requests: requestsOf(history, saved) })
-    const bytes = zip(exportFiles(project, { name: entry.name, course: course, results: loadSavedResults(), openapi }))
+    const bytes = zip(exportFiles(project, { name: entry.name, course, results: loadSavedResults(), openapi, stage: stage.index }))
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/zip' }))
     Object.assign(document.createElement('a'), { href: url, download: `${slugOf(entry.name)}.zip` }).click()
     setTimeout(() => URL.revokeObjectURL(url), 0) // revoking in the same tick cancels the download in some browsers

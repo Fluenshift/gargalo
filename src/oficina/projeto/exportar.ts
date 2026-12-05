@@ -4,10 +4,25 @@
 import type { Results } from '../../score'
 import { evaluateChecklist, info } from './checklist'
 import LOJA from './receptor.ts?raw'
-import { BANCO, COMPOSE, ENV_EXAMPLE, GITIGNORE, MIGRAR, SERVIDOR, SUPORTE, TSCONFIG, VITEST_CONFIG, VITEST_HISTORICO } from './exportarFontes'
+import {
+  BANCO,
+  COMPOSE,
+  conferir,
+  ENV_EXAMPLE,
+  GITIGNORE,
+  MIGRAR,
+  SERVIDOR,
+  SUPORTE,
+  TSCONFIG,
+  TSCONFIG_NODE,
+  TSCONFIG_SRC,
+  VITEST_CONFIG,
+  VITEST_HISTORICO,
+} from './exportarFontes'
+import { PACKAGES } from './modules'
 import { stringify, type OpenApiDoc } from './openapi'
 import type { Project } from './project'
-import { stagePassed, stageResultId, type ProjectCourse, type Stage } from './stage'
+import { resumeStage, stagePassed, stageResultId, type ProjectCourse, type Stage } from './stage'
 
 export interface ExportContext {
   /** The project's name in the list. */
@@ -16,6 +31,8 @@ export interface ExportContext {
   /** Saved results (`gargalo:results`): which stages were passed, and with how many stars. */
   results: Results
   openapi: OpenApiDoc
+  /** The stage the kit is for (its index); by default the one the player resumes at. */
+  stage?: number
 }
 
 /** Where the generated runtime lives; under `src/infra/` so it can't collide with the player's `src/db/` folder. */
@@ -59,6 +76,8 @@ function packageJson(project: Project, slug: string): string {
       dev: 'tsx watch src/infra/servidor.ts',
       migrar: 'tsx src/infra/migrar.ts',
       banco: 'docker compose up -d',
+      conferir: 'tsx src/infra/conferir.ts',
+      pretest: 'tsx src/infra/conferir.ts',
       test: 'vitest run',
       'test:historico': 'vitest run --config vitest.historico.config.ts',
     },
@@ -69,7 +88,7 @@ function packageJson(project: Project, slug: string): string {
   return JSON.stringify(pkg, null, 2) + '\n'
 }
 
-/** The latest stage's tests are the project's (`tests/`); earlier ones, which later stages may have changed (auth on routes that were open), go in `tests/historico/`. */
+/** The current stage's tests are the kit's (`tests/`), failing until the stage is done; passed ones, which later stages may have changed (auth on routes that were open), go in `tests/historico/`. */
 function stageTest(index: number, stage: Stage, current: boolean): [string, string] {
   const path = `tests/${current ? '' : 'historico/'}etapa-${String(index + 1).padStart(2, '0')}-${stage.id}.test.ts`
   const up = current ? '..' : '../..'
@@ -104,7 +123,7 @@ function practices(stage: Stage, stars: number, files: Record<string, string>): 
     .map((ref) => info(ref.id).title)
 }
 
-function readme(project: Project, ctx: ExportContext, done: Stage[]): string {
+function readme(project: Project, ctx: ExportContext, done: Stage[], current: Stage): string {
   const operations = Object.entries(ctx.openapi.paths).flatMap(([path, methods]) => Object.keys(methods).map((m) => `- \`${m.toUpperCase()} ${path}\``))
   const stars = (s: Stage) => ctx.results[stageResultId(ctx.course.id, s.id)]?.stars ?? 0
   const met = done.flatMap((s) => practices(s, stars(s), project.files).map((p) => `- ${p} (${s.title})`))
@@ -149,13 +168,15 @@ function readme(project: Project, ctx: ExportContext, done: Stage[]): string {
     '',
     '## Testes',
     '',
-    'Os testes de aceitação da última etapa concluída ficam em `tests/` e rodam num Postgres em memória (PGlite), sem Docker:',
+    `Os testes de aceitação da etapa atual, "${current.title}", ficam em \`tests/\` e rodam num Postgres em memória (PGlite), sem Docker. Eles falham até a etapa estar pronta; quando passarem, envie a pasta no Gargalo, que confere de novo:`,
     '',
     '```sh',
     'npm test',
     '```',
     '',
-    'Os das etapas anteriores ficam em `tests/historico/` (`npm run test:historico`). Etapas novas podem mudar o que as antigas testavam (a autenticação, por exemplo, fecha rotas que antes eram abertas), então alguns deles podem falhar por isso, não por defeito.',
+    'Antes dos testes, `npm run conferir` aponta, com arquivo e linha, todo import que o Gargalo não aceita.',
+    '',
+    'Os das etapas concluídas ficam em `tests/historico/` (`npm run test:historico`). Etapas novas podem mudar o que as antigas testavam (a autenticação, por exemplo, fecha rotas que antes eram abertas), então alguns deles podem falhar por isso, não por defeito.',
     '',
     '## Publicar no GitHub',
     '',
@@ -196,15 +217,19 @@ function readme(project: Project, ctx: ExportContext, done: Stage[]): string {
 export function exportFiles(project: Project, ctx: ExportContext): Record<string, string> {
   const slug = slugOf(ctx.name)
   const done = ctx.course.stages.filter((s) => stagePassed(ctx.results, ctx.course.id, s.id))
-  const tests = Object.fromEntries(ctx.course.stages.flatMap((s, i) => (done.includes(s) ? [stageTest(i, s, s === done.at(-1))] : [])))
+  const current = ctx.course.stages[ctx.stage ?? resumeStage(ctx.course, ctx.results)]
+  const tests = Object.fromEntries(ctx.course.stages.flatMap((s, i) => (s === current || done.includes(s) ? [stageTest(i, s, s === current)] : [])))
   return {
     ...project.files,
     [`${INFRA}/banco.ts`]: BANCO,
+    [`${INFRA}/conferir.ts`]: conferir(Object.keys(PACKAGES)),
     [`${INFRA}/loja.ts`]: LOJA,
     [`${INFRA}/migrar.ts`]: MIGRAR,
     [`${INFRA}/servidor.ts`]: SERVIDOR,
     'package.json': packageJson(project, slug),
     'tsconfig.json': TSCONFIG,
+    'tsconfig.src.json': TSCONFIG_SRC,
+    'tsconfig.node.json': TSCONFIG_NODE,
     'vitest.config.ts': VITEST_CONFIG,
     'vitest.historico.config.ts': VITEST_HISTORICO,
     'docker-compose.yml': COMPOSE,
@@ -213,6 +238,6 @@ export function exportFiles(project: Project, ctx: ExportContext): Record<string
     'tests/suporte.ts': SUPORTE,
     ...tests,
     'openapi.json': stringify(ctx.openapi) + '\n',
-    'README.md': readme(project, ctx, done),
+    'README.md': readme(project, ctx, done, current),
   }
 }

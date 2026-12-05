@@ -58,11 +58,26 @@ describe('exportFiles on the e-commerce reference project', () => {
     expect(files['vitest.historico.config.ts']).toContain('tests/historico')
   })
 
-  it('only tests the stages that were passed', () => {
-    const some = exportFiles(reference, ctx({ results: { [stageResultId('ecommerce', 'health')]: { stars: 1, cost: 0, p99Ms: 0, availability: 1 } } }))
-    expect(Object.keys(some).filter((p) => p.startsWith('tests/etapa'))).toEqual(['tests/etapa-02-health.test.ts'])
+  it('tests the stage the kit is for, which fails until it is done, and keeps the passed ones in tests/historico/', () => {
+    const health = { [stageResultId('ecommerce', 'health')]: { stars: 1, cost: 0, p99Ms: 0, availability: 1 } }
+    const some = exportFiles(reference, ctx({ results: health }))
+    expect(Object.keys(some).filter((p) => p.startsWith('tests/'))).toEqual([
+      'tests/suporte.ts',
+      'tests/historico/etapa-02-health.test.ts',
+      'tests/etapa-03-produtos.test.ts',
+    ])
+    expect(some['README.md']).toContain('etapa atual, "CRUD de produtos"')
+    const picked = exportFiles(reference, ctx({ results: health, stage: 4 }))
+    expect(Object.keys(picked).filter((p) => p.startsWith('tests/etapa'))).toEqual(['tests/etapa-05-validacao.test.ts'])
     expect(some['README.md']).toContain('Health check (1 de 3 estrelas)')
     expect(exportFiles(reference, ctx({ results: {} }))['README.md']).toContain('_Nenhuma etapa concluída ainda._')
+  })
+
+  it("checks imports before the tests and keeps Node's types out of the player's code", () => {
+    expect(JSON.parse(files['package.json']).scripts.pretest).toBe('tsx src/infra/conferir.ts')
+    expect(files['src/infra/conferir.ts']).toContain('new Set(["hono","hono/http-exception","hono/jwt","zod"])')
+    expect(JSON.parse(files['tsconfig.src.json'])).toMatchObject({ compilerOptions: { types: [] }, exclude: ['src/infra'] })
+    expect(JSON.parse(files['tsconfig.node.json']).compilerOptions.types).toEqual(['node'])
   })
 
   it('lists the dependencies the code imports, with the server and both databases', () => {
@@ -120,7 +135,7 @@ describe('exportFiles on the e-commerce reference project', () => {
     expect(f['src/index.ts']).toContain('export default {')
     expect(f['README.md']).toContain('fetch puro')
     expect(f['README.md']).toContain('_Nenhuma prática confirmada ainda._')
-    expect(Object.keys(f).some((p) => p.startsWith('tests/etapa'))).toBe(false)
+    expect(Object.keys(f).filter((p) => p.startsWith('tests/etapa'))).toEqual(['tests/etapa-01-primeiros-passos.test.ts'])
   })
 
   it('lists only the practices the code proves when a stage has fewer than three stars', () => {
