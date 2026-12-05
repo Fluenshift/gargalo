@@ -31,7 +31,7 @@ import { Inspector } from './Inspector'
 import { ALTERNATIVES } from './alternatives'
 import { KindIcon } from './KindIcon'
 import { COMPANIES, CURRENT_KEY, PASSED_KEY, findStage, levelStatus, loadProgress, pieceUnlock, stages, startArchitecture } from './career'
-import type { Progress, Stage } from './career'
+import type { Passed, Progress, Stage } from './career'
 import { DAILY_KEY, dailyLevel, dailyXp, loadDaily, localDate, shareText, streak } from './daily'
 import type { Daily, DailyRecord } from './daily'
 import { TrafficEditor } from './TrafficEditor'
@@ -681,6 +681,8 @@ export default function App() {
           <Board
             play={freePlay(system, freeLevel, errors[0], (design) => saveDesign(system.id, design))}
             onPassed={() => 0}
+            passed={passed}
+            onPlayLevel={play}
             where="Modo livre"
             links={
               <span className="levels__links">
@@ -708,6 +710,8 @@ export default function App() {
           <Board
             play={dailyPlay(daily)}
             onPassed={(_, result) => markDaily(daily.date, result)}
+            passed={passed}
+            onPlayLevel={play}
             where={daily.date.split('-').reverse().join('/')}
             note={streakNote}
             links={backLink}
@@ -724,6 +728,8 @@ export default function App() {
         <Board
           play={careerPlay(stage, shared?.level.id === stage.level.id ? shared.design : undefined)}
           onPassed={markPassed}
+          passed={passed}
+          onPlayLevel={play}
           where={`Empresa ${stage.companyIndex + 1} · ${company.name}`}
           note={streakNote}
           next={nextStage && levelStatus(nextStage.level.id, passed) !== 'locked' ? () => play(nextStage.level.id) : undefined}
@@ -795,10 +801,14 @@ type BoardProps = {
   /** Asked on mount: whether the Fases button takes the focus (a phase was just picked from the list). */
   focusPhases?: () => boolean
   onPassed: (id: string, result: LevelResult) => number
+  /** Career levels passed: a piece's ficha locks the levels still closed. */
+  passed: Passed
+  /** Opens a career level, from a piece's ficha. */
+  onPlayLevel: (levelId: string) => void
 }
 
 /** One level's editor and simulation. Remounted per level so each starts from its saved design. */
-function Board({ play, where, note, links, phases, traffic, next, focusPhases, onPassed }: BoardProps) {
+function Board({ play, where, note, links, phases, traffic, next, focusPhases, onPassed, passed, onPlayLevel }: BoardProps) {
   const { level } = play
   const { fitView } = useReactFlow()
   /** Id of a just-added node to bring into view once React Flow has measured it. */
@@ -1249,21 +1259,25 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
         )
       : undefined
 
-  const openInfo = (kind: Kind, opener: HTMLElement) => {
+  /** Opens a kind's ficha. From a piece of the drawing (`keepSelection`), closing it comes back to that piece. */
+  const openInfo = (kind: Kind, opener: HTMLElement, keepSelection = false) => {
     setCodeId(null)
-    setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)))
-    setEdges((es) => es.map((e) => (e.selected ? { ...e, selected: false } : e)))
+    if (!keepSelection) {
+      setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)))
+      setEdges((es) => es.map((e) => (e.selected ? { ...e, selected: false } : e)))
+    }
     setListInfo({ kind, opener })
   }
 
   const closeInfo = useCallback(() => {
-    setListInfo((info) => {
+    if (listInfo) {
+      setListInfo(null)
       // After the render: an opener in the right panel is shown again only once this panel goes.
-      if (info) requestAnimationFrame(() => info.opener.isConnected && info.opener.focus())
-      return null
-    })
+      requestAnimationFrame(() => listInfo.opener.isConnected && listInfo.opener.focus())
+      return
+    }
     setNodes((ns) => (ns.some((n) => n.selected) ? ns.map((n) => (n.selected ? { ...n, selected: false } : n)) : ns))
-  }, [setNodes])
+  }, [listInfo, setNodes])
 
   /** Opens the goals or traffic in the right panel, over whatever piece, link or code was open there. */
   const openSide = (mode: Side, opener: Element | null, focus = true) => {
@@ -1645,6 +1659,8 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
             onOpenCode={level.code ? setCodeId : undefined}
             onClose={closeInfo}
             focusOnOpen={listInfo !== null}
+            sheet={listInfo ? { passed, onPlay: onPlayLevel } : undefined}
+            onOpenSheet={selected.length === 1 ? (opener) => openInfo(selected[0].data.kind, opener, true) : undefined}
             escapeCloses={!menu}
             capacity={!listInfo && selected.length === 1 ? instanceCapacity(level, { id: selected[0].id, kind: selected[0].data.kind }) : undefined}
             links={
@@ -2126,8 +2142,8 @@ function Result({
       {neck && (
         <p className="debrief__neck">
           Gargalo principal: <strong>{SPECS[neck.kind].label}</strong>. {BOTTLENECK_TEXT[neck.reason](neck.lost)}{' '}
-          <button className="meter__link" onClick={(e) => onConcept(neck.kind, e.currentTarget)}>
-            Ver o conceito
+          <button className="meter__link" onClick={(e) => onConcept(neck.kind, e.currentTarget)} aria-label={`Como funciona: ${SPECS[neck.kind].label}`}>
+            Como funciona
           </button>
         </p>
       )}
