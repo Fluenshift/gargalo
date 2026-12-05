@@ -3794,6 +3794,22 @@ textarea::placeholder {
   margin-left: auto;
 }
 
+/* "Enviar pasta" and "Enviar .zip" are labels around a hidden file input: the ring shows on the label. */
+.projeto__send {
+  cursor: pointer;
+}
+.projeto__send:focus-within {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+.projeto__send-status {
+  flex-basis: 100%;
+  margin: 0;
+}
+.projeto__send-status:empty {
+  display: none;
+}
+
 /* The phones' zone tabs (Guia, Código, Saída); wider screens show every zone. */
 .projeto__zones {
   display: none;

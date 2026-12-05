@@ -27,11 +27,11 @@ export function useStage(project: Project, course: ProjectCourse) {
     setStatus('')
   }
 
-  const start = async () => {
+  const start = async (judged = project) => {
     setRunning(true)
     setStatus('Rodando os testes da etapa…')
     try {
-      const result = await runStage(project, stage)
+      const result = await runStage(judged, stage)
       let xp = 0
       if (result.passed) {
         const kept = saveStageResult(course.id, stage.id, result)
