@@ -11,6 +11,12 @@ export interface Concept {
   gains: string[]
   costs: string[]
   mistakes: string[]
+  /** The piece's ficha: the mechanism inside, in two to four sentences, with no numbers (those come from SPECS). */
+  howItWorks: string
+  /** Services that do this job outside the game, each with its official page. */
+  realWorld: { name: string; url: string }[]
+  /** One sentence: what the engine models of this piece and what it leaves out. */
+  simulated: string
 }
 
 export const CONCEPTS: Record<Kind, Concept> = {
@@ -33,6 +39,14 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Replicar servidores e esquecer os dados: o banco continua em um lugar.',
       'Deixar TTL de minutos e contar com failover rápido.',
     ],
+    howItWorks:
+      'Antes de abrir o site, o navegador pergunta ao DNS qual é o endereço do domínio. O DNS geográfico olha de onde vem a pergunta e devolve o endereço vivo mais perto. A resposta fica guardada no caminho pelo tempo do TTL, e só depois disso alguém pergunta de novo.',
+    realWorld: [
+      { name: 'Amazon Route 53', url: 'https://aws.amazon.com/route53/' },
+      { name: 'Cloudflare DNS', url: 'https://www.cloudflare.com/application-services/products/dns/' },
+    ],
+    simulated:
+      'O jogo modela a escolha da região mais perto e a espera do TTL antes do desvio; não modela a cadeia de servidores DNS nem o cache do navegador.',
   },
   client: {
     whatIs: 'As pessoas usando o sistema. Geram as requisições de cada fase: estáticos, leituras e escritas, em ondas que podem subir de repente.',
@@ -40,6 +54,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
     gains: ['Nada a ganhar aqui: é a demanda que o resto precisa aguentar.'],
     costs: ['Não custa nada, mas não perdoa: requisição perdida conta contra a disponibilidade.'],
     mistakes: ['Apontar direto para um servidor: ele vira ponto único de falha.', 'Dimensionar pelo tráfego médio e esquecer o pico.'],
+    howItWorks:
+      'Cada pessoa abre o app e dispara requisições: arquivos estáticos, leituras e escritas. O total por segundo muda ao longo da fase, e um pico pode chegar de uma vez. Para treinar isso fora do jogo, ferramentas de teste de carga fazem o papel dos usuários.',
+    realWorld: [
+      { name: 'k6', url: 'https://grafana.com/docs/k6/latest/' },
+      { name: 'Locust', url: 'https://locust.io/' },
+    ],
+    simulated: 'O jogo gera o tráfego por segundo com a mistura de cada fase; não modela sessões, cliques nem a rede de cada pessoa.',
   },
   cdn: {
     whatIs: 'Rede de servidores perto das pessoas que guarda cópias de arquivos estáticos. Aqui responde 95% dos estáticos na borda, com até 100.000 req/s.',
@@ -50,6 +71,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Arquivo trocado demora a aparecer até a cópia expirar.',
     ],
     mistakes: ['Esperar que a CDN salve um banco sobrecarregado.', 'Esquecer que os 5% que passam ainda chegam aos servidores.'],
+    howItWorks:
+      'A CDN tem servidores espalhados pelo mundo, perto de quem acessa. Quando um arquivo é pedido, a borda devolve a cópia que já tem; se não tem, busca na origem e guarda para os próximos. A cópia vale até expirar ou até alguém mandar apagar.',
+    realWorld: [
+      { name: 'Amazon CloudFront', url: 'https://aws.amazon.com/cloudfront/' },
+      { name: 'Cloudflare CDN', url: 'https://www.cloudflare.com/application-services/products/cdn/' },
+    ],
+    simulated: 'O jogo usa uma fração fixa de acertos por tipo de requisição; não modela expiração, arquivos diferentes nem a distância até a borda.',
   },
   limiter: {
     whatIs: 'Recusa com 429, na hora e quase de graça, o que passa do limite: 10 req/s por cliente e, no total, 80% do que as peças atrás aguentam.',
@@ -60,6 +88,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Usar o limite no lugar de servidores: no pico, metade dos usuários leva 429.',
       'Pôr o limite atrás dos servidores: aí eles já fizeram o trabalho.',
     ],
+    howItWorks:
+      'O rate limiter conta as requisições de cada cliente numa janela de tempo. Passou da cota, ele recusa na hora com o status Too Many Requests, sem chamar ninguém atrás. Um segundo limite, no total, recusa o excesso antes de os servidores lotarem.',
+    realWorld: [
+      { name: 'NGINX limit_req', url: 'https://nginx.org/en/docs/http/ngx_http_limit_req_module.html' },
+      { name: 'Cloudflare Rate Limiting', url: 'https://developers.cloudflare.com/waf/rate-limiting-rules/' },
+    ],
+    simulated: 'O jogo aplica as cotas segundo a segundo; não modela algoritmos como token bucket nem janelas deslizantes.',
   },
   gateway: {
     whatIs: 'A porta única da API: autentica, limita por cliente e divide as chamadas entre servidores saudáveis. Aguenta 10.000 req/s e soma 5 ms.',
@@ -70,6 +105,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Esperar que ele corte picos de usuários de verdade: o limite é por cliente, não no total.',
       'Pôr regra de negócio no gateway: ele fica lento e difícil de mudar.',
     ],
+    howItWorks:
+      'Toda chamada da API entra pelo gateway. Ele confere quem está chamando, aplica a cota daquele cliente e escolhe um servidor saudável para encaminhar. Regras de rota, versões e chaves de acesso ficam num lugar só.',
+    realWorld: [
+      { name: 'Amazon API Gateway', url: 'https://aws.amazon.com/api-gateway/' },
+      { name: 'Kong Gateway', url: 'https://konghq.com/products/kong-gateway' },
+    ],
+    simulated: 'O jogo modela a cota por cliente e a divisão entre servidores; não modela autenticação, transformação de chamadas nem rotas por caminho.',
   },
   payment: {
     whatIs: 'API de outra empresa que cobra o cartão em cada pedido. Aguenta 600 req/s, leva 120 ms e cai às vezes. Com mais de 1,5× a capacidade, cai também.',
@@ -80,6 +122,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Tentar de novo sem backoff quando ela volta: a enxurrada derruba de novo.',
       'Achar que retry resolve uma queda inteira: tentar de novo um serviço fora só gasta carga.',
     ],
+    howItWorks:
+      'O servidor manda os dados do pedido para a API da empresa de pagamento, que fala com o banco do cartão e responde se aprovou. Você não controla a velocidade nem as quedas dela. O que dá para decidir é quanto esperar, quando tentar de novo e se a chamada pode sair do caminho do usuário.',
+    realWorld: [
+      { name: 'Stripe', url: 'https://docs.stripe.com/payments' },
+      { name: 'Mercado Pago', url: 'https://www.mercadopago.com.br/developers/pt' },
+    ],
+    simulated: 'O jogo modela a capacidade, a lentidão e as quedas da API; não modela recusa de cartão, estorno nem a cobrança por transação.',
   },
   lb: {
     whatIs: 'Recebe o tráfego e divide igualmente entre até 16 servidores. Um health check tira da roda o servidor que cai.',
@@ -87,6 +136,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
     gains: ['Permite escalar horizontalmente.', 'Sobrevive à queda de um servidor sem perder tudo.'],
     costs: ['Mais uma peça e mais um salto: $20/mês e 1 ms.', 'Com um só balanceador, ele vira o novo ponto único de falha.'],
     mistakes: ['Pôr só um servidor atrás: não há para onde desviar.', 'Contar com folga exata: se um cai, os outros herdam a carga dele.'],
+    howItWorks:
+      'O load balancer recebe cada requisição e escolhe um servidor: em round robin, um de cada vez na ordem; por menos conexões, o mais livre; por hash, sempre o mesmo para a mesma chave. De tempos em tempos ele faz um health check e tira da roda quem não responde.',
+    realWorld: [
+      { name: 'Elastic Load Balancing', url: 'https://aws.amazon.com/elasticloadbalancing/' },
+      { name: 'HAProxy', url: 'https://www.haproxy.org/' },
+    ],
+    simulated: 'O jogo modela os três jeitos de dividir e o health check; não modela conexões longas, sessões presas a um servidor nem TLS.',
   },
   server: {
     whatIs: 'Roda a aplicação. Aguenta 400 req/s, responde os estáticos e manda leituras e escritas para o cache ou o banco.',
@@ -94,6 +150,14 @@ export const CONCEPTS: Record<Kind, Concept> = {
     gains: ['Escala bem: mais servidores atrás de um balanceador somam capacidade.', 'É a peça mais barata de multiplicar.'],
     costs: ['$50/mês cada, e a conta cresce rápido.', 'Perto do limite a fila cresce e o p99 dispara antes de haver erro.'],
     mistakes: ['Rodar com utilização perto de 100% e chamar isso de eficiência.', 'Um servidor só: quando ele cai, nada responde.'],
+    howItWorks:
+      'O servidor roda o código da aplicação: recebe a requisição, faz o trabalho de CPU e chama o cache ou o banco quando precisa de dados. Cada requisição ocupa um pedaço da máquina enquanto dura. Quando chega mais do que ele dá conta, forma-se fila e a resposta demora.',
+    realWorld: [
+      { name: 'Amazon EC2', url: 'https://aws.amazon.com/ec2/' },
+      { name: 'Node.js', url: 'https://nodejs.org/' },
+    ],
+    simulated:
+      'O jogo trata o servidor como uma capacidade por segundo com fila; não modela memória, threads nem o custo de cada linha de código além dos desafios.',
   },
   cache: {
     whatIs: 'Memória rápida na frente do banco. Aqui 85% das leituras acertam e respondem em 1 ms; escritas e misses seguem para o banco.',
@@ -105,6 +169,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Cache frio depois de reiniciar: tudo vira miss. No jogo ele já começa quente.',
     ],
     mistakes: ['Esperar que o cache ajude escritas: elas sempre vão ao banco.', 'Esquecer que um pico de leituras ainda manda 15% ao banco.'],
+    howItWorks:
+      'O cache guarda pares de chave e valor na memória. Numa leitura, o servidor pergunta primeiro ao cache: se a chave está lá, é um acerto e a resposta volta sem tocar no banco; se não está, é um miss, ele busca no banco e guarda a cópia. Cada cópia vence pelo TTL, e quando a memória enche o cache apaga a menos usada (LRU).',
+    realWorld: [
+      { name: 'Redis', url: 'https://redis.io/docs/latest/' },
+      { name: 'Memcached', url: 'https://memcached.org/' },
+    ],
+    simulated: 'O jogo usa uma taxa de acerto fixa por fase e um cache que já começa quente; não modela TTL, LRU nem invalidação.',
   },
   db: {
     whatIs: 'A fonte da verdade, onde leituras e escritas terminam. Aguenta 1.000 req/s e custa $120/mês.',
@@ -112,6 +183,14 @@ export const CONCEPTS: Record<Kind, Concept> = {
     gains: ['Guarda o dado certo e durável.'],
     costs: ['A peça mais cara, e não escala horizontalmente como servidores.', 'Saturado, a latência sobe e as requisições caem para todo mundo.'],
     mistakes: ['Mandar todas as leituras direto para ele.', 'Tratá-lo como ilimitado: é o gargalo mais comum.'],
+    howItWorks:
+      'O banco guarda os dados em tabelas no disco e responde consultas em SQL. Cada escrita vai para um log antes de virar dado, para não se perder se a máquina cair. Índices deixam a leitura rápida, mas cada consulta ainda gasta CPU, disco e uma conexão.',
+    realWorld: [
+      { name: 'PostgreSQL', url: 'https://www.postgresql.org/' },
+      { name: 'Amazon RDS', url: 'https://aws.amazon.com/rds/' },
+    ],
+    simulated:
+      'O jogo trata o banco como uma capacidade por segundo que cai quando muito sobrecarregado; não modela índices, transações nem o tamanho dos dados.',
   },
   replica: {
     whatIs: 'Cópia do banco que só responde leituras: 1.000 req/s por $80/mês. O primário manda cada escrita para ela, e a cópia chega com atraso.',
@@ -125,6 +204,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Não ligar o banco à réplica: ela nunca recebe mudança e toda leitura sai velha.',
       'Lotar a réplica de leituras: sem fôlego para aplicar as escritas, o atraso de replicação dispara.',
     ],
+    howItWorks:
+      'O banco primário grava cada escrita no seu log e manda esse log para a réplica, que aplica as mesmas mudanças na cópia dela. As leituras podem ir para a réplica, e as escritas continuam no primário. Entre a escrita no primário e a mudança na réplica há um atraso.',
+    realWorld: [
+      { name: 'Réplicas no PostgreSQL', url: 'https://www.postgresql.org/docs/current/hot-standby.html' },
+      { name: 'Amazon RDS Read Replicas', url: 'https://aws.amazon.com/rds/features/read-replicas/' },
+    ],
+    simulated: 'O jogo modela o atraso da cópia, que cresce com as escritas e com a réplica cheia; não modela promover a réplica a primário.',
   },
   shard: {
     whatIs: 'Uma partição do banco: guarda só uma fatia das chaves. Aguenta 1.000 req/s, $130/mês, 15 ms; cai acima de 2×. Lê e escreve.',
@@ -139,6 +225,14 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Somar partições contra chave quente: as outras ociosas, a sobrecarregada cai.',
       'Contar com failover: a partição que cai leva as chaves dela junto.',
     ],
+    howItWorks:
+      'Os dados são divididos pela chave de partição, como o id do cliente: cada partição guarda só uma faixa de chaves. Quem consulta calcula a partição a partir da chave e vai direto nela. Uma consulta sem a chave precisa perguntar a todas e juntar as respostas.',
+    realWorld: [
+      { name: 'Citus', url: 'https://www.citusdata.com/' },
+      { name: 'Vitess', url: 'https://vitess.io/' },
+    ],
+    simulated:
+      'O jogo divide as chaves em faixas iguais e manda a chave quente sempre para a mesma partição; não modela rebalancear nem consultas entre partições.',
   },
   queue: {
     whatIs: 'Guarda as escritas e responde ao usuário na hora; workers consomem depois, no ritmo deles. Cabem 20.000 mensagens, e acima disso ela recusa.',
@@ -146,6 +240,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
     gains: ['Absorve picos sem dimensionar tudo para o pico.', 'O usuário não espera o banco: a escrita responde em milissegundos.'],
     costs: ['A escrita aceita só aparece quando um worker processa: consistência eventual.', 'Mais uma peça para operar, $30/mês, e os workers à parte.'],
     mistakes: ['Poucos workers: o backlog nunca esvazia e o problema só foi adiado.', 'Mandar leituras para a fila: quem lê precisa da resposta agora.'],
+    howItWorks:
+      'Quem produz põe uma mensagem na fila e segue em frente. Os workers pegam uma mensagem por vez, fazem o trabalho e confirmam; sem confirmação, a mensagem volta para a fila. Cada mensagem vai para um consumidor só.',
+    realWorld: [
+      { name: 'Amazon SQS', url: 'https://aws.amazon.com/sqs/' },
+      { name: 'RabbitMQ', url: 'https://www.rabbitmq.com/' },
+    ],
+    simulated: 'O jogo modela o backlog e o limite de mensagens; não modela confirmação nem reentrega.',
   },
   worker: {
     whatIs: 'Processo que tira mensagens da fila e faz o trabalho, aqui gravar no banco. Processa 200 mensagens/s e custa $40/mês.',
@@ -156,6 +257,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Esquecer de ligar o worker ao banco: as mensagens saem da fila e se perdem.',
       'Dimensionar pelo pico: basta vencer a média e ter fila para o resto.',
     ],
+    howItWorks:
+      'O worker é um processo que fica num laço: pega a próxima mensagem da fila ou o próximo evento do tópico, faz o trabalho e confirma. Ninguém espera por ele na hora da requisição. Para ir mais rápido, sobem mais workers lendo da mesma fila.',
+    realWorld: [
+      { name: 'BullMQ', url: 'https://docs.bullmq.io/' },
+      { name: 'Celery', url: 'https://docs.celeryq.dev/' },
+    ],
+    simulated: 'O jogo modela quantas mensagens por segundo cada worker grava no banco; não modela falhas no meio do trabalho nem novas tentativas.',
   },
   storage: {
     whatIs: 'Guarda arquivos grandes por nome, como vídeos e fotos: 5.000 req/s, 20 ms, $20/mês. Não faz consulta: só guarda e devolve o arquivo inteiro.',
@@ -169,6 +277,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Guardar o vídeo no banco: cada upload vira uma escrita gigante.',
       'Deixar a CDN buscar os vídeos no servidor: na estreia, o pico de misses derruba a aplicação.',
     ],
+    howItWorks:
+      'O armazenamento de objetos guarda cada arquivo inteiro sob um nome, num balde. Você grava e lê por HTTP, e o servidor pode assinar uma URL temporária para o navegador subir ou baixar direto. Não dá para editar um pedaço: um arquivo novo substitui o antigo.',
+    realWorld: [
+      { name: 'Amazon S3', url: 'https://aws.amazon.com/s3/' },
+      { name: 'Cloudflare R2', url: 'https://www.cloudflare.com/developer-platform/products/r2/' },
+    ],
+    simulated: 'O jogo modela as chamadas por segundo e o tempo de cada uma; não modela o tamanho dos arquivos nem o preço por GB guardado.',
   },
   files: {
     whatIs:
@@ -186,6 +301,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Servir vídeos ao público daqui: para isso, armazenamento de objetos com CDN.',
       'Gravar arquivos no disco de cada servidor: o próximo pedido cai em outra máquina e não acha.',
     ],
+    howItWorks:
+      'O sistema de arquivos em rede é uma pasta que mora num servidor próprio e que várias máquinas montam pela rede. Para o código, parece um disco comum: abrir, ler um trecho, gravar. Todas as máquinas veem os mesmos arquivos ao mesmo tempo.',
+    realWorld: [
+      { name: 'Amazon EFS', url: 'https://aws.amazon.com/efs/' },
+      { name: 'Google Cloud Filestore', url: 'https://cloud.google.com/filestore' },
+    ],
+    simulated: 'O jogo modela as operações por segundo e o tempo de cada uma; não modela travas de arquivo nem o preço por GB guardado.',
   },
   function: {
     whatIs:
@@ -201,6 +323,14 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Baixar um arquivo de gigabytes do armazenamento de objetos a cada chamada: monte um sistema de arquivos em rede.',
       'Usar função para um tráfego que nunca para de chegar.',
     ],
+    howItWorks:
+      'Você entrega só o código, e a nuvem sobe uma cópia dele quando chega uma requisição. Se chegam muitas ao mesmo tempo, ela sobe mais cópias; se ninguém chama, desliga todas. A primeira chamada de uma cópia nova espera ela subir: é a partida a frio.',
+    realWorld: [
+      { name: 'AWS Lambda', url: 'https://aws.amazon.com/lambda/' },
+      { name: 'Cloudflare Workers', url: 'https://workers.cloudflare.com/' },
+    ],
+    simulated:
+      'O jogo modela a partida a frio no começo dos picos e a cobrança por requisição; não modela memória, tempo máximo de execução nem limites de cópias da conta.',
   },
   topic: {
     whatIs: 'Pub/sub: recebe um evento e entrega uma cópia a cada assinante. 20.000 eventos/s, 3 ms, $35/mês. Responde a quem publicou na hora.',
@@ -217,6 +347,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Usar uma fila para várias tarefas: cada mensagem vai para um consumidor só.',
       'Publicar sem assinantes: o evento sai e ninguém faz nada com ele.',
     ],
+    howItWorks:
+      'Quem publica manda um evento ao tópico, e o tópico entrega uma cópia a cada assinante. Cada assinante tem a própria fila e consome no ritmo dele. Um serviço novo só precisa assinar: quem publica nem fica sabendo.',
+    realWorld: [
+      { name: 'Amazon SNS', url: 'https://aws.amazon.com/sns/' },
+      { name: 'Google Cloud Pub/Sub', url: 'https://cloud.google.com/pubsub' },
+    ],
+    simulated: 'O jogo modela a cópia para cada assinante e o atraso de quem fica para trás; não modela filtros de evento nem reentrega.',
   },
   search: {
     whatIs: 'Índice de busca: responde buscas por texto sem varrer o banco. 1.000 req/s, 10 ms, $70/mês. Recebe os vídeos novos por evento.',
@@ -227,6 +364,13 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Cada índice aplica todos os eventos: lotado de buscas, ele fica para trás.',
     ],
     mistakes: ['Não assinar o tópico: o índice nunca fica sabendo dos vídeos novos.', 'Lotar um índice de buscas: sem fôlego para indexar, o atraso dispara.'],
+    howItWorks:
+      'O índice de busca quebra cada texto em palavras e guarda, para cada palavra, a lista dos documentos onde ela aparece: o índice invertido. Uma busca junta as listas das palavras pedidas e ordena por relevância. Um documento novo só aparece depois de entrar no índice.',
+    realWorld: [
+      { name: 'Elasticsearch', url: 'https://www.elastic.co/elasticsearch' },
+      { name: 'OpenSearch', url: 'https://opensearch.org/' },
+    ],
+    simulated: 'O jogo modela a capacidade de buscas e o atraso de indexação; não modela relevância, idiomas nem o tamanho do índice.',
   },
 }
 

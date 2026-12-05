@@ -22,6 +22,22 @@ describe('CONCEPTS', () => {
     }
   })
 
+  it('gives every kind a complete ficha, with numbers left to SPECS', () => {
+    for (const kind of Object.keys(SPECS) as Kind[]) {
+      const { howItWorks, realWorld, simulated } = CONCEPTS[kind]
+      const sentences = howItWorks.split(/[.!?](?:\s|$)/).filter((s) => s.trim()).length
+      expect(sentences, kind).toBeGreaterThanOrEqual(2)
+      expect(sentences, kind).toBeLessThanOrEqual(4)
+      expect(simulated.length, kind).toBeGreaterThan(0)
+      expect(realWorld.length, kind).toBeGreaterThan(0)
+      for (const r of realWorld) {
+        expect(r.name.length, kind).toBeGreaterThan(0)
+        expect(new URL(r.url).protocol, `${kind}: ${r.url}`).toBe('https:')
+      }
+      for (const t of [howItWorks, simulated]) expect(t, kind).not.toMatch(/\d/)
+    }
+  })
+
   it('keeps texts short', () => {
     for (const [kind, c] of Object.entries(CONCEPTS)) {
       const all = [c.whatIs, c.whenToUse, ...c.gains, ...c.costs, ...c.mistakes]
