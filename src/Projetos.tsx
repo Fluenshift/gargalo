@@ -19,6 +19,7 @@ import { forgetClient, loadClient, type Prefill } from './oficina/projeto/http'
 import { buildOpenApi, requestsOf } from './oficina/projeto/openapi'
 import { loadSavedResults } from './oficina/progress'
 import { zip } from './oficina/projeto/zip'
+import { folderEntries, readSubmission, zipEntries, type UploadEntry } from './oficina/projeto/envio'
 import { applyMigrations, dropDev, listTables, prewarm, resetDev, tableRows } from './oficina/projeto/runner'
 import { Etapa, Resultados, StageStrip } from './Etapa'
 import { useStage } from './useStage'
@@ -288,11 +289,12 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
   const pendingLine = useRef<number | null>(null)
   const latest = useRef(project)
   const stage = useStage(project, course)
-  const runTests = () => {
+  /** Runs the stage's tests on the project, or on files just sent, before they reach this render. */
+  const runTests = (sent?: Project) => {
     if (stage.running) return
     setPanel('testes')
     setZone('saida')
-    void stage.start()
+    void stage.start(sent)
   }
 
   useEffect(() => {
@@ -397,6 +399,26 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
     setTimeout(() => URL.revokeObjectURL(url), 0) // revoking in the same tick cancels the download in some browsers
   }
 
+  /** "Enviar": the project written in the player's own IDE, as a folder or a .zip, becomes this project's files and is judged. */
+  const [sendStatus, setSendStatus] = useState('')
+  const send = async (entries: () => UploadEntry[]) => {
+    let got: Awaited<ReturnType<typeof readSubmission>>
+    try {
+      got = await readSubmission(entries())
+    } catch (err) {
+      got = { error: message(err) }
+    }
+    if ('error' in got) return setSendStatus(got.error)
+    const sent = { ...project, files: got.files }
+    setProject(sent)
+    const open = ENTRY in got.files ? ENTRY : Object.keys(got.files)[0]
+    setTabs([open])
+    setActive(open)
+    const count = Object.keys(got.files).length
+    setSendStatus(`Envio recebido: ${count} ${count === 1 ? 'arquivo' : 'arquivos'}.`)
+    runTests(sent)
+  }
+
   const rows = treeOf(Object.keys(files))
 
   /** Opening a file from the guide or the output shows the code, on phones too. */
@@ -430,6 +452,35 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
         <button type="button" className="levels__map projeto__download" onClick={download}>
           Baixar projeto
         </button>
+        <label className="levels__map projeto__send">
+          Enviar pasta
+          <input
+            type="file"
+            className="sr-only"
+            ref={(el) => el?.setAttribute('webkitdirectory', '')}
+            onChange={(e) => {
+              const picked = [...(e.currentTarget.files ?? [])]
+              e.currentTarget.value = ''
+              if (picked.length) void send(() => folderEntries(picked))
+            }}
+          />
+        </label>
+        <label className="levels__map projeto__send">
+          Enviar .zip
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (file) void file.arrayBuffer().then((b) => send(() => zipEntries(new Uint8Array(b))))
+            }}
+          />
+        </label>
+        <p className="projeto__send-status" role="status">
+          {sendStatus}
+        </p>
         <StageStrip s={stage} />
       </div>
 
@@ -539,7 +590,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
           <button
             type="button"
             className={`btn ${stage.stage.steps ? 'btn--ghost' : 'btn--primary'} btn--small`}
-            onClick={runTests}
+            onClick={() => runTests()}
             disabled={stage.running}
             aria-busy={stage.running}
             title="Ctrl+Enter"
@@ -629,7 +680,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
               setPrefill(next)
               setZone('saida')
             }}
-            onRun={runTests}
+            onRun={() => runTests()}
           />
         </div>
       </aside>
