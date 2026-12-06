@@ -58,7 +58,7 @@ Checks: `file` (a migração existe e cria `tarefas`) e `request` (os de cada pa
 
 ### ★ Testes visíveis
 
-Os do kit (`npm test`), um por linha do contrato da entrega: o caminho feliz e o erro principal de cada regra.
+Os do kit (`bun run test`), um por linha do contrato da entrega: o caminho feliz e o erro principal de cada regra.
 
 ### ★★ Testes escondidos
 

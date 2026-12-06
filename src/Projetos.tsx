@@ -137,7 +137,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
     setLogs((l) => [...l, head, ...outcome.logs, ...error])
   }
 
-  /** "Baixar kit": the stage's kit, a Node project with its visible tests (see exportar.ts), made here and handed over as a download. */
+  /** "Baixar kit": the stage's kit, a Bun project with its visible tests (see exportar.ts), made here and handed over as a download. */
   const download = () => {
     const { history, saved } = loadClient(project.id)
     const openapi = buildOpenApi({ title: entry.name, routes, requests: requestsOf(history, saved) })
@@ -207,7 +207,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
             <button type="button" className="btn btn--ghost btn--small" onClick={download}>
               Baixar kit da etapa {stage.index + 1}
             </button>{' '}
-            Depois rode <code>npm install</code> e <code>npm test</code>.
+            Depois rode <code>bun install</code> e <code>bun run test</code>.
           </p>
         </section>
 
