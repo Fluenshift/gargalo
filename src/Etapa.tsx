@@ -4,13 +4,14 @@ import { Fragment, useEffect, useState, type FormEvent, type ReactNode, useRef }
 import { Stars } from './Stars'
 import { highlight } from './oficina/editor'
 import { unlockedHints } from './oficina/progress'
+import { isRight, returningQuestions } from './oficina/projeto/aprendido'
 import { KEY_URL, ask, deleteKey, loadKey, saveKey } from './oficina/projeto/assistente'
 import { buildContext } from './oficina/projeto/context'
 import { docsFor, type DocEntry } from './oficina/projeto/docs'
 import type { Prefill } from './oficina/projeto/http'
 import type { Project } from './oficina/projeto/project'
 import type { StageState } from './useStage'
-import { checkStep, missingInFile, stepFor, stepRequest, type Stage } from './oficina/projeto/stage'
+import { checkStep, missingInFile, stepFor, stepRequest, type Question, type Stage } from './oficina/projeto/stage'
 
 const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2))
 
@@ -390,6 +391,11 @@ export function Resultados({ s, project, warming }: { s: StageState; project: Pr
           {run.result.passed && (
             <div className="stars-line">
               <Stars count={run.result.stars} />
+              {stage.review && (
+                <span className="stars-line__revisao" role="img" aria-label={s.reviewStar ? 'Estrela de revisão ganha' : 'Estrela de revisão ainda não ganha'}>
+                  <span className="stars">{s.reviewStar ? '★' : '☆'}</span> revisão
+                </span>
+              )}
               {run.xp > 0 && <span className="stars-line__xp">+{run.xp} XP</span>}
             </div>
           )}
@@ -536,6 +542,98 @@ export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Pr
         </div>
       )}
     </div>
+  )
+}
+
+/** One review question (#242), one pick: a wrong one shows why and the step where the concept came in; it comes back in a later stage. */
+function Pergunta({ q, done, onAnswer }: { q: Question; done: boolean; onAnswer: (right: boolean) => { xp: number; star: boolean } }) {
+  const [picked, setPicked] = useState(done ? q.answer : undefined)
+  const [gain, setGain] = useState({ xp: 0, star: false })
+  const right = picked === q.answer
+  return (
+    <fieldset className="pergunta">
+      <legend>{q.text}</legend>
+      <div className="pergunta__options">
+        {q.options.map((option, i) => {
+          const mark = picked === undefined ? '' : i === q.answer ? 'is-right' : i === picked ? 'is-wrong' : ''
+          return (
+            <button
+              key={option}
+              type="button"
+              className={`pergunta__option ${mark}`}
+              aria-pressed={picked === i}
+              // aria-disabled, not disabled: the focus stays on the pick while the verdict is read out.
+              aria-disabled={picked !== undefined}
+              onClick={() => {
+                if (picked !== undefined) return
+                setPicked(i)
+                setGain(onAnswer(i === q.answer))
+              }}
+            >
+              {mark && <span aria-hidden="true">{mark === 'is-right' ? '✓ ' : '✗ '}</span>}
+              {option}
+            </button>
+          )
+        })}
+      </div>
+      <p className="pergunta__feedback" role="status" aria-live="polite">
+        {picked !== undefined && (
+          <>
+            <span className={`pergunta__verdict ${right ? 'is-right' : 'is-wrong'}`}>{right ? 'Certo' : 'Não é essa'}</span> {q.why}
+            {!right && ` Esse conceito entrou no passo “${q.step}”.`}
+            {gain.xp > 0 && (
+              <strong>
+                {' '}
+                +{gain.xp} XP{gain.star && ', com a estrela de revisão'}
+              </strong>
+            )}
+          </>
+        )}
+      </p>
+    </fieldset>
+  )
+}
+
+/** "O que você aprendeu" (#242), once the stage passed: its concepts with their official pages, and its questions toward the review star. */
+export function Aprendido({ s, project }: { s: StageState; project: Project }) {
+  const { course, stage } = s
+  const docs = docsFor(project.framework).flatMap((d) => d.entries)
+  if (!stage.review) return null
+  return (
+    <section className="mesa__card" aria-labelledby="aprendido-title">
+      <h3 id="aprendido-title" className="mesa__title">
+        <span className="mesa__n">6</span>O que você aprendeu
+      </h3>
+      <ul className="aprendido__concepts" aria-label="Conceitos da etapa">
+        {stage.review.concepts.map((id) => {
+          const doc = docs.find((d) => d.id === id)
+          return doc && <li key={id}>{doc.url ? <Official url={doc.url} label={doc.title} /> : doc.title}</li>
+        })}
+      </ul>
+      <p className="mesa__text">
+        {s.reviewStar ? 'Você ganhou a estrela de revisão desta etapa.' : 'Acerte todas as perguntas para ganhar a estrela de revisão.'}
+      </p>
+      {stage.review.questions.map((q) => (
+        <Pergunta key={`${stage.id}:${q.id}`} q={q} done={isRight(s.learned, course.id, stage.id, q.id)} onAnswer={(right) => s.respond(stage, q.id, right)} />
+      ))}
+    </section>
+  )
+}
+
+/** At the start of a stage: a question back from each of the two stages before (#242), recalled before the new work. */
+export function Lembrar({ s }: { s: StageState }) {
+  const back = returningQuestions(s.course, s.index)
+  if (!back.length) return null
+  return (
+    <section className="mesa__card" aria-labelledby="lembrar-title">
+      <h3 id="lembrar-title" className="mesa__title">
+        Para lembrar
+      </h3>
+      <p className="mesa__text">Antes de começar, responda de memória sobre as etapas anteriores.</p>
+      {back.map(({ stage, question }) => (
+        <Pergunta key={`${stage.id}:${question.id}`} q={question} done={false} onAnswer={(right) => s.respond(stage, question.id, right)} />
+      ))}
+    </section>
   )
 }
 

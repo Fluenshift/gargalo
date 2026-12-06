@@ -110,6 +110,26 @@ export interface ContractLine {
   errors?: string
 }
 
+/** One multiple-choice question about what a stage taught (#242). */
+export interface Question {
+  /** Stable within the stage: saved answers use it. */
+  id: string
+  text: string
+  options: string[]
+  /** Index of the right option. */
+  answer: number
+  /** Why the right option is right, shown after a wrong answer. */
+  why: string
+  /** Title of the step where the concept came in, named after a wrong answer. */
+  step: string
+}
+
+/** "O que você aprendeu": the concepts of the stage (ids in docs.ts, each with its official page) and 2 or 3 questions on them. */
+export interface StageReview {
+  concepts: string[]
+  questions: Question[]
+}
+
 export interface Stage {
   id: string
   title: string
@@ -138,6 +158,8 @@ export interface Stage {
   reference: Record<Framework, Record<string, string>>
   /** SQL run after the migrations, before each test. */
   seed?: string
+  /** What the stage taught, asked back after it passes and again in the next stages (aprendido.ts). */
+  review?: StageReview
   /** A code review's planted bugs, judged from the results of `tests` (`judgeRevisao`): after a run, the panel says which are still there. */
   bugs?: (tests: TestResult[]) => { title: string; fixed: boolean }[]
 }

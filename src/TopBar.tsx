@@ -3,6 +3,7 @@ import type { MouseEvent } from 'react'
 import { BrandMark } from './BrandMark'
 import { loadProgress } from './career'
 import { DAILY_KEY, dailyXp, dayNumber, loadDaily, localDate } from './daily'
+import { learnedXp, loadLearned } from './oficina/projeto/aprendido'
 import { navigate, pathOf } from './route'
 import type { Screen } from './route'
 import { RESULTS_KEY, loadResults, rankFor, totalXp } from './score'
@@ -19,7 +20,7 @@ const read = (key: string) => {
 // shortcut: reads XP from storage on each render, so a tab whose saves failed shows the stored XP; pass it as a prop if that matters.
 function storedXp(today: string): number {
   const { passed } = loadProgress(read)
-  return totalXp(loadResults(read(RESULTS_KEY), passed)) + dailyXp(loadDaily(read(DAILY_KEY)), today)
+  return totalXp(loadResults(read(RESULTS_KEY), passed)) + dailyXp(loadDaily(read(DAILY_KEY)), today) + learnedXp(loadLearned())
 }
 
 /** The bar on top of every screen: brand, the other screens, XP and theme. At phone width the screens open from "Menu". */

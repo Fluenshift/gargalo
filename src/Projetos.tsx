@@ -19,7 +19,7 @@ import { loadSavedResults } from './oficina/progress'
 import { zip } from './oficina/projeto/zip'
 import { folderEntries, readSubmission, zipEntries, type UploadEntry } from './oficina/projeto/envio'
 import { dropDev, prewarm } from './oficina/projeto/runner'
-import { Ajuda, Etapa, Resultados, StageStrip } from './Etapa'
+import { Ajuda, Aprendido, Etapa, Lembrar, Resultados, StageStrip } from './Etapa'
 import { useStage } from './useStage'
 import { HttpClient } from './HttpClient'
 import { COURSES, courseOf } from './oficina/projeto/courses'
@@ -197,6 +197,8 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
         Para baixar o kit e enviar o projeto, abra a Oficina num computador. Aqui dá para ler a etapa e a documentação.
       </p>
 
+      {!stage.passed && <Lembrar s={stage} />}
+
       <section className="projeto__briefing" aria-label="Etapa">
         <Etapa
           s={stage}
@@ -288,6 +290,8 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
           </button>
         </section>
       </div>
+
+      {stage.passed && <Aprendido s={stage} project={project} />}
 
       <Ajuda s={stage} project={project} />
 

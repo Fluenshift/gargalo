@@ -4032,6 +4032,92 @@ textarea::placeholder {
   color: var(--ink-soft);
 }
 
+/* The review (#242): the concepts of "O que você aprendeu" and its questions, also in "Para lembrar"; one pick each. */
+.aprendido__concepts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-14);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.pergunta {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.pergunta legend {
+  padding: 0;
+  margin-bottom: var(--space-8);
+  font-weight: 600;
+}
+
+.pergunta__options {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.pergunta__option {
+  padding: var(--space-6) var(--space-12);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-field);
+  cursor: pointer;
+}
+
+.pergunta__option:hover:not([aria-disabled='true']) {
+  border-color: var(--ink);
+  background: var(--sunk);
+}
+
+.pergunta__option[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* Right and wrong are state, like Passou and Falhou in the check. */
+.pergunta__option.is-right {
+  border-color: var(--ok);
+}
+
+.pergunta__option.is-wrong {
+  border-color: var(--hot);
+}
+
+.pergunta__feedback {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.pergunta__verdict {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.pergunta__verdict.is-right {
+  color: var(--ok);
+}
+
+.pergunta__verdict.is-wrong {
+  color: var(--hot);
+}
+
+.stars-line__revisao .stars {
+  font-size: var(--title-xs);
+}
+
 /* Help under the check: the why, the hints and files after a failed envio, the assistant. */
 .projeto__ajuda {
   display: grid;
