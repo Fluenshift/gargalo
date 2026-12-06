@@ -22,7 +22,8 @@ import { dropDev, prewarm } from './oficina/projeto/runner'
 import { Ajuda, Aprendido, Etapa, Lembrar, Resultados, StageStrip } from './Etapa'
 import { useStage } from './useStage'
 import { HttpClient } from './HttpClient'
-import { COURSES, courseOf } from './oficina/projeto/courses'
+import { COURSES, courseOf, isRetired, lockedBy } from './oficina/projeto/courses'
+import { LockIcon } from './LockIcon'
 import { toolsAt, type Tool } from './oficina/projeto/stage'
 import { OpenApi } from './OpenApi'
 import { Carga } from './Carga'
@@ -181,21 +182,50 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
   }
   const sendZip = (file: File) => send(async () => zipEntries(new Uint8Array(await file.arrayBuffer())))
 
+  const head = (
+    <div className="projeto__head">
+      <a className="levels__map" href={PROJETOS_PATH} onClick={followLink}>
+        ← Projetos
+      </a>
+      <h2 className="oficina__title">{entry.name}</h2>
+      <span className="projeto__framework">{frameworkName(project.framework)}</span>
+      <StageStrip s={stage} />
+    </div>
+  )
+  // Below 900 px: the stage can be read, but the kit and the envio need a computer.
+  const pcOnly = (
+    <p className="projeto__pc" role="note">
+      Para baixar o kit e enviar o projeto, abra a Oficina num computador. Aqui dá para ler a etapa e a documentação.
+    </p>
+  )
+
+  // A course that left the Oficina (#247): the project keeps its files, and the kit is all it offers.
+  if (isRetired(course))
+    return (
+      <div className="projeto">
+        {head}
+        {pcOnly}
+        <section className="mesa__card" aria-labelledby="projeto-retirado">
+          <h3 id="projeto-retirado" className="mesa__title">
+            Este curso saiu da Oficina
+          </h3>
+          <p className="mesa__text">
+            O curso {course.title} deu lugar a Fundamentos e à Lista de tarefas. Os seus arquivos continuam aqui: baixe o kit com eles e siga o projeto na sua
+            IDE.
+          </p>
+          <p className="mesa__text">
+            <button type="button" className="btn btn--primary" onClick={download}>
+              Baixar kit
+            </button>
+          </p>
+        </section>
+      </div>
+    )
+
   return (
     <div className="projeto">
-      <div className="projeto__head">
-        <a className="levels__map" href={PROJETOS_PATH} onClick={followLink}>
-          ← Projetos
-        </a>
-        <h2 className="oficina__title">{entry.name}</h2>
-        <span className="projeto__framework">{frameworkName(project.framework)}</span>
-        <StageStrip s={stage} />
-      </div>
-
-      {/* Below 900 px: the stage can be read, but the kit and the envio need a computer. */}
-      <p className="projeto__pc" role="note">
-        Para baixar o kit e enviar o projeto, abra a Oficina num computador. Aqui dá para ler a etapa e a documentação.
-      </p>
+      {head}
+      {pcOnly}
 
       {!stage.passed && <Lembrar s={stage} />}
 
@@ -354,6 +384,7 @@ export function Projetos({ open }: { open?: string }) {
   const [name, setName] = useState('')
   const [framework, setFramework] = useState<Framework>('hono')
   const [courseId, setCourseId] = useState(COURSES[0].id)
+  const results = loadSavedResults()
   const [renaming, setRenaming] = useState<string>()
   const [status, setStatus] = useState('')
   const update = (next: ProjectEntry[]) => {
@@ -429,14 +460,22 @@ export function Projetos({ open }: { open?: string }) {
             const [when, what] = c.summary.includes(': ')
               ? [c.summary.slice(0, c.summary.indexOf(': ')), c.summary.slice(c.summary.indexOf(': ') + 2)]
               : ['', c.summary]
+            // A course that waits for another can't be picked until that one is done (Fundamentos can't be skipped).
+            const lock = lockedBy(c, results)
             return (
               <label key={c.id} className="projetos__course">
-                <input type="radio" name="course" value={c.id} checked={courseId === c.id} onChange={() => setCourseId(c.id)} />
+                <input type="radio" name="course" value={c.id} checked={courseId === c.id} disabled={!!lock} onChange={() => setCourseId(c.id)} />
                 <span className="projetos__course-head">
                   <span className="projetos__course-n">{i + 1}</span>
                   <strong>{c.title}</strong>
                 </span>
-                {when && <span className="projetos__when">{when}</span>}
+                {lock ? (
+                  <span className="projetos__when">
+                    <LockIcon /> Abre quando você terminar {lock.title.split(':')[0]}
+                  </span>
+                ) : (
+                  when && <span className="projetos__when">{when}</span>
+                )}
                 <span className="projetos__hint">{what.charAt(0).toUpperCase() + what.slice(1)}</span>
               </label>
             )

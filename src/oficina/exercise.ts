@@ -56,6 +56,10 @@ export interface TestCase {
   /** Database state after the requests: the rows `sql` returns (only captured when `rows` is absent). */
   db?: { sql: string; params?: unknown[]; rows?: unknown[] }
   now?: number
+  /** Guided projects: what the app announced, in order, matched like a body: the bodies the school's webhook got through env.fetch, or with `deps` what the judge's Avisador noted. */
+  avisos?: unknown[]
+  /** Guided projects: build the app with the entry's criarApp(deps) and the judge's in-memory implementations, with no database or env.fetch (the Lista de tarefas' requirement change). */
+  deps?: boolean
 }
 
 /** A response as a test saw it; the body is parsed JSON, or the text when it isn't JSON. */

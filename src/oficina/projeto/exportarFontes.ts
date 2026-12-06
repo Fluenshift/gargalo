@@ -204,6 +204,8 @@ export interface Caso {
   /** One request after the other; otherwise they run together. */
   sequential?: boolean
   db?: { sql: string; params?: unknown[]; rows?: unknown[] }
+  /** What the API announced to the school's webhook, in order. */
+  avisos?: unknown[]
 }
 interface Resposta {
   status: number
@@ -283,12 +285,12 @@ function escolher(res: Resposta, de: string): unknown {
     .reduce<unknown>((v, chave) => (v !== null && typeof v === 'object' ? (v as Record<string, unknown>)[chave] : undefined), res.body)
 }
 
-async function chamar(banco: Banco, pedido: Pedido): Promise<Resposta> {
+async function chamar(banco: Banco, pedido: Pedido, avisos: unknown[]): Promise<Resposta> {
   const headers = new Headers(pedido.headers)
   if (pedido.body !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/json')
   const req = new Request(new URL(pedido.path, 'http://localhost'), { method: pedido.method ?? 'GET', headers, body: pedido.body === undefined ? undefined : JSON.stringify(pedido.body) })
   const conta = { consultas: 0 }
-  const fora = { db: contando(banco, conta), fetch: receptor(), WEBHOOK_SEGREDO }
+  const fora = { db: contando(banco, conta), fetch: receptor(undefined, undefined, avisos), WEBHOOK_SEGREDO }
   const env: Env = fora
   const res = await (app as { fetch(req: Request, env: Env): Response | Promise<Response> }).fetch(req, env)
   const texto = await res.text()
@@ -303,9 +305,10 @@ async function chamar(banco: Banco, pedido: Pedido): Promise<Resposta> {
 
 export async function rodar(banco: Banco, caso: Caso) {
   const vars: Record<string, unknown> = {}
-  const juntas = caso.sequential ? undefined : await Promise.all(caso.requests.map((p) => chamar(banco, p.request)))
+  const avisos: unknown[] = []
+  const juntas = caso.sequential ? undefined : await Promise.all(caso.requests.map((p) => chamar(banco, p.request, avisos)))
   for (const [i, passo] of caso.requests.entries()) {
-    const res = juntas ? juntas[i] : await chamar(banco, preencher(passo.request, vars))
+    const res = juntas ? juntas[i] : await chamar(banco, preencher(passo.request, vars), avisos)
     const esperado = passo.expect && preencher(passo.expect, vars)
     if (esperado) {
       const onde = 'Requisição ' + (i + 1) + ' (' + (passo.request.method ?? 'GET') + ' ' + passo.request.path + '): '
@@ -329,6 +332,7 @@ export async function rodar(banco: Banco, caso: Caso) {
     const linhas = await banco.query(caso.db.sql, preencher(caso.db.params, vars))
     if (caso.db.rows !== undefined) confere(casa(caso.db.rows, linhas), 'estado do banco diferente do esperado: ' + JSON.stringify(linhas))
   }
+  if (caso.avisos) confere(casa(caso.avisos, avisos), 'avisos diferentes do esperado. Esperado ' + JSON.stringify(caso.avisos) + ', recebido ' + JSON.stringify(avisos))
 }
 `
 

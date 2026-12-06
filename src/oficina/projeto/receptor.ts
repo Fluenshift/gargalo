@@ -1,8 +1,12 @@
 // The store that receives webhooks in the game (issue #187). The worker blocks the internet, so env.fetch reaches only this:
 // it checks the HMAC signature, keeps how many times it saw each delivery, and fails on purpose so retries and backoff show.
+// It also stands in for the school app of the Lista de tarefas (#246), which takes the API's notices at /avisos.
 
-/** The only origin env.fetch reaches. */
+/** The store, one of the two origins env.fetch reaches. */
 export const LOJA = 'https://loja.exemplo'
+
+/** The school app of the Lista de tarefas: POST /avisos takes any JSON notice, with no signature. */
+export const ESCOLA = 'https://escola.exemplo'
 
 /** The secret the API and the store share, handed to the project as env.WEBHOOK_SEGREDO. */
 export const WEBHOOK_SEGREDO = 'segredo-combinado-com-a-loja'
@@ -23,15 +27,32 @@ export async function signature(body: string, secret = WEBHOOK_SEGREDO): Promise
 
 /**
  * The store's fetch. Paths: /webhooks accepts every signed delivery; /instavel refuses the first two attempts of each
- * X-Webhook-Id with 503; /fora-do-ar always answers 503. Another host fails like a network error. `seen` outlives one
- * call so the dev database's deliveries keep their count between requests.
+ * X-Webhook-Id with 503; /fora-do-ar always answers 503. The school's POST /avisos answers 204 and keeps the body in `avisos`.
+ * Another host fails like a network error. `seen` outlives one call so the dev database's deliveries keep their count between requests.
  */
-export function receptor(log: ReceptorLog = () => {}, seen = new Map<string, number>()): Fetch {
+export function receptor(log: ReceptorLog = () => {}, seen = new Map<string, number>(), avisos: unknown[] = []): Fetch {
   return async (input, init) => {
     const req = new Request(input, init)
     const url = new URL(req.url)
+    // The school keeps each notice's body in `avisos`, so a test can say what the API announced.
+    if (url.origin === ESCOLA) {
+      if (url.pathname !== '/avisos' || req.method !== 'POST') {
+        log('warn', `Escola: ${req.method} ${url.pathname} → 404 (a escola só recebe POST /avisos)`)
+        return new Response(null, { status: 404 })
+      }
+      const text = await req.text()
+      let body: unknown = text
+      try {
+        body = JSON.parse(text)
+      } catch {
+        // Not JSON: the text is the notice.
+      }
+      avisos.push(body)
+      log('log', `Escola: POST /avisos → 204 (aviso recebido: ${text})`)
+      return new Response(null, { status: 204 })
+    }
     if (url.origin !== LOJA) {
-      const message = `${url.host} não existe no jogo: env.fetch só alcança ${LOJA}.`
+      const message = `${url.host} não existe no jogo: env.fetch só alcança ${LOJA} e ${ESCOLA}.`
       log('warn', 'fetch falhou: ' + message)
       throw new TypeError('fetch failed: ' + message)
     }

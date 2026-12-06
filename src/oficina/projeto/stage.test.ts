@@ -4,7 +4,7 @@ import { RESULTS_KEY, XP_PER_LEVEL, XP_PER_STAR, totalXp } from '../../score'
 import type { TestResult, TestStep } from '../exercise'
 import { loadSavedResults } from '../progress'
 import { prewarm, type StartWorker, type WorkerMessage } from '../runner'
-import { COURSES, courseOf } from './courses'
+import { ALL_COURSES, courseOf } from './courses'
 import type { Project } from './project'
 import { executeProjectTests, type ProjectTestsInput } from './runtime'
 import {
@@ -224,9 +224,9 @@ describe('toolsAt', () => {
   })
 })
 
-describe('COURSES', () => {
+describe('ALL_COURSES', () => {
   it('have distinct ids', () => {
-    expect(new Set(COURSES.map((c) => c.id)).size).toBe(COURSES.length)
+    expect(new Set(ALL_COURSES.map((c) => c.id)).size).toBe(ALL_COURSES.length)
     expect(courseOf('nada').id).toBe('ecommerce')
     expect(courseOf(undefined).id).toBe('ecommerce')
   })
@@ -234,7 +234,7 @@ describe('COURSES', () => {
 
 describe('course base files', () => {
   it('every helper a hint says comes from src/http.ts is in the files the course starts with', () => {
-    for (const course of COURSES) {
+    for (const course of ALL_COURSES) {
       const hints = course.stages.flatMap((s) => s.hints).filter((h) => h.includes('src/http.ts'))
       if (!hints.length || course.id === 'ecommerce') continue // the orders course has the player write src/http.ts in its health stage
       const http = course.baseFiles?.['src/http.ts'] ?? course.starter?.files['src/http.ts']
@@ -330,7 +330,7 @@ describe('guided steps', () => {
 
 describe('guided steps in every course', () => {
   it('every step says what to do now, and "Testar agora" only where the step has that button', () => {
-    for (const course of COURSES)
+    for (const course of ALL_COURSES)
       for (const stage of course.stages)
         for (const framework of ['hono', 'fetch'] as const)
           for (const s of (stage.steps ?? []).map((x) => stepFor(x, framework))) {

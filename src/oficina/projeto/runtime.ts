@@ -4,8 +4,9 @@
 import type { PGlite } from '@electric-sql/pglite'
 // With the extensions: testWorker.mjs loads this file in a plain Node thread, which resolves no extensionless paths.
 import { measured, pgliteDb, toDb } from '../db.ts'
-import { buildRequest, runTest, type WorkerOutput } from '../execute.ts'
+import { buildRequest, matches, runTest, type WorkerOutput } from '../execute.ts'
 import type { RequestMetrics, TestCase, TestResult } from '../exercise'
+import { dependenciasDoJuiz } from './memoria.ts'
 import { ProjectError, loadApp, locate } from './modules.ts'
 import type { Project } from './project'
 import { WEBHOOK_SEGREDO, receptor, type Fetch } from './receptor.ts'
@@ -226,8 +227,13 @@ export async function executeProjectTests(input: ProjectTestsInput, pg: PGlite, 
       await migrate(pg, input.project.files)
       if (input.seed) await pg.exec(input.seed)
       await pg.exec('ANALYZE')
-      const app = loadApp(input.project.files)
-      result = await runTest(async (req, ctx) => app.fetch(req, { db: ctx.db, ...outside(receptor()) }), test, db)
+      // What the app announced: the school's webhook keeps each body, and so does the judge's Avisador under `deps`.
+      const avisos: unknown[] = []
+      const app = loadApp(input.project.files, test.deps ? dependenciasDoJuiz(avisos) : undefined)
+      const fora = outside(receptor(undefined, undefined, avisos))
+      result = await runTest(async (req, ctx) => app.fetch(req, test.deps ? {} : { db: ctx.db, ...fora }), test, db)
+      if (result.passed && test.avisos && !matches(test.avisos, avisos))
+        result = { name: test.name, passed: false, message: 'Os avisos diferem do esperado.', expected: test.avisos, received: avisos }
     } catch (err) {
       result = { name: test.name, passed: false, ...describeError(err) }
     }

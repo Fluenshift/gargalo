@@ -1082,6 +1082,117 @@ const FUNDAMENTOS_DOCS: DocSection = {
       text: 'Escreve valores no Console: o jeito mais rápido de ver o que uma variável tem enquanto a API roda.',
       code: "console.log('nome:', nome)",
     },
+    {
+      id: 'async-await',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Reference/Statements/async_function',
+      title: 'async e await',
+      text: 'O banco demora a responder. Uma função async pode esperar com await, e devolve uma Promise: quem a chama também espera com await.',
+      code: `async function contar(db: Env['db']): Promise<number> {
+  const linhas = await db.query<{ total: number }>('SELECT count(*)::int AS total FROM livros')
+  return linhas[0].total
+}`,
+    },
+    {
+      id: 'sql-insert',
+      url: 'https://www.postgresql.org/docs/current/sql-insert.html',
+      title: 'INSERT',
+      text: 'Grava uma linha nova: as colunas entre parênteses e os valores na mesma ordem. Uma coluna serial recebe o id sozinha.',
+      code: "INSERT INTO livros (titulo, autor) VALUES ('Dom Casmurro', 'Machado de Assis');",
+    },
+    {
+      id: 'order-by',
+      url: 'https://www.postgresql.org/docs/current/queries-order.html',
+      title: 'ORDER BY',
+      text: 'Sem ORDER BY, o banco devolve as linhas em qualquer ordem. ORDER BY id vai do menor para o maior; ORDER BY id DESC, do maior para o menor.',
+      code: 'SELECT id, titulo FROM livros ORDER BY id DESC',
+    },
+    {
+      id: 'openapi',
+      url: 'https://learn.openapis.org/',
+      title: 'OpenAPI',
+      text: 'Um formato padrão para descrever uma API: cada rota, o que ela recebe e o que responde. Quem vai usar a API lê isso, e ferramentas geram clientes e telas de teste a partir dele.',
+      code: `paths:
+  /livros:
+    get:
+      responses:
+        '200':
+          description: a lista de livros`,
+    },
+    {
+      id: 'status-201',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Reference/Status/201',
+      title: '201 Created',
+      text: 'Deu certo e algo novo foi criado: a resposta de um POST que gravou, com o que foi criado no corpo.',
+      code: 'return c.json(livro, 201)',
+    },
+  ],
+}
+
+const TAREFAS_DOCS: DocSection = {
+  title: 'Lista de tarefas',
+  entries: [
+    {
+      id: 'sql-default',
+      url: 'https://www.postgresql.org/docs/current/ddl-default.html',
+      title: 'Valor padrão',
+      text: 'DEFAULT dá o valor da coluna quando o INSERT não diz nada: DEFAULT false começa falso, e DEFAULT now() anota o horário em que a linha foi gravada.',
+      code: `CREATE TABLE lembretes (
+  id serial PRIMARY KEY,
+  lido boolean NOT NULL DEFAULT false,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);`,
+    },
+    {
+      id: 'coalesce',
+      url: 'https://www.postgresql.org/docs/current/functions-conditional.html#FUNCTIONS-COALESCE-NVL-IFNULL',
+      title: 'COALESCE',
+      text: 'Devolve o primeiro valor que não é null. Num UPDATE, COALESCE($2, coluna) troca o valor só quando o novo veio.',
+      code: 'UPDATE lembretes SET lido = COALESCE($2, lido) WHERE id = $1',
+    },
+    {
+      id: 'sql-alter-table',
+      url: 'https://www.postgresql.org/docs/current/sql-altertable.html',
+      title: 'ALTER TABLE',
+      text: 'Muda uma tabela que já existe, sem apagar as linhas. ADD COLUMN acrescenta uma coluna; com NOT NULL, o DEFAULT dá o valor das linhas que já estavam lá.',
+      code: "ALTER TABLE lembretes ADD COLUMN autor text NOT NULL DEFAULT '';",
+    },
+    {
+      id: 'ts-interface',
+      url: 'https://www.typescriptlang.org/docs/handbook/2/objects.html',
+      title: 'Interface com métodos',
+      text: 'Uma interface também descreve o que um objeto sabe fazer: o nome de cada método, o que ele recebe e o que devolve. Qualquer objeto com esses métodos serve onde a interface é pedida.',
+      code: `interface Relogio {
+  agora(): Date
+}
+const doSistema: Relogio = { agora: () => new Date() }
+const parado: Relogio = { agora: () => new Date('2026-01-01') }`,
+    },
+    {
+      id: 'repositorio',
+      url: 'https://martinfowler.com/eaaCatalog/repository.html',
+      title: 'Repositório',
+      text: 'Junta num lugar as consultas de um assunto, atrás de uma interface: quem usa pede "as tarefas do aluno", e não escreve SQL. Trocar onde os dados ficam muda só o repositório.',
+      code: `interface RepositorioDeLembretes {
+  listar(autor: string): Promise<Lembrete[]>
+}`,
+    },
+    {
+      id: 'injecao-dependencia',
+      url: 'https://martinfowler.com/articles/injection.html',
+      title: 'Injeção de dependência',
+      text: 'O código recebe pronto o que usa, em vez de criar ali dentro. Quem monta escolhe a implementação: a de verdade no app, outra num teste.',
+      code: `function criarApp(deps: { relogio: Relogio }) { /* as rotas usam deps.relogio */ }
+criarApp({ relogio: doSistema }) // no app
+criarApp({ relogio: parado }) // num teste`,
+    },
+    {
+      id: 'number-isinteger',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Reference/Global_Objects/Number/isInteger',
+      title: 'Number.isInteger',
+      text: 'Diz se um valor é um número inteiro. Number("abc") dá NaN, e Number.isInteger(NaN) é false.',
+      code: `Number.isInteger(Number('7')) // true
+Number.isInteger(Number('abc')) // false`,
+    },
   ],
 }
 
@@ -1089,6 +1200,7 @@ const FUNDAMENTOS_DOCS: DocSection = {
 export const docsFor = (framework: Framework): DocSection[] => [
   ...(framework === 'hono' ? HONO : FETCH),
   FUNDAMENTOS_DOCS,
+  TAREFAS_DOCS,
   ERROS_DOCS,
   ENV_DOCS,
   EXPRESS_DOCS,

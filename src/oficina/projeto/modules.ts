@@ -23,7 +23,8 @@ export interface Env {
 }
 
 export interface App {
-  fetch(req: Request, env: Env): Response | Promise<Response>
+  /** `env` is empty for an app built with criarApp(deps): its routes get everything from the deps. */
+  fetch(req: Request, env: Env | Record<string, never>): Response | Promise<Response>
 }
 
 /** An error in the player's code, with where it happened when known. */
@@ -64,8 +65,8 @@ function resolve(files: Record<string, string>, from: string, spec: string): str
   return candidates.find((p) => p.endsWith('.ts') && p in files)
 }
 
-/** Evaluates the project from `src/index.ts`; modules are cached for this load only, so each load starts clean. */
-export function loadApp(files: Record<string, string>): App {
+/** Evaluates the project from `src/index.ts` (its default export, or with `deps` what its criarApp builds); modules are cached for this load only. */
+export function loadApp(files: Record<string, string>, deps?: unknown): App {
   if (!(ENTRY in files)) throw new ProjectError(`Falta o arquivo de entrada ${ENTRY}.`)
   const cache = new Map<string, { exports: Record<string, unknown> }>()
   const loading: string[] = []
@@ -116,7 +117,16 @@ export function loadApp(files: Record<string, string>): App {
     return module.exports
   }
 
-  const app = load(ENTRY).default as Partial<App> | undefined
+  const entry = load(ENTRY)
+  if (deps !== undefined) {
+    // The requirement change builds the app from the player's criarApp with the judge's own implementations.
+    const build = entry.criarApp
+    const built = typeof build === 'function' ? (build(deps) as Partial<App> | undefined) : undefined
+    if (typeof built?.fetch !== 'function')
+      throw new ProjectError(`${ENTRY} precisa exportar criarApp(deps), que monta o app com as dependências que recebe e o devolve.`, ENTRY)
+    return built as App
+  }
+  const app = entry.default as Partial<App> | undefined
   if (typeof app?.fetch !== 'function') {
     throw new ProjectError(
       `${ENTRY} precisa de um export default com fetch(req, env): export default app (Hono) ou export default { fetch(req, env) { … } }.`,
