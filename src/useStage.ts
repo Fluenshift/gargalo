@@ -10,7 +10,7 @@ export function useStage(project: Project, course: ProjectCourse) {
   const [index, setIndex] = useState(() => resumeStage(course, loadSavedResults()))
   const [run, setRun] = useState<{ result: StageResult; xp: number }>()
   const [running, setRunning] = useState(false)
-  // Failed runs per stage this visit: one hint each.
+  // Failed runs per stage this visit: the help shows after the first (#241), with one hint each.
   const [failed, setFailed] = useState<Record<string, number>>({})
   const [status, setStatus] = useState('')
 
@@ -37,11 +37,11 @@ export function useStage(project: Project, course: ProjectCourse) {
         const kept = saveStageResult(course.id, stage.id, result)
         setSaved(kept.results)
         xp = kept.xp
-      } else if (!stage.steps) setFailed((f) => ({ ...f, [stage.id]: (f[stage.id] ?? 0) + 1 }))
+      } else setFailed((f) => ({ ...f, [stage.id]: (f[stage.id] ?? 0) + 1 }))
       setRun({ result, xp })
       const count = `${result.tests.filter((t) => t.passed).length} de ${stage.tests.length} testes passaram.`
-      const newHint = !result.passed && !stage.steps && (failed[stage.id] ?? 0) < stage.hints.length
-      setStatus(result.passed ? `${count} ${result.stars} de 3 estrelas.` : `${count}${newHint ? ' Uma dica nova foi liberada na guia.' : ''}`)
+      const newHint = !result.passed && (failed[stage.id] ?? 0) < stage.hints.length
+      setStatus(result.passed ? `${count} ${result.stars} de 3 estrelas.` : `${count}${newHint ? ' Uma dica nova apareceu abaixo da conferência.' : ''}`)
     } catch (err) {
       setStatus(`Os testes não rodaram: ${err instanceof Error ? err.message : String(err)}`)
     } finally {

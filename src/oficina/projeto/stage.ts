@@ -98,11 +98,29 @@ export async function checkStep(project: Project, check: StepCheck, seed?: strin
   return missingInResponse(result)
 }
 
+/** The tools that work on the last envio, as tabs under the check. */
+export type Tool = 'requisicao' | 'console' | 'openapi' | 'carga'
+export const TOOLS: Tool[] = ['requisicao', 'console', 'openapi', 'carga']
+
+/** One line of the contract: an endpoint with its input, output and errors, as examples. */
+export interface ContractLine {
+  endpoint: string
+  input?: string
+  output: string
+  errors?: string
+}
+
 export interface Stage {
   id: string
   title: string
-  /** What to build, in Portuguese; with `steps`, a 1-2 sentence summary, otherwise numbered steps (splitStatement). */
+  /** What to build, in Portuguese, in 1 or 2 sentences: the steps say how. */
   statement: string
+  /** The business rules this stage builds, numbered across the course: "RN-1. Uma tarefa tem título…". */
+  rules?: string[]
+  /** The endpoints this stage builds or changes. */
+  contract?: ContractLine[]
+  /** Tools this stage teaches: their tabs show from here on (toolsAt). */
+  tools?: Tool[]
   steps?: GuidedStep[]
   /** Paths this stage creates or expects, e.g. `src/routes/produtos.ts`, `migrations/002_pedidos.sql`. */
   files: string[]
@@ -122,6 +140,13 @@ export interface Stage {
   seed?: string
   /** A code review's planted bugs, judged from the results of `tests` (`judgeRevisao`): after a run, the panel says which are still there. */
   bugs?: (tests: TestResult[]) => { title: string; fixed: boolean }[]
+}
+
+/** The tool tabs at a stage: those the stages up to it teach, or all of them in a course that teaches none. */
+export function toolsAt(course: ProjectCourse, index: number): Tool[] {
+  if (!course.stages.some((s) => s.tools)) return TOOLS
+  const taught = new Set(course.stages.slice(0, index + 1).flatMap((s) => s.tools ?? []))
+  return TOOLS.filter((t) => taught.has(t))
 }
 
 export interface ProjectCourse {
@@ -197,18 +222,3 @@ export function resumeStage(course: ProjectCourse, results: Results): number {
   const last = course.stages.findLastIndex((s) => stagePassed(results, course.id, s.id))
   return Math.min(last + 1, course.stages.length - 1)
 }
-
-/** A stage statement as its intro (text before step 1) and numbered steps ("1. ..."; other lines belong to the step above, the number is dropped). No numbering: one step. */
-export function splitStatement(statement: string): { intro: string; steps: string[] } {
-  const intro: string[] = []
-  const steps: string[][] = []
-  for (const line of statement.split('\n')) {
-    const m = /^\d+\. (.*)$/.exec(line)
-    if (m) steps.push([m[1]])
-    else (steps.at(-1) ?? intro).push(line)
-  }
-  const join = (lines: string[]) => lines.join('\n').trim()
-  return steps.length ? { intro: join(intro), steps: steps.map(join) } : { intro: '', steps: [statement.trim()] }
-}
-
-export const statementSteps = (statement: string): string[] => splitStatement(statement).steps

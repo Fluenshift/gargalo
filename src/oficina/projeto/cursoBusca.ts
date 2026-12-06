@@ -77,7 +77,7 @@ const PASSOS_LISTAGEM: GuidedStep[] = [
     title: 'Conheça a tela',
     do: 'Clique em Testar agora: o projeto já responde GET /health. Os arquivos ficam no kit, na sua IDE, e este painel guia cada passo.',
     learn:
-      'Os arquivos do projeto ficam no kit, que você abre na sua IDE. Ao lado ficam Requisição (chama a API do seu último envio como um navegador faria) e Console, e cada envio confere a etapa e dá até 3 estrelas. O projeto já responde GET /health: clique em Testar agora para ver.',
+      'Os arquivos do projeto ficam no kit, que você abre na sua IDE. Abaixo da conferência ficam Requisição (chama a API do seu último envio como um navegador faria) e Console, e cada envio confere a etapa e dá até 3 estrelas. O projeto já responde GET /health: clique em Testar agora para ver.',
     check: { kind: 'request', path: '/health', status: 200, body: { status: 'ok' } },
   },
   {

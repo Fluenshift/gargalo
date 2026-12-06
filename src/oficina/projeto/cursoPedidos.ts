@@ -1524,7 +1524,7 @@ const primeirosPassos: Stage = {
     { name: 'GET /health continua respondendo ok', requests: [{ request: { path: '/health' }, expect: { status: 200, body: { status: 'ok' } } }] },
   ],
   hints: [
-    'Siga os passos ao lado na ordem: cada um traz o código inteiro do arquivo. Confira cada passo antes de prosseguir.',
+    'Siga os passos na ordem: cada um traz o código inteiro do arquivo. Confira cada passo antes de prosseguir.',
     'Em src/routes/ola.ts exporte um roteador com uma rota GET na raiz que responde JSON; em src/index.ts, app.route("/ola", ola) e app.route("/health", health). No fetch puro, um if para cada caminho.',
     'Hono: export const ola = new Hono<{ Bindings: Env }>() e ola.get("/", (c) => c.json({ mensagem: "olá" })). Fetch puro: Response.json({ mensagem: "olá" }).',
   ],

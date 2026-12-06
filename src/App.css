@@ -3771,21 +3771,20 @@ textarea::placeholder {
   color: var(--hot);
 }
 
-/* One project (#214, direction A): the stage is the briefing, on the floor; beside it, the desk with the kit, the envio, the
-   check and the tools of the last envio. */
+/* One project (#214), in the order of the work (#241): one column, from the briefing and the step to the kit, the envio,
+   the check, the help and the tools of the last envio. The column keeps lines short enough to read. */
 .projeto {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--mesa-width, 26rem);
-  grid-template-areas:
-    'head head'
-    'pc pc'
-    'briefing mesa';
-  gap: var(--space-14) var(--space-24);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-14);
+}
+
+/* The head (name and course strip) spans the page; the column under it keeps a reading width. */
+.projeto > :not(.projeto__head) {
+  max-width: 56rem;
 }
 
 .projeto__head {
-  grid-area: head;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -3968,7 +3967,6 @@ textarea::placeholder {
 }
 
 .projeto__briefing {
-  grid-area: briefing;
   display: grid;
   gap: var(--space-12);
   padding: var(--space-16) var(--space-20);
@@ -3982,13 +3980,67 @@ textarea::placeholder {
 
 /* Grid items grow to their longest word by default; here they stay as wide as the column. */
 .projeto__briefing > *,
-.projeto__mesa > * {
+.projeto__mesa > *,
+.projeto__ajuda > * {
   min-width: 0;
 }
 
-/* The desk: what goes out (the kit), what comes back (the envio), how it was checked, and the tools on the last envio. */
+/* The briefing's two parts: what to build, then the step. */
+.etapa,
+.etapa__parte {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.etapa {
+  gap: var(--space-24);
+}
+
+.etapa__rules {
+  display: grid;
+  gap: var(--space-6);
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-sm);
+}
+
+/* The contract as a table; on a narrow column it scrolls inside its own box, never the page. */
+.etapa__contract {
+  overflow-x: auto;
+}
+
+.etapa__contract table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.etapa__contract caption {
+  text-align: left;
+  margin-bottom: var(--space-6);
+}
+
+.etapa__contract th,
+.etapa__contract td {
+  padding: var(--space-6) var(--space-8);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.etapa__contract thead th {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* Help under the check: the why, the hints and files after a failed envio, the assistant. */
+.projeto__ajuda {
+  display: grid;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+/* The desk: what goes out (the kit), what comes back (the envio), how it was checked; then the tools on the last envio. */
 .projeto__mesa {
-  grid-area: mesa;
   display: grid;
   gap: var(--space-12);
   min-width: 0;
@@ -4119,7 +4171,6 @@ textarea::placeholder {
 
 /* Below 900 px the kit and the envio need a computer: the note says so, and the desk goes away. */
 .projeto__pc {
-  grid-area: pc;
   display: none;
   margin: 0;
   padding: var(--space-10) var(--space-12);
@@ -4131,14 +4182,6 @@ textarea::placeholder {
 .projeto__slot {
   display: grid;
   gap: var(--space-10);
-}
-
-/* Etapa panel: the stage of the course beside the editor. */
-.etapa__title {
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: var(--title-sm);
-  line-height: 1.15;
 }
 
 /* Step card: its own cobalt-tinted surface so the panel is not all one paper colour. Tint mixes tokens, so dark follows. */
@@ -4442,18 +4485,6 @@ textarea::placeholder {
 .http__method {
   font-weight: 500;
   color: var(--ink-soft);
-}
-
-/* Between 900 and 1100 px the desk goes under the briefing. */
-@media (max-width: 1100px) {
-  .projeto {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'head'
-      'pc'
-      'briefing'
-      'mesa';
-  }
 }
 
 @media (max-width: 900px) {

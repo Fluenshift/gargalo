@@ -19,11 +19,10 @@ import {
   stagePassed,
   stageResultId,
   stageStars,
-  statementSteps,
-  splitStatement,
   stepFor,
   stepRequest,
   stepTest,
+  toolsAt,
   type RequestCheck,
   type RunTests,
   type Stage,
@@ -207,6 +206,24 @@ describe('resumeStage', () => {
   })
 })
 
+// #241: a tool tab shows from the stage that teaches it; a course that teaches none shows them all, as before.
+describe('toolsAt', () => {
+  it('gives every tool in a course whose stages introduce none', () => {
+    const course = { id: 'c', title: 'C', summary: '', stages: [stage, { ...stage, id: 'b' }] }
+    expect(toolsAt(course, 0)).toEqual(['requisicao', 'console', 'openapi', 'carga'])
+  })
+
+  it('adds each tool at the stage that introduces it and keeps it after', () => {
+    const course = {
+      id: 'c',
+      title: 'C',
+      summary: '',
+      stages: [stage, { ...stage, id: 'b', tools: ['requisicao' as const] }, { ...stage, id: 'd' }, { ...stage, id: 'e', tools: ['console' as const] }],
+    }
+    expect([0, 1, 2, 3].map((i) => toolsAt(course, i))).toEqual([[], ['requisicao'], ['requisicao'], ['requisicao', 'console']])
+  })
+})
+
 describe('COURSES', () => {
   it('have distinct ids', () => {
     expect(new Set(COURSES.map((c) => c.id)).size).toBe(COURSES.length)
@@ -225,19 +242,6 @@ describe('course base files', () => {
       for (const name of ['ErroHttp', 'problema', 'idDe', 'achado'].filter((n) => hints.some((h) => h.includes(n))))
         expect(http, `${course.id}: ${name}`).toMatch(new RegExp(`export (class|function|const) ${name}[^\\w]`))
     }
-  })
-})
-
-describe('statementSteps', () => {
-  it('splits numbered steps, keeping sub-lines with their step', () => {
-    expect(statementSteps('1. Crie.\n- detalhe\n2. Rode.')).toEqual(['Crie.\n- detalhe', 'Rode.'])
-  })
-  it('separates the intro and treats plain text as one step', () => {
-    expect(splitStatement('Antes.\n\n1. Um\n2. Dois\n')).toEqual({ intro: 'Antes.', steps: ['Um', 'Dois'] })
-    expect(splitStatement(' Sem números ')).toEqual({ intro: '', steps: ['Sem números'] })
-  })
-  it('gives every course stage at least one step', () => {
-    for (const c of COURSES) for (const s of c.stages) expect(statementSteps(s.statement).length, s.id).toBeGreaterThan(0)
   })
 })
 
