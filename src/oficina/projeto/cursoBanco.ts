@@ -40,7 +40,7 @@ health.get('/', async (c) => {
 })`,
       note: 'O projeto inicial já responde GET /health: teste na aba Requisição. Suas rotas de contas terão esta mesma forma.',
     },
-    docs: ['hono-app', 'hono-route', 'env'],
+    docs: ['hono-app', 'hono-route'],
     byFramework: {
       fetch: {
         learn:
@@ -57,7 +57,7 @@ export async function health(env: Env): Promise<Response> {
 }`,
           note: 'O projeto inicial já responde GET /health: teste na aba Requisição. Suas rotas de contas terão esta mesma forma.',
         },
-        docs: ['fetch-app', 'fetch-rotear', 'env'],
+        docs: ['fetch-app', 'fetch-rotear'],
       },
     },
   },
@@ -81,7 +81,7 @@ const fatura = achado(await buscarFatura(db, id), 'Fatura')
 if (fatura.paga) throw new ErroHttp(409, 'Fatura já paga')`,
       note: 'Você só vai usar essas funções; não precisa editar o arquivo. Quem transforma o que foi lançado em resposta é o deErro, que o index liga no último passo.',
     },
-    docs: ['http-helpers', 'id-achado', 'problem-json'],
+    docs: ['problem-json'],
   },
   {
     title: 'Dinheiro em centavos: a tabela',
@@ -226,7 +226,7 @@ cartoes.post('/', async (c) => {
 cartoes.get('/:id', async (c) => c.json(achado(await buscarCartao(c.env.db, idDe(c.req.param('id'))), 'Cartão')))`,
       note: 'No seu caso: o roteador se chama contas, o corpo vem de lerCorpo(c.req.raw, contaSchema) e o nome em achado é "Conta".',
     },
-    docs: ['hono-rotas', 'hono-header-resposta', 'hono-param', 'id-achado'],
+    docs: ['hono-rotas', 'hono-header-resposta', 'hono-param'],
     check: {
       kind: 'file',
       path: 'src/routes/contas.ts',
@@ -258,7 +258,7 @@ export async function cartoes(req: Request, env: Env, id?: string): Promise<Resp
 }`,
           note: 'No seu caso: a função se chama contas, o corpo vem de lerCorpo(req, contaSchema) e o nome em achado é "Conta".',
         },
-        docs: ['fetch-json', 'fetch-body', 'id-achado'],
+        docs: ['fetch-json', 'fetch-body'],
         check: { kind: 'file', path: 'src/routes/contas.ts', contains: ['export async function contas', 'status: 201', 'Location', 'idDe(id)', 'achado('] },
       },
     },
@@ -316,7 +316,7 @@ export default {
 }`,
           note: "No seu caso: importe contas de './routes/contas' e acrescente contas em rotas. O /health do starter pode ficar num if antes do split.",
         },
-        docs: ['fetch-rotear', 'erro-lancado', 'http-helpers'],
+        docs: ['fetch-rotear', 'erro-lancado'],
         check: { kind: 'request', path: '/contas/abc', status: 400, body: { status: 400 } },
       },
     },

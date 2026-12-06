@@ -71,7 +71,7 @@ throw new ErroHttp(401, 'Chave ausente')
 const resposta = problema(429, 'Muitas requisições')`,
       note: 'Você só vai importar essas funções; não precisa editar os arquivos.',
     },
-    docs: ['http-helpers', 'env', 'problem-json'],
+    docs: ['problem-json'],
   },
   {
     title: 'A tabela baldes',

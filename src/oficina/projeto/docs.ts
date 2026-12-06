@@ -1,4 +1,5 @@
-// The short reference shown beside the editor: the chosen framework (Hono 4 or fetch puro) and the Env the project gets.
+// The docs a step links to, for the chosen framework (Hono 4 or fetch puro). The player sees only the official page (url, #233);
+// title names the link, and text and code are kept for the course rewrite (#235), not shown.
 
 import type { Framework } from './project'
 
@@ -197,6 +198,7 @@ const FETCH: DocSection[] = [
     entries: [
       {
         id: 'fetch-app',
+        url: 'https://developer.mozilla.org/en-US/docs/Web/API/Response',
         title: 'O formato',
         text: 'O mesmo de Bun, Deno e Cloudflare Workers: um objeto com fetch(req, env) que devolve um Response.',
         code: `import type { Env } from './env'
@@ -270,6 +272,7 @@ return Response.json({ title: 'Rota não encontrada', status: 404 }, { status: 4
     entries: [
       {
         id: 'fetch-param',
+        url: 'https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Reference/Global_Objects/String/split',
         title: 'Separar o caminho em pedaços',
         text: "split('/') quebra o caminho: o primeiro pedaço é vazio, o segundo é o recurso e o terceiro, o id (texto, ou undefined). O index escolhe a função pelo recurso e passa o id adiante.",
         code: String.raw`// '/produtos/7'.split('/') é ['', 'produtos', '7']
@@ -469,6 +472,7 @@ export const ENV_DOCS: DocSection = {
     },
     {
       id: 'db-query',
+      url: 'https://www.postgresql.org/docs/current/sql-prepare.html',
       title: 'db.query',
       text: 'Devolve as linhas como objetos. Valores entram por $1, $2… em params, nunca colados no SQL.',
       code: `const [produto] = await db.query<{ id: number; nome: string }>(
@@ -515,6 +519,7 @@ await db.query('SELECT id, nome FROM clientes')`,
     },
     {
       id: 'sql-injecao',
+      url: 'https://www.postgresql.org/docs/current/libpq-exec.html#LIBPQ-PQEXECPARAMS',
       title: 'SQL injection',
       text: 'Colar a entrada no texto do SQL deixa quem a enviou escrever SQL. Com $1 e params, o valor chega ao banco separado do comando e nunca é executado.',
       code: `const nome = "x' OR '1'='1"
@@ -525,6 +530,7 @@ await db.query('SELECT id FROM clientes WHERE nome = $1', [nome])`,
     },
     {
       id: 'n-mais-um',
+      url: 'https://www.postgresql.org/docs/current/functions-comparisons.html#FUNCTIONS-COMPARISONS-ANY-SOME',
       title: 'N+1: uma consulta por linha',
       text: 'Uma consulta dentro de um laço roda uma vez por linha. Busque tudo de uma vez com ANY($1) e agrupe em memória: o número de consultas deixa de crescer com os dados.',
       code: `// N+1: 1 consulta para os autores + 1 para cada um
@@ -700,6 +706,7 @@ if (!novo) throw new ErroHttp(409, 'E-mail já cadastrado')`,
       },
       {
         id: 'paginacao-cursor',
+        url: 'https://www.postgresql.org/docs/current/queries-limit.html',
         title: 'Paginação por cursor',
         text: 'O cliente guarda o id do último item que viu e pede os seguintes. Leia uma linha a mais que o limite: se ela vier, há próxima página. Limite o tamanho máximo no módulo do banco.',
         code: String.raw`const limite = Math.min(pedido, 50) // teto
@@ -709,6 +716,7 @@ const proximoCursor = linhas.length > limite ? itens[limite - 1].id : null`,
       },
       {
         id: 'filtro-opcional',
+        url: 'https://www.postgresql.org/docs/current/functions-comparison.html',
         title: 'Filtro opcional numa consulta só',
         text: 'Cada filtro é (parâmetro IS NULL OR condição): com null, vale tudo; com valor, filtra. Assim a consulta é uma só, com ou sem filtros.',
         code: String.raw`'SELECT id, texto FROM comentarios WHERE ($1::text IS NULL OR autor ILIKE $1) ORDER BY id'
@@ -767,6 +775,7 @@ if (sessao.papel !== 'admin') throw new ErroHttp(403, 'Sem permissão')`,
       },
       {
         id: 'hash-senha',
+        url: 'https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveBits',
         title: 'Hash de senha com sal',
         text: 'Um hash é uma conta de mão única: confere a senha, mas não a recupera. O sal aleatório por usuário faz senhas iguais terem hashes diferentes. Use um algoritmo lento, como PBKDF2, para dificultar a força bruta.',
         code: String.raw`const chave = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits'])
@@ -774,6 +783,7 @@ const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', s
       },
       {
         id: 'token-assinado',
+        url: 'https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign',
         title: 'Token assinado',
         text: 'dados.assinatura: os dados (quem é, validade) em base64 e o HMAC deles com um segredo só do servidor. Quem altera os dados não sabe refazer a assinatura. Para conferir, refaça a assinatura e compare; depois confira a validade.',
         code: String.raw`const dados = btoa(JSON.stringify({ sub: 1, exp: Date.now() + 3_600_000 }))
