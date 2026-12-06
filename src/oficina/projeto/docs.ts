@@ -685,7 +685,7 @@ const categoria = achado(await buscarCategoria(c.env.db, idDe(id)), 'Categoria')
         id: 'migracao-sql',
         url: 'https://www.postgresql.org/docs/current/ddl-constraints.html',
         title: 'CREATE TABLE e chave estrangeira',
-        text: 'Uma migração é um arquivo SQL em migrations/, aplicado na aba Banco. REFERENCES liga uma coluna à chave de outra tabela: o banco recusa um valor que não existe lá. CHECK e UNIQUE fazem o banco recusar dados ruins.',
+        text: 'Uma migração é um arquivo SQL em migrations/, aplicado quando o projeto é enviado. REFERENCES liga uma coluna à chave de outra tabela: o banco recusa um valor que não existe lá. CHECK e UNIQUE fazem o banco recusar dados ruins.',
         code: String.raw`CREATE TABLE itens (
   id serial PRIMARY KEY,
   pedido_id int NOT NULL REFERENCES pedidos (id), -- precisa existir em pedidos
@@ -972,7 +972,7 @@ if (tentativas >= 5) // desiste`,
   ],
 }
 
-/** The reference beside the editor: the framework's sections, the API's errors, the Env, Express, then each course's own sections. */
+/** The docs a step links to: the framework's sections, the API's errors, the Env, Express, then each course's own sections. */
 export const docsFor = (framework: Framework): DocSection[] => [
   ...(framework === 'hono' ? HONO : FETCH),
   ERROS_DOCS,

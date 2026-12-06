@@ -35,11 +35,11 @@ export interface RequestCheck {
 /** One guided step: one concept, why it matters, the pattern in code, where the docs explain it, and a way to confirm it. */
 export interface GuidedStep {
   title: string
-  /** The one thing to do now, in a sentence ("Abra src/index.ts e digite o código abaixo."). Shown first. */
+  /** The one thing to do now, in a sentence ("Em src/routes/recados.ts, escreva GET /recados."). Shown first. */
   do?: string
   /** The concept, 2 to 4 short sentences, the why before the how. `[term](doc-id)` links a term to its docs entry. */
   learn: string
-  /** "Abrir <arquivo>": opens it, created empty when missing. */
+  /** The file the step works on. shortcut: no screen reads it since the editor left (#214 phase 3); drop it when the old courses go. */
   file?: string
   /**
    * The pattern, commented line by line; `note` says what changes in the player's task.

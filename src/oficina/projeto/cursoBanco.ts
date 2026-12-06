@@ -22,7 +22,7 @@ const PASSOS_CONTAS: GuidedStep[] = [
     title: 'Onde cada coisa mora',
     do: 'Abra src/index.ts e src/routes/health.ts e leia como o projeto se organiza. Nada para digitar ainda.',
     learn:
-      'Toda requisição entra por src/index.ts: new Hono() cria o [app](hono-app) e app.route liga cada prefixo ao arquivo que cuida dele. As rotas ficam em src/routes/ e só cuidam de HTTP; o SQL fica em src/db/, e o banco chega em c.env.db (veja o [Env](env)). Embaixo do editor, a aba Requisição chama sua API como um navegador faria, e Rodar testes confere a etapa, com até 3 estrelas.',
+      'Toda requisição entra por src/index.ts: new Hono() cria o [app](hono-app) e app.route liga cada prefixo ao arquivo que cuida dele. As rotas ficam em src/routes/ e só cuidam de HTTP; o SQL fica em src/db/, e o banco chega em c.env.db (veja o [Env](env)). Ao lado, a aba Requisição chama a API do seu último envio como um navegador faria, e cada envio confere a etapa, com até 3 estrelas.',
     file: 'src/index.ts',
     example: {
       file: 'src/routes/health.ts',
@@ -44,7 +44,7 @@ health.get('/', async (c) => {
     byFramework: {
       fetch: {
         learn:
-          'Toda requisição entra por src/index.ts, que exporta um objeto com [fetch(req, env)](fetch-app): o servidor chama essa função e espera um Response. As rotas ficam em src/routes/ e só cuidam de HTTP; o SQL fica em src/db/, e o banco chega em env.db (veja o [Env](env)). Embaixo do editor, a aba Requisição chama sua API como um navegador faria, e Rodar testes confere a etapa, com até 3 estrelas.',
+          'Toda requisição entra por src/index.ts, que exporta um objeto com [fetch(req, env)](fetch-app): o servidor chama essa função e espera um Response. As rotas ficam em src/routes/ e só cuidam de HTTP; o SQL fica em src/db/, e o banco chega em env.db (veja o [Env](env)). Ao lado, a aba Requisição chama a API do seu último envio como um navegador faria, e cada envio confere a etapa, com até 3 estrelas.',
         example: {
           file: 'src/routes/health.ts',
           code: String.raw`import { bancoResponde } from '../db/saude' // o SQL mora em src/db/
@@ -63,7 +63,7 @@ export async function health(env: Env): Promise<Response> {
   },
   {
     title: 'O que o src/http.ts já traz',
-    do: 'Clique em Abrir src/http.ts e leia as funções prontas: você vai usá-las, não editá-las.',
+    do: 'Abra src/http.ts na sua IDE e leia as funções prontas: você vai usá-las, não editá-las.',
     learn:
       'Este curso começa com src/http.ts pronto, para você focar no banco. [ErroHttp e problema](http-helpers) montam erros em [problem+json](problem-json), e deErro transforma qualquer erro lançado numa resposta. [idDe e achado](id-achado) validam o id da URL e viram 404 quando a linha não existe.',
     file: 'src/http.ts',
@@ -85,7 +85,7 @@ if (fatura.paga) throw new ErroHttp(409, 'Fatura já paga')`,
   },
   {
     title: 'Dinheiro em centavos: a tabela',
-    do: 'Clique em Abrir migrations/001_contas.sql, crie a tabela contas (titular e saldo_centavos em inteiro, nunca negativo) e clique em Aplicar migrações.',
+    do: 'Em migrations/001_contas.sql, crie a tabela contas (titular e saldo_centavos em inteiro, nunca negativo). A migração roda sozinha quando você envia o projeto.',
     learn:
       'Dinheiro em ponto flutuante arredonda errado e perde centavos. Guarde um [inteiro em centavos](dinheiro-centavos) e deixe o banco recusar saldo negativo com CHECK. A [migração](sql-migracao) é um arquivo SQL em migrations/ que cria a tabela.',
     file: 'migrations/001_contas.sql',
@@ -104,7 +104,7 @@ CREATE TABLE cartoes (
   },
   {
     title: 'O SQL em src/db/contas.ts',
-    do: 'Clique em Abrir src/db/contas.ts e escreva criarConta(db, conta), buscarConta(db, id) e listarContas(db).',
+    do: 'Em src/db/contas.ts, escreva criarConta(db, conta), buscarConta(db, id) e listarContas(db).',
     learn:
       'Cada operação vira uma função em src/db/, e a rota só chama. Os valores entram por [$1, $2 em params](db-query), nunca colados no SQL, e [RETURNING](returning) devolve a linha gravada. Liste as colunas em vez de usar SELECT *: a resposta não muda quando a tabela ganhar uma coluna interna.',
     file: 'src/db/contas.ts',
@@ -154,7 +154,7 @@ export async function listarCartoes(db: Db): Promise<Cartao[]> {
   },
   {
     title: 'Valide na borda com Zod',
-    do: 'Clique em Abrir src/validacao.ts e escreva contaSchema: titular texto não vazio e saldo_centavos inteiro de 0 para cima.',
+    do: 'Em src/validacao.ts, escreva contaSchema: titular texto não vazio e saldo_centavos inteiro de 0 para cima.',
     learn:
       'Nunca confie no corpo que chega: um saldo de 10.5 ou de -100 corromperia o banco. Um [schema do Zod](zod-schema) descreve o formato aceito, e o TypeScript deduz o tipo a partir dele. Os limites ficam no schema: o int do Postgres vai só até 2147483647.',
     file: 'src/validacao.ts',
@@ -198,7 +198,7 @@ export async function lerCartao(req: Request) {
   },
   {
     title: 'As rotas de contas',
-    do: 'Clique em Abrir src/routes/contas.ts e escreva POST /contas (201), GET /contas e GET /contas/:id (404 quando não existe).',
+    do: 'Em src/routes/contas.ts, escreva POST /contas (201), GET /contas e GET /contas/:id (404 quando não existe).',
     learn:
       'A rota é fina: lê a entrada, chama a função de src/db/ e responde. POST responde [201 com o cabeçalho Location](hono-header-resposta), que diz onde ler o recurso novo; GET /:id usa idDe e achado para os erros 400 e 404. Os erros são lançados: quem os converte em resposta é o app, no próximo passo.',
     file: 'src/routes/contas.ts',
@@ -345,7 +345,7 @@ if (!baixado) throw new ErroHttp(409, 'Sem estoque') // nenhuma linha mudou`,
   },
   {
     title: 'A tabela de transferências',
-    do: 'Clique em Abrir migrations/002_transferencias.sql, crie a tabela transferencias (de, para, valor_centavos, criado_em) e clique em Aplicar migrações.',
+    do: 'Em migrations/002_transferencias.sql, crie a tabela transferencias (de, para, valor_centavos, criado_em). A migração roda sozinha quando você envia o projeto.',
     learn:
       'Cada etapa traz sua migração, numerada para rodar depois da anterior. A transferência guarda quem enviou, quem recebeu e o valor, com [REFERENCES](sql-migracao) para o banco recusar uma conta que não existe. O CHECK impede valor zero ou negativo, mesmo se a validação falhar.',
     file: 'migrations/002_transferencias.sql',
@@ -387,7 +387,7 @@ if (!baixado) throw new ErroHttp(409, 'Sem estoque') // nenhuma linha mudou`,
   },
   {
     title: 'Tudo ou nada: a transação',
-    do: 'Clique em Abrir src/db/transferencias.ts e escreva a casca de transferir(db, de, para, valor) com db.transaction.',
+    do: 'Em src/db/transferencias.ts, escreva a casca de transferir(db, de, para, valor) com db.transaction.',
     learn:
       'Débito, crédito e registro precisam gravar juntos, ou nenhum grava. [db.transaction](db-transaction) abre a transação e entrega um tx: use sempre o tx lá dentro, nunca o db. Se qualquer passo lançar um erro, o banco desfaz tudo o que a transação já gravou.',
     file: 'src/db/transferencias.ts',
@@ -470,7 +470,7 @@ await tx.query('SELECT id FROM carteiras WHERE id = ANY($1) ORDER BY id FOR UPDA
   },
   {
     title: 'A rota e o registro',
-    do: 'Clique em Abrir src/routes/transferencias.ts, escreva POST /transferencias e ligue o caminho /transferencias no index.',
+    do: 'Em src/routes/transferencias.ts, escreva POST /transferencias e ligue o caminho /transferencias no index.',
     learn:
       'A rota segue o molde da etapa anterior: lê o corpo validado, chama transferir e responde 200 com o resultado. Os erros 400, 404 e 409 já saem como problem+json pelo app. Registre a rota no index como fez com contas e teste com POST na aba Requisição.',
     file: 'src/routes/transferencias.ts',
@@ -534,7 +534,7 @@ const PASSOS_PAGAMENTOS: GuidedStep[] = [
   },
   {
     title: 'A chave é UNIQUE no banco',
-    do: 'Clique em Abrir migrations/003_pagamentos.sql, crie a tabela pagamentos (chave UNIQUE e valor_centavos positivo) e clique em Aplicar migrações.',
+    do: 'Em migrations/003_pagamentos.sql, crie a tabela pagamentos (chave UNIQUE e valor_centavos positivo). A migração roda sozinha quando você envia o projeto.',
     learn:
       'Guarde a chave numa coluna UNIQUE: o banco recusa duas linhas com a mesma chave, mesmo que duas requisições cheguem juntas. Essa garantia mora no banco porque é o único lugar onde a corrida se resolve de verdade. Veja a [migração](sql-migracao) da etapa anterior para o formato.',
     file: 'migrations/003_pagamentos.sql',
@@ -570,7 +570,7 @@ export const envioSchema = z.object({
   },
   {
     title: 'Leia o cabeçalho Idempotency-Key',
-    do: 'Clique em Abrir src/routes/pagamentos.ts e escreva POST /pagamentos lendo o cabeçalho Idempotency-Key (sem ele, 400) e o corpo validado.',
+    do: 'Em src/routes/pagamentos.ts, escreva POST /pagamentos lendo o cabeçalho Idempotency-Key (sem ele, 400) e o corpo validado.',
     learn:
       'O cabeçalho não vem no corpo: leia com [c.req.header](hono-header), que ignora maiúsculas e devolve undefined quando falta. Sem a chave não há como proteger a cobrança, então responda 400 com ErroHttp antes de qualquer outra coisa.',
     file: 'src/routes/pagamentos.ts',
@@ -611,7 +611,7 @@ export const envioSchema = z.object({
   },
   {
     title: 'Insira sem brigar: ON CONFLICT',
-    do: 'Clique em Abrir src/db/pagamentos.ts e escreva processarPagamento(db, chave, valorCentavos) com INSERT … ON CONFLICT DO NOTHING.',
+    do: 'Em src/db/pagamentos.ts, escreva processarPagamento(db, chave, valorCentavos) com INSERT … ON CONFLICT DO NOTHING.',
     learn:
       'Conferir a chave com um SELECT e inserir depois deixa a mesma brecha da corrida do saldo. Em vez disso, tente inserir logo: [ON CONFLICT DO NOTHING](on-conflict) ignora a linha quando a chave já existe, e o RETURNING vem vazio. Um INSERT só decide quem chegou primeiro.',
     file: 'src/db/pagamentos.ts',

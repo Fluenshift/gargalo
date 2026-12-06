@@ -187,14 +187,14 @@ const DIGITE = 'Os comentários (// …) explicam o código: digitá-los é opci
 const PASSOS_OLA: GuidedStep[] = [
   {
     title: 'Um projeto vazio',
-    do: 'Leia o src/env.ts, aberto no editor: é o único arquivo que já vem pronto. Depois clique em Prosseguir.',
+    do: 'Abra o kit na sua IDE e leia o src/env.ts: é o único arquivo que já vem pronto. Depois clique em Prosseguir.',
     learn:
       'Você vai escrever esta API do zero, um arquivo por vez, e este painel diz o que fazer em cada passo. O src/env.ts só descreve o [Env](env): o que o jogo entrega para sua API, que é o banco Postgres em db. Sem ele, o TypeScript não saberia o que db.query aceita.',
     file: 'src/env.ts',
   },
   {
     title: 'Crie o app: src/index.ts',
-    do: 'Clique em Abrir src/index.ts (o arquivo é criado vazio) e digite o código abaixo.',
+    do: 'Crie src/index.ts na sua IDE e digite o código abaixo.',
     learn:
       'Toda requisição entra por src/index.ts. new Hono() cria o [app](hono-app), e o servidor usa o que o arquivo exporta por padrão. Por enquanto o app não tem rota nenhuma.',
     file: 'src/index.ts',
@@ -231,7 +231,7 @@ const PASSOS_OLA: GuidedStep[] = [
   },
   {
     title: 'Uma rota por arquivo: src/routes/ola.ts',
-    do: 'Clique em Abrir src/routes/ola.ts e digite o código abaixo.',
+    do: 'Em src/routes/ola.ts, digite o código abaixo.',
     learn:
       'Com dezenas de rotas, o index viraria uma lista enorme. Por isso cada recurso ganha seu arquivo em src/routes/, com um roteador próprio exportado com nome. O index só escolhe o prefixo.',
     file: 'src/routes/ola.ts',
@@ -268,7 +268,7 @@ const PASSOS_OLA: GuidedStep[] = [
   },
   {
     title: 'O banco: src/db/saude.ts',
-    do: 'Clique em Abrir src/db/saude.ts e digite o código abaixo.',
+    do: 'Em src/db/saude.ts, digite o código abaixo.',
     learn:
       'Agora uma rota que usa o banco. O SQL não fica na rota: fica em src/db/, numa função que recebe o banco. Assim a rota cuida só de HTTP, e os testes conferem essa separação.',
     file: 'src/db/saude.ts',
@@ -278,7 +278,7 @@ const PASSOS_OLA: GuidedStep[] = [
   },
   {
     title: 'A rota /health',
-    do: 'Clique em Abrir src/routes/health.ts e digite o código abaixo.',
+    do: 'Em src/routes/health.ts, digite o código abaixo.',
     learn:
       'Toda API tem um GET /health: balanceadores o chamam para saber se a instância está viva. Esta rota espera o banco responder antes de dizer ok, e se o banco cair, ela falha junto.',
     file: 'src/routes/health.ts',
@@ -311,7 +311,7 @@ const PASSOS_OLA: GuidedStep[] = [
   },
   {
     title: 'Rode os testes da etapa',
-    do: 'Clique em Rodar testes, logo abaixo deste quadro.',
+    do: 'Envie o projeto: a conferência roda os testes da etapa.',
     learn:
       'Os testes chamam GET /ola e GET /health num banco novo e conferem as respostas. Se algum falhar, a mensagem diz o que veio e o que era esperado. 404 quer dizer rota não ligada, e 500, erro no código (veja o Console).',
   },
@@ -351,7 +351,7 @@ const PASSOS_HEALTH: GuidedStep[] = [
   },
   {
     title: 'Escreva problema() em src/http.ts',
-    do: 'Clique em Abrir src/http.ts (o arquivo é criado vazio) e escreva a função problema(status, title, detail?), que devolve o Response de erro.',
+    do: 'Crie src/http.ts na sua IDE e escreva a função problema(status, title, detail?), que devolve o Response de erro.',
     learn:
       'Os erros da API ficam num arquivo só, src/http.ts, e cada rota só chama a função. problema(status, title, detail?) devolve um [Response pronto](response-pronta), que serve no Hono e no fetch puro.',
     file: 'src/http.ts',
@@ -466,7 +466,7 @@ export default app // os ganchos vêm antes do export`,
 const PASSOS_PRODUTOS: GuidedStep[] = [
   {
     title: 'Crie a tabela produtos',
-    do: 'Clique em Abrir migrations/001_init.sql, digite o SQL abaixo e clique em Aplicar migrações, no painel Banco.',
+    do: 'Em migrations/001_init.sql, digite o SQL abaixo. A migração roda sozinha quando você envia o projeto.',
     learn:
       'Uma [migração](sql-migracao) é um arquivo SQL que muda o banco, aplicado uma vez e em ordem pelo número do nome. Preço fica em centavos, num inteiro: dinheiro em número com vírgula erra nas contas. O CHECK faz o próprio banco recusar preço negativo.',
     file: 'migrations/001_init.sql',
@@ -502,7 +502,7 @@ const PASSOS_PRODUTOS: GuidedStep[] = [
   },
   {
     title: 'Camada do banco: criarProduto',
-    do: 'Clique em Abrir src/db/produtos.ts e escreva criarProduto(db, p): um INSERT em produtos com RETURNING id, nome, preco_centavos.',
+    do: 'Em src/db/produtos.ts, escreva criarProduto(db, p): um INSERT em produtos com RETURNING id, nome, preco_centavos.',
     learn:
       'As rotas cuidam de HTTP; o SQL fica em src/db/, uma função por operação, e os testes conferem essa separação. Cada função recebe o db e roda [db.query](db-query), com os valores em $1, $2… e nunca colados no texto do SQL. [RETURNING](returning) devolve a linha gravada, com o id que o banco gerou, numa ida só.',
     file: 'src/db/produtos.ts',
@@ -584,7 +584,7 @@ export function obrigatorio<T>(valor: T | undefined, mensagem: string): T {
   },
   {
     title: 'POST /produtos e a lista',
-    do: 'Clique em Abrir src/routes/produtos.ts e escreva as rotas POST /produtos (responde 201 com Location) e GET /produtos (a lista).',
+    do: 'Em src/routes/produtos.ts, escreva as rotas POST /produtos (responde 201 com Location) e GET /produtos (a lista).',
     learn:
       'Um arquivo por recurso: src/routes/produtos.ts cria um roteador, exporta com nome, e o index escolhe o prefixo. O POST lê o [corpo JSON](hono-body), chama a função do banco e responde 201 com o produto. O cabeçalho [Location](hono-header-resposta) diz onde o recurso novo está, e o cliente não precisa adivinhar. GET na raiz devolve a lista.',
     file: 'src/routes/produtos.ts',
@@ -749,7 +749,7 @@ app.route('/categorias', categorias) // 2. monte no prefixo: /categorias, /categ
 const PASSOS_PEDIDOS: GuidedStep[] = [
   {
     title: 'Duas tabelas: pedido e itens',
-    do: 'Clique em Abrir migrations/002_pedidos.sql, crie as tabelas pedidos e itens_pedido e clique em Aplicar migrações, no painel Banco.',
+    do: 'Em migrations/002_pedidos.sql, crie as tabelas pedidos e itens_pedido. A migração roda sozinha quando você envia o projeto.',
     learn:
       'Um pedido é um cabeçalho (id, total, data) e várias linhas, os itens. Cada item aponta para o pedido por uma [chave estrangeira](migracao-sql): o banco recusa um item de um pedido que não existe. O item guarda o preco_centavos do momento da compra, porque o catálogo muda e o pedido de ontem não pode mudar de valor.',
     file: 'migrations/002_pedidos.sql',
@@ -770,7 +770,7 @@ CREATE TABLE ingressos (
   quantidade int NOT NULL CHECK (quantidade > 0),   -- o banco recusa 0 ou negativo
   preco_centavos int NOT NULL                       -- o preço copiado na hora da compra
 );`,
-      note: 'No seu caso: pedidos (id, total_centavos int padrão 0, criado_em) e itens_pedido (id, pedido_id REFERENCES pedidos, produto_id REFERENCES produtos, quantidade, preco_centavos). Salve e aplique a migração na aba Banco.',
+      note: 'No seu caso: pedidos (id, total_centavos int padrão 0, criado_em) e itens_pedido (id, pedido_id REFERENCES pedidos, produto_id REFERENCES produtos, quantidade, preco_centavos).',
     },
     docs: ['migracao-sql'],
     check: { kind: 'file', path: 'migrations/002_pedidos.sql', contains: ['CREATE TABLE pedidos', 'CREATE TABLE itens_pedido', 'REFERENCES pedidos'] },
@@ -795,7 +795,7 @@ await db.transaction(async (tx) => {
   },
   {
     title: 'criarPedido: cabeçalho e itens',
-    do: 'Clique em Abrir src/db/pedidos.ts e escreva criarPedido(db, itens): dentro de db.transaction, insira o pedido e depois cada item, com o preço vindo de produtos.',
+    do: 'Em src/db/pedidos.ts, escreva criarPedido(db, itens): dentro de db.transaction, insira o pedido e depois cada item, com o preço vindo de produtos.',
     learn:
       'A função recebe os itens ({ produtoId, quantidade }) e devolve o pedido criado. Dentro da transação: insira o pedido, depois percorra os itens e insira cada um. O preço vem de um SELECT em produtos e nunca do corpo, porque quem monta a requisição poderia mentir o preço. Some preço vezes quantidade num total e grave-o no pedido ao final.',
     file: 'src/db/pedidos.ts',
@@ -861,7 +861,7 @@ if (!evento) throw new ErroHttp(422, 'Evento inexistente', 'O evento ' + item.ev
   },
   {
     title: 'As rotas de /pedidos',
-    do: 'Clique em Abrir src/routes/pedidos.ts e escreva POST /pedidos (201 com Location) e GET /pedidos/:id (404 quando não existe).',
+    do: 'Em src/routes/pedidos.ts, escreva POST /pedidos (201 com Location) e GET /pedidos/:id (404 quando não existe).',
     learn:
       'São duas rotas, no mesmo molde dos produtos. POST /pedidos recebe { itens: [{ produtoId, quantidade }] }, chama criarPedido e responde 201 com Location; GET /pedidos/:id devolve o pedido, ou 404. O que muda é que o corpo traz uma lista, e o 422 já vem do banco: a rota não precisa de if para ele.',
     file: 'src/routes/pedidos.ts',
@@ -939,7 +939,7 @@ app.route('/reservas', reservas) // um roteador por recurso, cada um no seu pref
     title: 'Teste e rode os testes',
     do: 'Clique em Testar agora: GET /pedidos/999 deve responder 404. Depois, rode os testes da etapa.',
     learn:
-      'Na aba Requisição, mande POST /pedidos com { "itens": [{ "produtoId": 1, "quantidade": 2 }] }, com os produtos já criados. Confira o 201, o Location e o total. Depois mande um produtoId que não existe: deve vir 422 e nenhum pedido novo na aba Banco. Então rode os testes.',
+      'Na aba Requisição, mande POST /pedidos com { "itens": [{ "produtoId": 1, "quantidade": 2 }] }, com os produtos já criados. Confira o 201, o Location e o total. Depois mande um produtoId que não existe: deve vir 422, e o pedido não é criado. Então rode os testes.',
     docs: ['status-http'],
     check: { kind: 'request', path: '/pedidos/999', status: 404, body: { status: 404 } },
   },
@@ -961,7 +961,7 @@ const PASSOS_VALIDACAO: GuidedStep[] = [
   },
   {
     title: 'Descreva a entrada com zod',
-    do: 'Clique em Abrir src/validacao.ts e escreva produtoSchema e pedidoSchema com z.object.',
+    do: 'Em src/validacao.ts, escreva produtoSchema e pedidoSchema com z.object.',
     learn:
       '[zod](zod-schema) descreve a forma de um dado e confere, em tempo de execução, se ele tem essa forma. z.object descreve um objeto, e cada campo é um tipo com regras encadeadas, como z.string().min(1). Escreva um schema por entrada da API.',
     file: 'src/validacao.ts',
@@ -1269,7 +1269,7 @@ const PASSOS_AUTH: GuidedStep[] = [
   },
   {
     title: 'A tabela usuarios',
-    do: 'Clique em Abrir migrations/003_usuarios.sql, crie a tabela usuarios (e-mail único, papel e senha_hash) e clique em Aplicar migrações.',
+    do: 'Em migrations/003_usuarios.sql, crie a tabela usuarios (e-mail único, papel e senha_hash). A migração roda sozinha quando você envia o projeto.',
     learn:
       'Um usuário tem e-mail único, papel e o hash da senha, nunca a senha. UNIQUE faz o banco recusar um e-mail repetido, e CHECK limita o papel aos valores permitidos. O papel padrão é cliente.',
     file: 'migrations/003_usuarios.sql',
@@ -1281,14 +1281,14 @@ const PASSOS_AUTH: GuidedStep[] = [
   senha_hash text NOT NULL,     -- só o hash; a senha nunca é gravada
   nivel text NOT NULL DEFAULT 'comum' CHECK (nivel IN ('comum', 'moderador')) -- só estes valores
 );`,
-      note: "No seu caso: a tabela é usuarios, a coluna é papel, o padrão é 'cliente' e os valores são 'cliente' e 'admin'. Salve e aplique na aba Banco.",
+      note: "No seu caso: a tabela é usuarios, a coluna é papel, o padrão é 'cliente' e os valores são 'cliente' e 'admin'.",
     },
     docs: ['migracao-sql'],
     check: { kind: 'file', path: 'migrations/003_usuarios.sql', contains: ['CREATE TABLE usuarios', 'UNIQUE', 'senha_hash', 'CHECK'] },
   },
   {
     title: 'Hash da senha com sal',
-    do: 'Clique em Abrir src/auth.ts e escreva hashSenha(senha) e confereSenha(senha, guardado).',
+    do: 'Em src/auth.ts, escreva hashSenha(senha) e confereSenha(senha, guardado).',
     learn:
       'Se o banco vazar, as senhas não podem vazar junto. Um [hash](hash-senha) é uma conta de mão única: dá para conferir uma senha, mas não recuperá-la. O sal, um texto aleatório por usuário, faz senhas iguais terem hashes diferentes. Grave "sal:hash" e, para conferir, refaça o hash com o mesmo sal.',
     file: 'src/auth.ts',
@@ -1319,7 +1319,7 @@ export async function hashPin(pin: string): Promise<string> {
   },
   {
     title: 'Cadastro no banco: criarUsuario',
-    do: 'Clique em Abrir src/db/usuarios.ts e escreva criarUsuario(db, email, senhaHash) com ON CONFLICT DO NOTHING, devolvendo { id, email, papel }.',
+    do: 'Em src/db/usuarios.ts, escreva criarUsuario(db, email, senhaHash) com ON CONFLICT DO NOTHING, devolvendo { id, email, papel }.',
     learn:
       'E-mail repetido deve virar 409, e a forma mais segura de saber é deixar o banco decidir. [ON CONFLICT DO NOTHING](on-conflict) ignora o INSERT que violaria o UNIQUE, e o RETURNING volta vazio: a função devolve undefined e a rota responde 409. Conferir antes com um SELECT deixa uma brecha, porque dois cadastros simultâneos passam os dois.',
     file: 'src/db/usuarios.ts',
@@ -1395,7 +1395,7 @@ export async function criarConvite(email: string): Promise<string> {
   },
   {
     title: 'Rotas de cadastro e login',
-    do: 'Clique em Abrir src/routes/usuarios.ts, escreva POST /usuarios e POST /login, ligue os dois caminhos no index e clique em Testar agora.',
+    do: 'Em src/routes/usuarios.ts, escreva POST /usuarios e POST /login, ligue os dois caminhos no index e clique em Testar agora.',
     learn:
       'POST /usuarios valida { email, senha } (senha com 8 caracteres ou mais), grava só o hash e responde 201 com { id, email, papel }; e-mail repetido responde 409. POST /login busca o usuário pelo e-mail, confere a senha e devolve o token. Senha errada e e-mail desconhecido respondem o mesmo 401, para não revelar quais e-mails existem.',
     file: 'src/routes/usuarios.ts',

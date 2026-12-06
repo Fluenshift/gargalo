@@ -75,14 +75,14 @@ SELECT setval('produtos_id_seq', ${TOTAL_BUSCA});`
 const PASSOS_LISTAGEM: GuidedStep[] = [
   {
     title: 'Conheça a tela',
-    do: 'Clique em Testar agora: o projeto já responde GET /health. Os arquivos ficam à esquerda e este painel guia cada passo.',
+    do: 'Clique em Testar agora: o projeto já responde GET /health. Os arquivos ficam no kit, na sua IDE, e este painel guia cada passo.',
     learn:
-      'À esquerda ficam os arquivos do projeto. Embaixo do editor ficam Testes, Requisição (chama sua API como um navegador faria), Banco e Console, e Rodar testes confere a etapa e dá até 3 estrelas. O projeto já responde GET /health: clique em Testar agora para ver.',
+      'Os arquivos do projeto ficam no kit, que você abre na sua IDE. Ao lado ficam Requisição (chama a API do seu último envio como um navegador faria) e Console, e cada envio confere a etapa e dá até 3 estrelas. O projeto já responde GET /health: clique em Testar agora para ver.',
     check: { kind: 'request', path: '/health', status: 200, body: { status: 'ok' } },
   },
   {
     title: 'A porta de entrada: src/index.ts',
-    do: 'Clique em Abrir src/index.ts e leia como o app liga cada caminho a um arquivo. Nada para digitar ainda.',
+    do: 'Abra src/index.ts na sua IDE e leia como o app liga cada caminho a um arquivo. Nada para digitar ainda.',
     learn:
       'Toda requisição entra por src/index.ts. Lá, new Hono() cria o [app](hono-app) e app.route liga cada caminho ao arquivo que cuida dele. Um arquivo por recurso deixa o index curto e fácil de ler.',
     file: 'src/index.ts',
@@ -129,7 +129,7 @@ export default {
   },
   {
     title: 'Leia a rota /health',
-    do: 'Clique em Abrir src/routes/health.ts e leia: a rota GET /produtos que você vai escrever tem esta forma.',
+    do: 'Abra src/routes/health.ts na sua IDE e leia: a rota GET /produtos que você vai escrever tem esta forma.',
     learn:
       'Uma rota recebe a requisição e devolve uma resposta; o SQL fica em src/db/, e a rota só chama. O banco chega em c.env.db, com o tipo [Env](env). [db.query](db-query) devolve as linhas como objetos.',
     file: 'src/routes/health.ts',
@@ -176,7 +176,7 @@ export async function health(env: Env): Promise<Response> {
   },
   {
     title: 'O que o src/http.ts já traz',
-    do: 'Clique em Abrir src/http.ts e leia as funções prontas: você vai usá-las, não editá-las.',
+    do: 'Abra src/http.ts na sua IDE e leia as funções prontas: você vai usá-las, não editá-las.',
     learn:
       'Este curso começa com src/http.ts pronto, para você focar em listar e buscar. [ErroHttp e problema](http-helpers) montam erros em [problem+json](problem-json), e deErro transforma qualquer erro lançado numa resposta. Você vai lançar ErroHttp nas etapas seguintes, para recusar entradas inválidas.',
     file: 'src/http.ts',
@@ -195,7 +195,7 @@ throw new ErroHttp(400, 'Busca inválida', 'Informe o que buscar.')`,
   },
   {
     title: 'O SQL: listarProdutos em src/db/produtos.ts',
-    do: 'Clique em Abrir src/db/produtos.ts e escreva listarProdutos(db): id, nome e preco_centavos, em ordem de id.',
+    do: 'Em src/db/produtos.ts, escreva listarProdutos(db): id, nome e preco_centavos, em ordem de id.',
     learn:
       'SELECT * traz toda coluna: se a tabela ganhar um campo interno, ele vaza na resposta. Liste as colunas e fixe a ordem com ORDER BY, ou a lista muda de lugar entre consultas. A função só devolve linhas; o HTTP fica na rota.',
     file: 'src/db/produtos.ts',
@@ -223,7 +223,7 @@ export async function listarClientes(db: Db): Promise<Cliente[]> {
   },
   {
     title: 'A rota GET /produtos',
-    do: 'Clique em Abrir src/routes/produtos.ts e escreva GET /produtos, que devolve listarProdutos em JSON.',
+    do: 'Em src/routes/produtos.ts, escreva GET /produtos, que devolve listarProdutos em JSON.',
     learn:
       'Crie o arquivo da rota em src/routes/. Ela chama listarProdutos e responde a lista em JSON; nada de SQL aqui. O arquivo exporta um roteador, e quem escolhe o caminho completo é o index.',
     file: 'src/routes/produtos.ts',
@@ -509,7 +509,7 @@ SELECT id, email FROM clientes WHERE lower(email) LIKE 'ana%'
   },
   {
     title: 'A migração do índice',
-    do: 'Clique em Abrir migrations/002_indice_busca.sql, crie o índice produtos_nome_idx sobre lower(nome) e clique em Aplicar migrações.',
+    do: 'Em migrations/002_indice_busca.sql, crie o índice produtos_nome_idx sobre lower(nome). A migração roda sozinha quando você envia o projeto.',
     learn:
       'O índice nasce numa migração nova, e não editando a anterior: a 001 já rodou. A expressão do índice tem de ser a mesma da consulta: se o índice é em lower(nome), a consulta usa lower(nome). A classe text_pattern_ops vem depois da expressão.',
     file: 'migrations/002_indice_busca.sql',
