@@ -151,7 +151,7 @@ health.get('/', async (c) => {
 })`,
       note: 'A sua rota GET /produtos terá esta forma: chama uma função de src/db/ e devolve JSON.',
     },
-    docs: ['hono-rotas', 'hono-json', 'env'],
+    docs: ['hono-rotas', 'hono-json'],
     byFramework: {
       fetch: {
         learn:
@@ -170,7 +170,7 @@ export async function health(env: Env): Promise<Response> {
 }`,
           note: 'A sua rota GET /produtos terá esta forma: chama uma função de src/db/ e devolve JSON.',
         },
-        docs: ['fetch-json', 'env'],
+        docs: ['fetch-json'],
       },
     },
   },
@@ -191,7 +191,7 @@ const naoAchou = problema(404, 'Rota não encontrada')
 throw new ErroHttp(400, 'Busca inválida', 'Informe o que buscar.')`,
       note: 'Você só vai usar essas funções; não precisa editar o arquivo.',
     },
-    docs: ['http-helpers', 'problem-json'],
+    docs: ['problem-json'],
   },
   {
     title: 'O SQL: listarProdutos em src/db/produtos.ts',
@@ -312,7 +312,7 @@ import { deErro, problema } from './http'
     return problema(404, 'Rota não encontrada') // nenhum if casou`,
           note: "No seu caso: importe produtos de './routes/produtos' e use pathname === '/produtos'.",
         },
-        docs: ['fetch-rotear', 'erro-lancado', 'http-helpers'],
+        docs: ['fetch-rotear', 'erro-lancado'],
         check: { kind: 'file', path: 'src/index.ts', contains: ["from './routes/produtos'", "pathname === '/produtos'", 'deErro(', 'problema(404'] },
       },
     },

@@ -6,7 +6,7 @@ import { highlight } from './oficina/editor'
 import { revealedHints } from './oficina/progress'
 import { KEY_URL, ask, deleteKey, loadKey, saveKey } from './oficina/projeto/assistente'
 import { buildContext } from './oficina/projeto/context'
-import { docsFor } from './oficina/projeto/docs'
+import { docsFor, type DocEntry } from './oficina/projeto/docs'
 import type { Prefill } from './oficina/projeto/http'
 import type { Project } from './oficina/projeto/project'
 import type { StageState } from './useStage'
@@ -64,17 +64,19 @@ function Code({ code, label }: { code: string; label: string }) {
   )
 }
 
-/** Text where `[term](doc-id)` becomes a link to that docs entry. */
-const linked = (text: string, onDoc: (id: string) => void) =>
-  text.split(/\[([^\]]+)\]\(([\w-]+)\)/).map((part, i, all) =>
-    i % 3 === 1 ? (
-      <button key={i} type="button" className="levels__map" onClick={() => onDoc(all[i + 1])}>
-        {part}
-      </button>
-    ) : i % 3 === 2 ? null : (
-      part
-    ),
-  )
+/** Text where `[term](doc-id)` links the term to its official page (#233); our own helpers stay plain text. */
+const linked = (text: string, docs: DocEntry[]) =>
+  text.split(/\[([^\]]+)\]\(([\w-]+)\)/).map((part, i, all) => {
+    if (i % 3 === 2) return null
+    const url = i % 3 === 1 && docs.find((d) => d.id === all[i + 1])?.url
+    return url ? <Official key={i} url={url} label={part} /> : part
+  })
+
+const Official = ({ url, label }: { url: string; label: string }) => (
+  <a className="levels__map" href={url} target="_blank" rel="noopener noreferrer">
+    {label} ↗
+  </a>
+)
 
 interface GuidedProps {
   course: string
@@ -82,11 +84,10 @@ interface GuidedProps {
   project: Project
   onRun: () => void
   onTry: (prefill: Prefill) => void
-  onDoc: (id: string) => void
 }
 
 /** A stage's guided steps (#137), one at a time: the concept, the pattern in code, its docs, and a check of that step alone. */
-function Guiado({ course, stage, project, onRun, onTry, onDoc }: GuidedProps) {
+function Guiado({ course, stage, project, onRun, onTry }: GuidedProps) {
   const steps = stage.steps!.map((s) => stepFor(s, project.framework))
   const last = steps.length - 1
   const [step, go] = useStep(course, stage.id, last)
@@ -145,7 +146,7 @@ function Guiado({ course, stage, project, onRun, onTry, onDoc }: GuidedProps) {
               <strong>Faça agora:</strong> {s.do}
             </p>
           ) : (
-            <p className="oficina__statement">{linked(s.learn, onDoc)}</p>
+            <p className="oficina__statement">{linked(s.learn, docs)}</p>
           )}
         </div>
         {s.example && (
@@ -158,26 +159,17 @@ function Guiado({ course, stage, project, onRun, onTry, onDoc }: GuidedProps) {
         {s.do && (
           <div className="passos__why">
             <p className="projeto__label">Por quê</p>
-            <p className="oficina__statement">{linked(s.learn, onDoc)}</p>
+            <p className="oficina__statement">{linked(s.learn, docs)}</p>
           </div>
         )}
         {s.docs && (
           <p className="passos__docs">
             Ver na documentação:{' '}
             {s.docs.map((id, i) => {
-              const e = docs.find((d) => d.id === id)
+              const e = docs.find((d) => d.id === id)!
               return (
                 <Fragment key={id}>
-                  {e?.url && (
-                    <>
-                      <a className="levels__map" href={e.url} target="_blank" rel="noopener noreferrer">
-                        {e.title} ↗
-                      </a>{' '}
-                    </>
-                  )}
-                  <button type="button" className="levels__map" onClick={() => onDoc(id)}>
-                    {e?.url ? 'resumo' : (e?.title ?? id)}
-                  </button>
+                  <Official url={e.url!} label={e.title} />
                   {i < s.docs!.length - 1 && ' · '}
                 </Fragment>
               )
@@ -530,24 +522,15 @@ export function Resultados({ s, project, warming }: { s: StageState; project: Pr
   )
 }
 
-/** The guide beside the editor: the current step, then, closed, the stage's details, hints and the framework's docs. */
+/** The guide beside the editor: the current step, then, closed, the stage's details and hints. */
 export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Project; onTry: (prefill: Prefill) => void; onRun: () => void }) {
   const { course, stage, passed, failure, explanation } = s
   // Hints per stage the player asked for with "Ver próxima dica", on top of hint 1 and one per failed run.
   const [revealed, setRevealed] = useState<Record<string, number>>({})
   const [note, setNote] = useState('')
   const [assistant, setAssistant] = useState(false)
-  const docsRef = useRef<HTMLDetailsElement>(null)
 
   const visibleHints = revealedHints(stage.hints, s.failed, revealed[stage.id] ?? 0)
-
-  /** Opens the docs and brings that entry into view. */
-  const showDoc = (id: string) => {
-    docsRef.current!.open = true
-    const entry = document.getElementById(`doc-${id}`)
-    entry?.scrollIntoView({ block: 'start' })
-    entry?.focus({ preventScroll: true })
-  }
 
   const copy = async () => {
     try {
@@ -562,7 +545,7 @@ export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Pr
     <div className="projeto__slot etapa">
       <h3 className="etapa__title">{stage.title}</h3>
       {stage.steps ? (
-        <Guiado key={`${course.id}:${stage.id}`} course={course.id} stage={stage} project={project} onRun={onRun} onTry={onTry} onDoc={showDoc} />
+        <Guiado key={`${course.id}:${stage.id}`} course={course.id} stage={stage} project={project} onRun={onRun} onTry={onTry} />
       ) : (
         <Passos key={`${course.id}:${stage.id}`} course={course.id} stageId={stage.id} statement={stage.statement} onRun={onRun} />
       )}
@@ -622,30 +605,6 @@ export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Pr
           )}
         </details>
       )}
-
-      <details className="etapa__docs" ref={docsRef}>
-        <summary>Documentação</summary>
-        {docsFor(project.framework).map((section) => (
-          <section key={section.title} className="projeto__slot">
-            <h4 className="projeto__label">{section.title}</h4>
-            {section.entries.map((e) => (
-              <div key={e.id} id={`doc-${e.id}`} className="etapa__doc" tabIndex={-1}>
-                <p>
-                  <strong>{e.title}.</strong> {e.text}
-                </p>
-                {e.url && (
-                  <p>
-                    <a className="levels__map" href={e.url} target="_blank" rel="noopener noreferrer">
-                      Documentação oficial ↗
-                    </a>
-                  </p>
-                )}
-                {e.code && <pre className="code code--wrap">{e.code}</pre>}
-              </div>
-            ))}
-          </section>
-        ))}
-      </details>
     </div>
   )
 }

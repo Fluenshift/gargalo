@@ -283,12 +283,12 @@ const PASSOS_OLA: GuidedStep[] = [
       'Toda API tem um GET /health: balanceadores o chamam para saber se a instância está viva. Esta rota espera o banco responder antes de dizer ok, e se o banco cair, ela falha junto.',
     file: 'src/routes/health.ts',
     example: { file: 'src/routes/health.ts', code: HEALTH_ROUTE, exact: true, note: DIGITE },
-    docs: ['hono-rotas', 'env'],
+    docs: ['hono-rotas'],
     check: { kind: 'file', path: 'src/routes/health.ts', contains: ['export const health', 'await bancoResponde(c.env.db)'] },
     byFramework: {
       fetch: {
         example: { file: 'src/routes/health.ts', code: HEALTH_ROUTE_FETCH, exact: true, note: DIGITE },
-        docs: ['fetch-json', 'env'],
+        docs: ['fetch-json'],
         check: { kind: 'file', path: 'src/routes/health.ts', contains: ['export async function health', 'await bancoResponde(env.db)'] },
       },
     },
@@ -525,7 +525,7 @@ export async function criarCategoria(db: Db, nome: string): Promise<Categoria> {
 }`,
       note: 'No seu caso: a tabela é produtos, a função é criarProduto(db, p) e os campos são nome e preco_centavos; RETURNING devolve id, nome, preco_centavos.',
     },
-    docs: ['db-camada', 'db-query', 'returning'],
+    docs: ['db-query', 'returning'],
     check: { kind: 'file', path: 'src/db/produtos.ts', contains: ['export async function criarProduto', 'RETURNING'] },
   },
   {

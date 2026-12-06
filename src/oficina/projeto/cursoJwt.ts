@@ -74,7 +74,7 @@ import { confereSenha } from '../senha'
 if (!(await confereSenha(senha, usuario.senha_hash))) throw new ErroHttp(401, 'Credenciais inválidas')`,
       note: 'Você só vai importar essas funções; não precisa editar os arquivos.',
     },
-    docs: ['senha-helper', 'http-helpers', 'problem-json'],
+    docs: ['problem-json'],
   },
   {
     title: 'A tabela usuarios, com a Ana dentro',
@@ -298,8 +298,7 @@ const PASSOS_REFRESH: GuidedStep[] = [
     do: 'Em src/routes/login.ts, passe o banco para emitirTokens e clique em Testar agora: o login responde 200 de novo, agora com o refresh_token.',
     learn:
       'Só a última linha da rota muda: emitirTokens recebe o banco antes do id. Na aba Requisição, faça login e veja os dois tokens na resposta; o refresh_token também aparece na tabela refresh_tokens, na aba Banco.',
-    ...comFetch(digite(3, 'src/routes/login.ts'), { docs: ['env'] }),
-    docs: ['env'],
+    ...digite(3, 'src/routes/login.ts'),
     check: { kind: 'request', method: 'POST', path: '/login', send: { body: ANA }, status: 200, body: LOGIN_OK.body, absent: LOGIN_OK.absent },
   },
   {
