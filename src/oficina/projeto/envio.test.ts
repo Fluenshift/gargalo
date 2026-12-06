@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { deflateRawSync } from 'node:zlib'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { TestResult } from '../exercise'
-import { COURSES } from './courses'
+import { ALL_COURSES } from './courses'
 import { MAX_BYTES, MAX_FILES, readSubmission, zipEntries, type UploadEntry } from './envio'
 import type { Framework, Project } from './project'
 import { executeProjectTests } from './runtime'
@@ -92,7 +92,7 @@ const filesOf = async (entries: UploadEntry[]) => {
 
 describe('envio', () => {
   // Phase 1 of the spec: code written outside the site gets, once sent, the result the same code gets in the editor.
-  for (const course of COURSES) {
+  for (const course of ALL_COURSES) {
     const stage = course.stages.at(-1)!
     for (const framework of ['hono', 'fetch'] as Framework[]) {
       it(`${course.id} (${framework}): pasta e .zip dão o mesmo resultado que o editor`, async () => {

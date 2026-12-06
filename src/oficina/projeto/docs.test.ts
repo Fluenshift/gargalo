@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COURSES } from './courses'
+import { ALL_COURSES } from './courses'
 import { docsFor } from './docs'
 import { stepFor } from './stage'
 
@@ -51,7 +51,7 @@ describe('steps point to official docs only', () => {
   for (const framework of ['hono', 'fetch'] as const) {
     it(`${framework}: every step docs id has a url`, () => {
       const url = new Map(docsFor(framework).flatMap((s) => s.entries.map((e) => [e.id, e.url])))
-      const missing = COURSES.flatMap((c) =>
+      const missing = ALL_COURSES.flatMap((c) =>
         c.stages.flatMap((st) =>
           (st.steps ?? []).flatMap((s) => (stepFor(s, framework).docs ?? []).filter((id) => !url.get(id)).map((id) => `${c.id}/${st.id}/${s.title} → ${id}`)),
         ),
