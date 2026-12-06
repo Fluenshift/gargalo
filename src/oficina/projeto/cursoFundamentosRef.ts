@@ -110,7 +110,7 @@ const NOME_FETCH = lines(
   '}',
 )
 
-const ERROS = lines(
+export const ERROS = lines(
   '// Toda resposta de erro do mural tem o mesmo formato: { "erro": "o que deu errado" }.',
   'export function erro(status: number, mensagem: string): Response {',
   '  return Response.json({ erro: mensagem }, { status })',

@@ -185,6 +185,8 @@ export interface ProjectCourse {
   baseFiles?: Record<string, string>
   /** Per framework, files a new project also starts with: the first app of a course built from blank(), as in Fundamentos. */
   starterFiles?: Record<Framework, Record<string, string>>
+  /** Id of the course whose every stage must pass before this one opens: the Lista de tarefas waits for Fundamentos. */
+  after?: string
 }
 
 export interface StageResult {

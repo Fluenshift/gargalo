@@ -22,7 +22,8 @@ import { dropDev, prewarm } from './oficina/projeto/runner'
 import { Ajuda, Aprendido, Etapa, Lembrar, Resultados, StageStrip } from './Etapa'
 import { useStage } from './useStage'
 import { HttpClient } from './HttpClient'
-import { COURSES, courseOf } from './oficina/projeto/courses'
+import { COURSES, courseOf, lockedBy } from './oficina/projeto/courses'
+import { LockIcon } from './LockIcon'
 import { toolsAt, type Tool } from './oficina/projeto/stage'
 import { OpenApi } from './OpenApi'
 import { Carga } from './Carga'
@@ -354,6 +355,7 @@ export function Projetos({ open }: { open?: string }) {
   const [name, setName] = useState('')
   const [framework, setFramework] = useState<Framework>('hono')
   const [courseId, setCourseId] = useState(COURSES[0].id)
+  const results = loadSavedResults()
   const [renaming, setRenaming] = useState<string>()
   const [status, setStatus] = useState('')
   const update = (next: ProjectEntry[]) => {
@@ -429,14 +431,22 @@ export function Projetos({ open }: { open?: string }) {
             const [when, what] = c.summary.includes(': ')
               ? [c.summary.slice(0, c.summary.indexOf(': ')), c.summary.slice(c.summary.indexOf(': ') + 2)]
               : ['', c.summary]
+            // A course that waits for another can't be picked until that one is done (Fundamentos can't be skipped).
+            const lock = lockedBy(c, results)
             return (
               <label key={c.id} className="projetos__course">
-                <input type="radio" name="course" value={c.id} checked={courseId === c.id} onChange={() => setCourseId(c.id)} />
+                <input type="radio" name="course" value={c.id} checked={courseId === c.id} disabled={!!lock} onChange={() => setCourseId(c.id)} />
                 <span className="projetos__course-head">
                   <span className="projetos__course-n">{i + 1}</span>
                   <strong>{c.title}</strong>
                 </span>
-                {when && <span className="projetos__when">{when}</span>}
+                {lock ? (
+                  <span className="projetos__when">
+                    <LockIcon /> Abre quando você terminar {lock.title.split(':')[0]}
+                  </span>
+                ) : (
+                  when && <span className="projetos__when">{when}</span>
+                )}
                 <span className="projetos__hint">{what.charAt(0).toUpperCase() + what.slice(1)}</span>
               </label>
             )

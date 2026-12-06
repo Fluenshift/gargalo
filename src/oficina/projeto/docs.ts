@@ -1128,10 +1128,43 @@ const FUNDAMENTOS_DOCS: DocSection = {
   ],
 }
 
+const TAREFAS_DOCS: DocSection = {
+  title: 'Lista de tarefas',
+  entries: [
+    {
+      id: 'sql-default',
+      url: 'https://www.postgresql.org/docs/current/ddl-default.html',
+      title: 'Valor padrão',
+      text: 'DEFAULT dá o valor da coluna quando o INSERT não diz nada: DEFAULT false começa falso, e DEFAULT now() anota o horário em que a linha foi gravada.',
+      code: `CREATE TABLE lembretes (
+  id serial PRIMARY KEY,
+  lido boolean NOT NULL DEFAULT false,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);`,
+    },
+    {
+      id: 'coalesce',
+      url: 'https://www.postgresql.org/docs/current/functions-conditional.html#FUNCTIONS-COALESCE-NVL-IFNULL',
+      title: 'COALESCE',
+      text: 'Devolve o primeiro valor que não é null. Num UPDATE, COALESCE($2, coluna) troca o valor só quando o novo veio.',
+      code: 'UPDATE lembretes SET lido = COALESCE($2, lido) WHERE id = $1',
+    },
+    {
+      id: 'number-isinteger',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Reference/Global_Objects/Number/isInteger',
+      title: 'Number.isInteger',
+      text: 'Diz se um valor é um número inteiro. Number("abc") dá NaN, e Number.isInteger(NaN) é false.',
+      code: `Number.isInteger(Number('7')) // true
+Number.isInteger(Number('abc')) // false`,
+    },
+  ],
+}
+
 /** The docs a step links to: the framework's sections, the API's errors, the Env, Express, then each course's own sections. */
 export const docsFor = (framework: Framework): DocSection[] => [
   ...(framework === 'hono' ? HONO : FETCH),
   FUNDAMENTOS_DOCS,
+  TAREFAS_DOCS,
   ERROS_DOCS,
   ENV_DOCS,
   EXPRESS_DOCS,

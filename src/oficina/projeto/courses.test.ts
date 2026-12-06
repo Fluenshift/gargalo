@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { COURSES } from './courses'
+import { COURSES, courseOf, lockedBy } from './courses'
 import { docsFor } from './docs'
-import { stepFor } from './stage'
+import { stageResultId, stepFor } from './stage'
 
 // #239: the Oficina has no editor since #214 phase 3; the player writes in their own IDE and sends the folder.
 const EDITOR_ERA = [
@@ -58,5 +58,21 @@ describe('review questions', () => {
       }),
     )
     expect(problems).toEqual([])
+  })
+})
+
+describe('a course that opens after another (#245)', () => {
+  const tarefas = courseOf('tarefas')
+  const passed = (ids: string[]) => Object.fromEntries(ids.map((id) => [stageResultId('fundamentos', id), { stars: 1, cost: 0, p99Ms: 0, availability: 1 }]))
+  const all = courseOf('fundamentos').stages.map((s) => s.id)
+
+  it('stays locked until every stage of the course before it has passed', () => {
+    expect(lockedBy(tarefas, {})?.id).toBe('fundamentos')
+    expect(lockedBy(tarefas, passed(all.slice(0, -1)))?.id).toBe('fundamentos')
+    expect(lockedBy(tarefas, passed(all))).toBeUndefined()
+  })
+
+  it('never locks a course without a prerequisite', () => {
+    expect(lockedBy(courseOf('fundamentos'), {})).toBeUndefined()
   })
 })
