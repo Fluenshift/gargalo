@@ -15,7 +15,7 @@ A change is done when `pnpm run lint && pnpm run test:coverage && pnpm run build
 ## Oficina
 
 - Every course stage (`src/oficina/projeto/`) has a reference solution for each framework the course offers, which gets 3 stars (visible, hidden and requirement-change tests), and naive code that loses at least one, in the course's test file. Every step check passes on the reference, and file checks fail on the code the player starts from. Any change to a course, a check or the project runtime keeps those outcomes.
-- The Oficina teaches through its docs: a step links each new term to its entry in `src/oficina/projeto/docs.ts`, and the entry links to the official page (`url`), except for the course's own helpers.
+- The Oficina teaches through the official docs (#233): a step links each new term to its entry in `src/oficina/projeto/docs.ts`, and the player sees only that entry's official page (`url`). A step's `docs` list names only entries with a `url`; a term for the course's own helpers stays plain text.
 
 ## Product voice
 

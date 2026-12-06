@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { COURSES } from './courses'
 import { docsFor } from './docs'
+import { stepFor } from './stage'
 
 const HOSTS = ['hono.dev', 'expressjs.com', 'developer.mozilla.org', 'www.postgresql.org', 'zod.dev', 'www.rfc-editor.org', 'docs.github.com']
 
@@ -27,6 +29,21 @@ describe('Hono to Express section', () => {
         .find((e) => e.id === 'express-erro')
       expect(erro?.text).toContain('Express 4')
       expect(erro?.code).toContain('next(err)')
+    })
+  }
+})
+
+// #233: a step shows only official pages, so every "Ver na documentação" id must have one.
+describe('steps point to official docs only', () => {
+  for (const framework of ['hono', 'fetch'] as const) {
+    it(`${framework}: every step docs id has a url`, () => {
+      const url = new Map(docsFor(framework).flatMap((s) => s.entries.map((e) => [e.id, e.url])))
+      const missing = COURSES.flatMap((c) =>
+        c.stages.flatMap((st) =>
+          (st.steps ?? []).flatMap((s) => (stepFor(s, framework).docs ?? []).filter((id) => !url.get(id)).map((id) => `${c.id}/${st.id}/${s.title} → ${id}`)),
+        ),
+      )
+      expect(missing).toEqual([])
     })
   }
 })

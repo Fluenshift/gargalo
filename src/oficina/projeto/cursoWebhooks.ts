@@ -81,7 +81,6 @@ const PASSOS_FILA: GuidedStep[] = [
 const { valor_centavos, url_notificacao } = await lerPagamento(req)`,
       note: 'Você só vai importar essas funções; não precisa editar os arquivos.',
     },
-    docs: ['loja-exemplo', 'env', 'http-helpers'],
   },
   {
     title: 'As tabelas pagamentos e entregas',
@@ -213,7 +212,7 @@ const PASSOS_ASSINAR: GuidedStep[] = [
     learn:
       'enviar assina o corpo e faz o POST com [env.fetch](fetch-enviar), levando o id e a assinatura nos cabeçalhos. [resposta.ok](fetch-enviar) é true para qualquer status 2xx: só então o aviso conta como entregue. processarEntregas passa pela fila e devolve quantos foram entregues e quantos falharam.',
     ...digite(2, 'src/webhooks.ts'),
-    docs: ['fetch-enviar', 'loja-exemplo'],
+    docs: ['fetch-enviar'],
     check: {
       kind: 'file',
       path: 'src/webhooks.ts',
@@ -248,7 +247,6 @@ const PASSOS_ASSINAR: GuidedStep[] = [
     learn:
       'O Console mostra o que a loja respondeu: 200 quando a assinatura confere. Na aba Requisição, crie um pagamento com url_notificacao https://loja.exemplo/fora-do-ar e processe a fila: a loja responde 503, e a entrega fica como falhou, para sempre. A etapa 3 resolve isso.',
     ...digite(2, 'src/index.ts'),
-    docs: ['loja-exemplo'],
     check: { kind: 'request', method: 'POST', path: '/entregas/processar', status: 200, before: [pago(`${LOJA}/webhooks`)] },
   },
 ]
@@ -303,7 +301,7 @@ const PASSOS_BACKOFF: GuidedStep[] = [
     do: 'Clique em Testar agora: um aviso para um endereço que não existe falha sem derrubar a rota. Depois, na aba Requisição, crie um pagamento com url_notificacao https://loja.exemplo/instavel e processe a fila algumas vezes.',
     learn:
       'A loja instável recusa as duas primeiras tentativas de cada aviso. O Console mostra cada recusa, e a tabela entregas mostra tentativas e proxima_em crescendo. Processar antes da hora não manda nada; depois de 2 e de 4 segundos, a terceira tentativa chega.',
-    docs: ['loja-exemplo', 'backoff'],
+    docs: ['backoff'],
     check: { kind: 'request', method: 'POST', path: '/entregas/processar', status: 200, before: [pago('https://outra.exemplo/webhooks')] },
   },
 ]
