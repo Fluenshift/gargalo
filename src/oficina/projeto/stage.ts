@@ -183,6 +183,8 @@ export interface ProjectCourse {
   blank?: boolean
   /** Files added to the framework's starter, such as helpers the course's hints rely on. */
   baseFiles?: Record<string, string>
+  /** Per framework, files a new project also starts with: the first app of a course built from blank(), as in Fundamentos. */
+  starterFiles?: Record<Framework, Record<string, string>>
 }
 
 export interface StageResult {

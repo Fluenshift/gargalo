@@ -3,7 +3,18 @@ import { COURSES } from './courses'
 import { docsFor } from './docs'
 import { stepFor } from './stage'
 
-const HOSTS = ['hono.dev', 'expressjs.com', 'developer.mozilla.org', 'www.postgresql.org', 'zod.dev', 'www.rfc-editor.org', 'docs.github.com']
+const HOSTS = [
+  'hono.dev',
+  'expressjs.com',
+  'developer.mozilla.org',
+  'www.postgresql.org',
+  'zod.dev',
+  'www.rfc-editor.org',
+  'docs.github.com',
+  'bun.sh',
+  'www.typescriptlang.org',
+  'code.visualstudio.com',
+]
 
 describe('official docs links', () => {
   for (const framework of ['hono', 'fetch'] as const) {

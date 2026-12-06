@@ -227,7 +227,7 @@ describe('toolsAt', () => {
 describe('COURSES', () => {
   it('have distinct ids', () => {
     expect(new Set(COURSES.map((c) => c.id)).size).toBe(COURSES.length)
-    expect(courseOf('nada')).toBe(COURSES[0])
+    expect(courseOf('nada').id).toBe('ecommerce')
     expect(courseOf(undefined).id).toBe('ecommerce')
   })
 })

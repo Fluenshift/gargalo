@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { COURSES } from './courses'
+import { docsFor } from './docs'
 import { stepFor } from './stage'
 
 // #239: the Oficina has no editor since #214 phase 3; the player writes in their own IDE and sends the folder.
@@ -32,4 +33,30 @@ describe('course text speaks of the IDE, not the old editor', () => {
       expect(stale).toEqual([])
     })
   }
+})
+
+// #242: the review card links each concept to its official page and names the step where a wrong answer's concept came in.
+describe('review questions', () => {
+  it('have concepts with an official page, 2 or 3 questions with distinct options, a right answer among them and a real step', () => {
+    const url = new Map((['hono', 'fetch'] as const).flatMap((f) => docsFor(f).flatMap((s) => s.entries.map((e) => [e.id, e.url]))))
+    const problems = COURSES.flatMap((c) =>
+      c.stages.flatMap((st) => {
+        if (!st.review) return []
+        const where = `${c.id}/${st.id}`
+        const titles = new Set((st.steps ?? []).map((s) => s.title))
+        const { concepts, questions } = st.review
+        return [
+          ...concepts.filter((id) => !url.get(id)).map((id) => `${where}: conceito ${id} sem página oficial`),
+          ...(questions.length >= 2 && questions.length <= 3 ? [] : [`${where}: ${questions.length} perguntas`]),
+          ...(new Set(questions.map((q) => q.id)).size === questions.length ? [] : [`${where}: ids repetidos`]),
+          ...questions.flatMap((q) => [
+            ...(titles.has(q.step) ? [] : [`${where}/${q.id}: passo "${q.step}" não existe`]),
+            ...(q.answer >= 0 && q.answer < q.options.length ? [] : [`${where}/${q.id}: resposta fora das opções`]),
+            ...(new Set(q.options).size === q.options.length ? [] : [`${where}/${q.id}: opções repetidas`]),
+          ]),
+        ]
+      }),
+    )
+    expect(problems).toEqual([])
+  })
 })

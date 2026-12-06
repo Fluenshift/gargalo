@@ -378,7 +378,7 @@ export function Projetos({ open }: { open?: string }) {
     const id = crypto.randomUUID().slice(0, 8)
     const first = courseOf(course).starter
     const base = courseOf(course).blank ? blank(id, fw) : starter(id, fw)
-    const created = first ? { ...first, id } : { ...base, files: { ...base.files, ...courseOf(course).baseFiles } }
+    const created = first ? { ...first, id } : { ...base, files: { ...base.files, ...courseOf(course).baseFiles, ...courseOf(course).starterFiles?.[fw] } }
     saveProject(created)
     update([...list, { id, name: projectName, framework: created.framework, course }])
     setName('')
@@ -411,10 +411,7 @@ export function Projetos({ open }: { open?: string }) {
       {firstTime && (
         <section className="projetos__start" aria-labelledby="projetos-start">
           <h2 id="projetos-start">Nunca escreveu uma API? Comece por aqui.</h2>
-          <p>
-            Você começa com um projeto vazio e cada passo diz o que abrir, o que digitar e por quê. Em poucos minutos, a sua primeira rota responde no
-            navegador.
-          </p>
+          <p>Você começa pela máquina: instalar o Bun, abrir o projeto na sua IDE e rodar os testes. Cada passo diz o que fazer, em que arquivo e por quê.</p>
           <button type="button" className="btn btn--primary" onClick={() => start(COURSES[0].id, 'hono', 'Minha primeira API')}>
             Começar do zero
           </button>
