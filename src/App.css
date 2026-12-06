@@ -718,7 +718,8 @@ ul {
   margin-top: var(--space-10);
 }
 
-/* Dock: the pieces as pills, then Recomeçar and Rodar. The pieces scroll sideways when they do not fit. */
+/* Dock: the pieces as pills, then Recomeçar and Rodar. The pieces wrap into rows (#234); past 30% of
+   the window the strip scrolls down so the canvas keeps its height. */
 .dock {
   flex: none;
   display: flex;
@@ -743,8 +744,10 @@ ul {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-8);
-  overflow-x: auto;
+  max-height: 30vh;
+  overflow-y: auto;
   /* Room for the focus ring inside the scroller. */
   padding: var(--space-4);
 }
@@ -5040,6 +5043,11 @@ textarea::placeholder {
   .dock__actions,
   .dock__blocked {
     flex: 1 0 100%;
+  }
+
+  /* Three rows of pieces at most on a phone; the rest scroll down. */
+  .dock__parts {
+    max-height: calc(3 * var(--control-md) + 2 * var(--space-8) + 2 * var(--space-4) + 6px);
   }
 
   .dock__actions .run {
