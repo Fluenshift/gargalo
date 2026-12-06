@@ -69,7 +69,7 @@ const PASSOS_FILA: GuidedStep[] = [
   },
   {
     title: 'O que já vem pronto',
-    do: 'Clique em Abrir src/env.ts e leia; depois abra src/pagamento.ts e src/http.ts. Você vai usar os três, não editá-los.',
+    do: 'Abra src/env.ts na sua IDE e leia; depois abra src/pagamento.ts e src/http.ts. Você vai usar os três, não editá-los.',
     learn:
       'O jogo bloqueia a internet, então src/env.ts entrega um [env.fetch](loja-exemplo) que só alcança uma loja de teste, e o WEBHOOK_SEGREDO combinado com ela. src/pagamento.ts confere o corpo de POST /pagamentos e lança um [ErroHttp](http-helpers) 400 quando falta algo.',
     file: 'src/env.ts',
@@ -84,7 +84,7 @@ const { valor_centavos, url_notificacao } = await lerPagamento(req)`,
   },
   {
     title: 'As tabelas pagamentos e entregas',
-    do: 'Clique em Abrir migrations/001_webhooks.sql, digite o código abaixo e clique em Aplicar migrações.',
+    do: 'Em migrations/001_webhooks.sql, digite o código abaixo. A migração roda sozinha quando você envia o projeto.',
     learn:
       'entregas é a fila: cada linha é um aviso, com para onde vai, o corpo e o status. O corpo fica guardado como texto, exatamente como vai sair, porque a assinatura da etapa 2 é feita sobre esses bytes. tentativas e proxima_em só entram em uso na etapa 3, quando a API tentar de novo.',
     ...digite(1, 'migrations/001_webhooks.sql', 'Os comentários (-- …) explicam o código: digitá-los é opcional.'),
@@ -103,7 +103,7 @@ const { valor_centavos, url_notificacao } = await lerPagamento(req)`,
   },
   {
     title: 'Pagamento e aviso na mesma transação',
-    do: 'Clique em Abrir src/db/entregas.ts e digite criarPagamento.',
+    do: 'Em src/db/entregas.ts, digite criarPagamento.',
     learn:
       'criarPagamento grava o pagamento e a entrega dentro de [db.transaction](db-transaction): ou os dois ficam, ou nenhum. É o padrão [outbox](outbox): se a API avisasse a loja antes de gravar, uma falha no meio deixaria um aviso de pagamento que não existe. O evento vira texto com JSON.stringify e entra pela fila.',
     ...digite(1, 'src/db/entregas.ts'),
@@ -116,7 +116,7 @@ const { valor_centavos, url_notificacao } = await lerPagamento(req)`,
   },
   {
     title: 'A rota POST /pagamentos',
-    do: 'Clique em Abrir src/routes/pagamentos.ts e digite a rota.',
+    do: 'Em src/routes/pagamentos.ts, digite a rota.',
     learn:
       'A rota lê os dados com lerPagamento, chama criarPagamento e responde 201 com o pagamento. Ela não fala com a loja: quem entrega é outra rota, na etapa 2.',
     ...comFetch(digite(1, 'src/routes/pagamentos.ts'), {
@@ -138,10 +138,10 @@ const { valor_centavos, url_notificacao } = await lerPagamento(req)`,
     title: 'Ligue a rota e veja a fila',
     do: 'Em src/index.ts, troque o conteúdo pelo código abaixo e clique em Testar agora: o pagamento responde 201.',
     learn:
-      '[app.route](hono-route) liga /pagamentos ao roteador, e [app.onError](hono-erros) responde o 400 dos dados inválidos. Depois, na aba Banco, abra a tabela entregas: o aviso está lá, pendente, esperando quem o entregue.',
+      '[app.route](hono-route) liga /pagamentos ao roteador, e [app.onError](hono-erros) responde o 400 dos dados inválidos. O aviso fica na tabela entregas, pendente, esperando quem o entregue; o teste da etapa confere.',
     ...comFetch(digite(1, 'src/index.ts'), {
       learn:
-        'O index separa o caminho, chama a função do recurso e envolve tudo num [try/catch](erro-lancado): o deErro responde o 400 dos dados inválidos. Depois, na aba Banco, abra a tabela entregas: o aviso está lá, pendente, esperando quem o entregue.',
+        'O index separa o caminho, chama a função do recurso e envolve tudo num [try/catch](erro-lancado): o deErro responde o 400 dos dados inválidos. O aviso fica na tabela entregas, pendente, esperando quem o entregue; o teste da etapa confere.',
       docs: ['fetch-rotear', 'erro-lancado'],
     }),
     docs: ['hono-route', 'hono-erros'],
@@ -177,7 +177,7 @@ const PASSOS_ASSINAR: GuidedStep[] = [
   },
   {
     title: 'Assinar com HMAC',
-    do: 'Clique em Abrir src/assinatura.ts e digite assinar(segredo, corpo).',
+    do: 'Em src/assinatura.ts, digite assinar(segredo, corpo).',
     learn:
       '[crypto.subtle](subtle-sign) é a criptografia que já vem no navegador e no servidor. importKey transforma o segredo numa chave HMAC-SHA256, e sign calcula a assinatura do corpo, em bytes. A última linha escreve cada byte com dois dígitos hexadecimais, o formato que a loja espera.',
     ...digite(2, 'src/assinatura.ts'),
@@ -208,7 +208,7 @@ const PASSOS_ASSINAR: GuidedStep[] = [
   },
   {
     title: 'Mandar o aviso',
-    do: 'Clique em Abrir src/webhooks.ts e digite enviar e processarEntregas.',
+    do: 'Em src/webhooks.ts, digite enviar e processarEntregas.',
     learn:
       'enviar assina o corpo e faz o POST com [env.fetch](fetch-enviar), levando o id e a assinatura nos cabeçalhos. [resposta.ok](fetch-enviar) é true para qualquer status 2xx: só então o aviso conta como entregue. processarEntregas passa pela fila e devolve quantos foram entregues e quantos falharam.',
     ...digite(2, 'src/webhooks.ts'),
@@ -228,7 +228,7 @@ const PASSOS_ASSINAR: GuidedStep[] = [
   },
   {
     title: 'A rota POST /entregas/processar',
-    do: 'Clique em Abrir src/routes/entregas.ts e digite a rota.',
+    do: 'Em src/routes/entregas.ts, digite a rota.',
     learn:
       'Em produção, quem esvazia a fila é um agendador (cron) que chama a entrega a cada poucos segundos, longe da requisição do cliente. No jogo, o agendador é você: cada POST /entregas/processar é uma passada pela fila.',
     ...comFetch(digite(2, 'src/routes/entregas.ts'), {

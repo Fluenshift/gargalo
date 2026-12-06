@@ -1,5 +1,6 @@
 // Source text of the files "Baixar projeto" adds to the player's: the Postgres adapter, migrations, server and test support.
-// They are code for the exported Node project (not run by the game), kept as plain strings; exportar.test.ts runs the adapter and migrations.
+// They are code for the exported Bun project (not run by the game), kept as plain strings; exportar.test.ts runs the adapter, the migrations
+// and the test support, so these files must also run on Node: no Bun-only API outside servidor.ts.
 
 export const BANCO = String.raw`// The same db contract the Oficina gives your code, { query(sql, params), transaction(fn) }, over Postgres.
 // DATABASE_URL set: pg against that server (docker compose up -d). Not set: PGlite, Postgres in WASM, saved in ./.dados.
@@ -113,8 +114,7 @@ export async function abrirBanco(url = process.env.DATABASE_URL, pasta = process
 `
 
 export const MIGRAR = String.raw`// Applies the files in migrations/ that are not in _migrations yet, in numeric order, each in its own transaction.
-import { readdirSync, readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { abrirBanco, type Db } from './banco'
 
 const NUMERADA = /^(\d+)_.*\.sql$/
@@ -122,7 +122,8 @@ const NUMERADA = /^(\d+)_.*\.sql$/
 export async function migrar(db: Db, pasta = 'migrations'): Promise<string[]> {
   await db.exec('CREATE TABLE IF NOT EXISTS _migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())')
   const feitas = new Set((await db.query<{ name: string }>('SELECT name FROM _migrations')).map((r) => r.name))
-  const arquivos = readdirSync(pasta)
+  // The first stage has no SQL yet: no folder, nothing to apply.
+  const arquivos = (existsSync(pasta) ? readdirSync(pasta) : [])
     .filter((f) => NUMERADA.test(f))
     .sort((a, b) => Number(NUMERADA.exec(a)![1]) - Number(NUMERADA.exec(b)![1]) || a.localeCompare(b))
   const aplicadas: string[] = []
@@ -141,8 +142,8 @@ export async function migrar(db: Db, pasta = 'migrations'): Promise<string[]> {
   return aplicadas
 }
 
-// npm run migrar
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// bun run migrar
+if (import.meta.main) {
   const banco = await abrirBanco()
   const aplicadas = await migrar(banco)
   console.log(aplicadas.length ? 'Migrações aplicadas: ' + aplicadas.join(', ') : 'Nada a migrar.')
@@ -150,8 +151,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 }
 `
 
-export const SERVIDOR = String.raw`// npm start: migrates, then serves the app from src/index.ts. Hono and fetch puro are both { fetch(req, env) }.
-import { serve } from '@hono/node-server'
+export const SERVIDOR = String.raw`// bun start: migrates, then serves the app from src/index.ts. Hono and fetch puro are both { fetch(req, env) }.
 import type { Env } from '../env'
 import app from '../index'
 import { abrirBanco } from './banco'
@@ -166,12 +166,12 @@ const porta = Number(process.env.PORT ?? 3000)
 // Not a literal: a course whose Env has only db must still compile. The test store logs each delivery here, as in the game's Console.
 const fora = { db: banco, fetch: receptor((nivel, texto) => console[nivel](texto)), WEBHOOK_SEGREDO }
 const env: Env = fora
-const servidor = serve({ fetch: (req: Request) => (app as { fetch(req: Request, env: Env): Response | Promise<Response> }).fetch(req, env), port: porta })
+const servidor = Bun.serve({ fetch: (req: Request) => (app as { fetch(req: Request, env: Env): Response | Promise<Response> }).fetch(req, env), port: porta })
 console.log('Ouvindo em http://localhost:' + porta)
 
 for (const sinal of ['SIGINT', 'SIGTERM']) {
   process.on(sinal, () => {
-    servidor.close()
+    void servidor.stop()
     void banco.close().finally(() => process.exit(0))
   })
 }
@@ -179,7 +179,6 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
 
 export const SUPORTE = String.raw`// Runs the acceptance cases of the stages (from the Gargalo) against src/index.ts and an in-memory Postgres (PGlite).
 import { PGlite } from '@electric-sql/pglite'
-import { expect } from 'vitest'
 import type { Env } from '../src/env'
 import app from '../src/index'
 import { pgliteBanco, type Banco, type Db } from '../src/infra/banco'
@@ -223,6 +222,11 @@ export async function preparar(banco: Banco, seed?: string) {
   await banco.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
   await migrar(banco)
   if (seed) await banco.exec(seed)
+}
+
+/** Fails the test with this message, in any test runner. */
+function confere(ok: unknown, mensagem: string): void {
+  if (!ok) throw new Error(mensagem)
 }
 
 /** Objects match when every expected key matches; arrays and values match exactly. */
@@ -305,42 +309,34 @@ export async function rodar(banco: Banco, caso: Caso) {
     const esperado = passo.expect && preencher(passo.expect, vars)
     if (esperado) {
       const onde = 'Requisição ' + (i + 1) + ' (' + (passo.request.method ?? 'GET') + ' ' + passo.request.path + '): '
-      expect(res.status, onde + 'status ' + JSON.stringify(res.body)).toBe(esperado.status)
-      for (const [nome, valor] of Object.entries(esperado.headers ?? {})) expect([valor].flat(), onde + 'cabeçalho ' + nome).toContain(res.headers[nome.toLowerCase()] ?? null)
-      if (esperado.body !== undefined) expect(casa(esperado.body, res.body), onde + 'corpo diferente do esperado. Esperado ' + JSON.stringify(esperado.body) + ', recebido ' + JSON.stringify(res.body)).toBe(true)
+      confere(res.status === esperado.status, onde + 'status ' + res.status + ', esperado ' + esperado.status + '. Corpo: ' + JSON.stringify(res.body))
+      for (const [nome, valor] of Object.entries(esperado.headers ?? {})) {
+        const veio = res.headers[nome.toLowerCase()] ?? null
+        confere([valor].flat().includes(veio as string), onde + 'cabeçalho ' + nome + ' ' + JSON.stringify(veio) + ', esperado ' + JSON.stringify(valor))
+      }
+      if (esperado.body !== undefined) confere(casa(esperado.body, res.body), onde + 'corpo diferente do esperado. Esperado ' + JSON.stringify(esperado.body) + ', recebido ' + JSON.stringify(res.body))
       const vazou = esperado.absent && chaveProibida(res.body, esperado.absent)
-      expect(vazou, onde + 'a resposta traz o campo ' + vazou + ', que não pode sair').toBeFalsy()
-      if (esperado.maxQueries !== undefined) expect(res.consultas, onde + 'consultas ao banco').toBeLessThanOrEqual(esperado.maxQueries)
+      confere(!vazou, onde + 'a resposta traz o campo ' + vazou + ', que não pode sair')
+      if (esperado.maxQueries !== undefined) confere(res.consultas <= esperado.maxQueries, onde + res.consultas + ' consultas ao banco, no máximo ' + esperado.maxQueries)
     }
     for (const [nome, de] of Object.entries(passo.save ?? {})) {
       const valor = escolher(res, de)
-      expect(valor, 'a resposta não tem ' + de + ' (para {{' + nome + '}})').not.toBeUndefined()
+      confere(valor !== undefined, 'a resposta não tem ' + de + ' (para {{' + nome + '}})')
       vars[nome] = valor
     }
   }
   if (caso.db) {
     const linhas = await banco.query(caso.db.sql, preencher(caso.db.params, vars))
-    if (caso.db.rows !== undefined) expect(casa(caso.db.rows, linhas), 'estado do banco diferente do esperado: ' + JSON.stringify(linhas)).toBe(true)
+    if (caso.db.rows !== undefined) confere(casa(caso.db.rows, linhas), 'estado do banco diferente do esperado: ' + JSON.stringify(linhas))
   }
 }
 `
 
-export const VITEST_CONFIG = `import { defineConfig } from 'vitest/config'
-
-// PGlite takes a few seconds to start; each test file opens one.
-export default defineConfig({ test: { include: ['tests/*.test.ts'], testTimeout: 30_000, hookTimeout: 60_000 } })
-`
-
-export const VITEST_HISTORICO = `import { defineConfig } from 'vitest/config'
-
-export default defineConfig({ test: { include: ['tests/historico/*.test.ts'], testTimeout: 30_000, hookTimeout: 60_000 } })
-`
-
-// The player's code (src/, minus the kit's src/infra/) gets no Node types: the judge runs it in a browser worker, where
-// Request, Response and fetch exist and process, fs and Buffer do not. The kit's runtime and the tests run on Node.
+// The player's code (src/, minus the kit's src/infra/) gets no Bun types: the judge runs it in a browser worker, where
+// Request, Response and fetch exist and process, fs, Buffer and Bun do not. The kit's runtime and the tests run on Bun.
 export const TSCONFIG = `{
   "files": [],
-  "references": [{ "path": "./tsconfig.src.json" }, { "path": "./tsconfig.node.json" }]
+  "references": [{ "path": "./tsconfig.src.json" }, { "path": "./tsconfig.bun.json" }]
 }
 `
 
@@ -364,19 +360,19 @@ export const TSCONFIG_SRC = `{
 }
 `
 
-export const TSCONFIG_NODE = `{
+export const TSCONFIG_BUN = `{
   "compilerOptions": {
     ${COMPILER},
-    "types": ["node"]
+    "types": ["bun"]
   },
-  "include": ["src/infra", "tests", "vitest.config.ts", "vitest.historico.config.ts"]
+  "include": ["src/infra", "tests"]
 }
 `
 
-/** npm test runs it first: an import the judge refuses fails here, with file, line and reason, before any test. */
+/** bun run test runs it first: an import the judge refuses fails here, with file, line and reason, before any test. */
 export const conferir = (
   packages: string[],
-) => String.raw`// npm run conferir: the imports the Gargalo's judge accepts. Packages: ${packages.join(', ')}; project files with ./ or ../.
+) => String.raw`// bun run conferir: the imports the Gargalo's judge accepts. Packages: ${packages.join(', ')}; project files with ./ or ../.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -408,7 +404,7 @@ if (problemas.length) {
 }
 `
 
-export const COMPOSE = `# npm run banco  (docker compose up -d)
+export const COMPOSE = `# bun run banco  (docker compose up -d)
 services:
   postgres:
     image: postgres:17

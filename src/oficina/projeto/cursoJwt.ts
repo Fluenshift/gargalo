@@ -61,7 +61,7 @@ const PASSOS_LOGIN: GuidedStep[] = [
   },
   {
     title: 'O que já vem pronto',
-    do: 'Clique em Abrir src/senha.ts e leia; depois abra src/http.ts. Você vai usar as funções dos dois, não editá-las.',
+    do: 'Abra src/senha.ts na sua IDE e leia; depois abra src/http.ts. Você vai usar as funções dos dois, não editá-las.',
     learn:
       'O curso começa com dois arquivos prontos, para você focar nos tokens. [confereSenha](senha-helper) refaz o hash da senha digitada e diz se bate com o guardado no banco. [ErroHttp e problema](http-helpers) montam erros em problem+json, e deErro transforma qualquer erro lançado numa resposta.',
     file: 'src/senha.ts',
@@ -78,7 +78,7 @@ if (!(await confereSenha(senha, usuario.senha_hash))) throw new ErroHttp(401, 'C
   },
   {
     title: 'A tabela usuarios, com a Ana dentro',
-    do: 'Clique em Abrir migrations/001_usuarios.sql, digite o código abaixo e clique em Aplicar migrações.',
+    do: 'Em migrations/001_usuarios.sql, digite o código abaixo. A migração roda sozinha quando você envia o projeto.',
     learn:
       'A [migração](sql-migracao) cria a tabela usuarios e já grava uma usuária para você testar: ana@exemplo.com, com a senha senha-da-ana. A coluna senha_hash guarda só "sal:hash", nunca a senha. Copie o hash exatamente como está: é o da senha senha-da-ana.',
     ...digite(1, 'migrations/001_usuarios.sql', 'O hash é longo: copie e cole. Os comentários (-- …) são opcionais.'),
@@ -91,7 +91,7 @@ if (!(await confereSenha(senha, usuario.senha_hash))) throw new ErroHttp(401, 'C
   },
   {
     title: 'Buscar quem está entrando',
-    do: 'Clique em Abrir src/db/usuarios.ts e digite buscarCredenciais(db, email).',
+    do: 'Em src/db/usuarios.ts, digite buscarCredenciais(db, email).',
     learn:
       'O login precisa do id e do senha_hash de quem tem aquele e-mail; o SQL fica em src/db/, e a rota só chama a função. O e-mail entra por [$1 em params](db-query), nunca colado no SQL. Só o login lê o senha_hash: nenhuma resposta da API o devolve.',
     ...digite(1, 'src/db/usuarios.ts'),
@@ -104,7 +104,7 @@ if (!(await confereSenha(senha, usuario.senha_hash))) throw new ErroHttp(401, 'C
   },
   {
     title: 'Assinar o access token',
-    do: 'Clique em Abrir src/auth.ts e digite criarAccessToken(usuarioId), que assina o JWT, e emitirTokens(usuarioId), que monta a resposta do login.',
+    do: 'Em src/auth.ts, digite criarAccessToken(usuarioId), que assina o JWT, e emitirTokens(usuarioId), que monta a resposta do login.',
     learn:
       "O [helper JWT do Hono](hono-jwt) assina para você: sign(dados, segredo, 'HS256') devolve o token pronto. Os dados são sub, o id do usuário em texto, e exp, o momento em que o token vence, em segundos. O access token vive pouco de propósito, para que um token vazado pare logo de funcionar: aqui 60 segundos, para você ver vencer, e em produção uns 15 minutos.",
     ...comFetch(digite(1, 'src/auth.ts'), {
@@ -126,7 +126,7 @@ if (!(await confereSenha(senha, usuario.senha_hash))) throw new ErroHttp(401, 'C
   },
   {
     title: 'A rota POST /login',
-    do: 'Clique em Abrir src/routes/login.ts e digite a rota POST /login.',
+    do: 'Em src/routes/login.ts, digite a rota POST /login.',
     learn:
       'A rota lê email e senha, busca o usuário e confere a senha com confereSenha. E-mail desconhecido e senha errada respondem o mesmo [401](auth-401-403) "Credenciais inválidas": assim ninguém descobre quais e-mails existem. Deu certo, responde 200 com o que emitirTokens montou.',
     ...comFetch(digite(1, 'src/routes/login.ts'), {
@@ -197,7 +197,7 @@ const PASSOS_PROTEGIDA: GuidedStep[] = [
   },
   {
     title: 'A rota GET /eu',
-    do: 'Clique em Abrir src/routes/eu.ts e digite a rota GET /eu.',
+    do: 'Em src/routes/eu.ts, digite a rota GET /eu.',
     learn:
       'A rota chama exigirLogin na primeira linha: se ele lançar, o handler para ali e o deErro responde o 401. Com o id em mãos, busca o usuário e devolve id e email. Toda rota que precisar de login começa com essa mesma linha.',
     ...comFetch(digite(2, 'src/routes/eu.ts'), {
@@ -251,7 +251,7 @@ const PASSOS_REFRESH: GuidedStep[] = [
   },
   {
     title: 'A tabela refresh_tokens',
-    do: 'Clique em Abrir migrations/002_refresh_tokens.sql, digite o código abaixo e clique em Aplicar migrações.',
+    do: 'Em migrations/002_refresh_tokens.sql, digite o código abaixo. A migração roda sozinha quando você envia o projeto.',
     learn:
       'Cada linha é um refresh token vivo: o valor, de quem é e até quando vale. [REFERENCES](migracao-sql) liga o usuario_id à tabela usuarios. O access token não vai para o banco: a assinatura basta para conferi-lo.',
     ...digite(3, 'migrations/002_refresh_tokens.sql', 'Os comentários (-- …) explicam o código: digitá-los é opcional.'),
@@ -264,7 +264,7 @@ const PASSOS_REFRESH: GuidedStep[] = [
   },
   {
     title: 'Guardar e gastar o refresh token',
-    do: 'Clique em Abrir src/db/refresh.ts e digite guardarRefresh(db, usuarioId) e consumirRefresh(db, token).',
+    do: 'Em src/db/refresh.ts, digite guardarRefresh(db, usuarioId) e consumirRefresh(db, token).',
     learn:
       'O refresh token não precisa de assinatura: é um valor aleatório, de [crypto.randomUUID()](random-uuid), que só o banco conhece. Gastar é apagar: [DELETE … RETURNING](delete-returning) remove a linha e devolve o usuario_id numa consulta só. Token já usado, vencido ou inventado não acha linha, e a função devolve undefined.',
     ...digite(3, 'src/db/refresh.ts'),
@@ -297,13 +297,13 @@ const PASSOS_REFRESH: GuidedStep[] = [
     title: 'O login devolve o par',
     do: 'Em src/routes/login.ts, passe o banco para emitirTokens e clique em Testar agora: o login responde 200 de novo, agora com o refresh_token.',
     learn:
-      'Só a última linha da rota muda: emitirTokens recebe o banco antes do id. Na aba Requisição, faça login e veja os dois tokens na resposta; o refresh_token também aparece na tabela refresh_tokens, na aba Banco.',
+      'Só a última linha da rota muda: emitirTokens recebe o banco antes do id. Na aba Requisição, faça login e veja os dois tokens na resposta; o teste da etapa confere que o refresh_token ficou guardado na tabela refresh_tokens.',
     ...digite(3, 'src/routes/login.ts'),
     check: { kind: 'request', method: 'POST', path: '/login', send: { body: ANA }, status: 200, body: LOGIN_OK.body, absent: LOGIN_OK.absent },
   },
   {
     title: 'A rota POST /refresh',
-    do: 'Clique em Abrir src/routes/refresh.ts e digite a rota POST /refresh.',
+    do: 'Em src/routes/refresh.ts, digite a rota POST /refresh.',
     learn:
       'A rota lê o refresh_token do corpo e o gasta com consumirRefresh. Não achou linha: 401 "Refresh token inválido", e o cliente manda o usuário fazer login de novo. Achou: responde um par novo, com outro refresh token.',
     ...comFetch(digite(3, 'src/routes/refresh.ts'), {

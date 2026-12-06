@@ -48,7 +48,7 @@ const RULES: Rule[] = [
     /(\S+) importa "([^"]+)", mas esse arquivo não existe/,
     (m) => ({
       title: 'Arquivo importado não existe',
-      detail: `${m[1]} importa "${m[2]}", que não está na árvore de arquivos.`,
+      detail: `${m[1]} importa "${m[2]}", que não está no envio.`,
       next: 'Confira o nome e a pasta (o caminho é relativo ao arquivo que importa) ou crie o arquivo.',
     }),
   ],

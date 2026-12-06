@@ -55,7 +55,8 @@ describe('exportFiles on the e-commerce reference project', () => {
     expect(tests.filter((p) => !p.includes('historico'))).toEqual(['tests/etapa-07-auth.test.ts'])
     expect(files['tests/historico/etapa-01-primeiros-passos.test.ts']).toContain("from '../../src/infra/banco'")
     expect(files['tests/historico/etapa-03-produtos.test.ts']).toContain('Caneta')
-    expect(files['vitest.historico.config.ts']).toContain('tests/historico')
+    expect(JSON.parse(files['package.json']).scripts['test:historico']).toBe('bun test --timeout 60000 tests/historico')
+    expect(files['tests/etapa-07-auth.test.ts']).toContain("from 'bun:test'")
   })
 
   it('tests the stage the kit is for, which fails until it is done, and keeps the passed ones in tests/historico/', () => {
@@ -73,18 +74,23 @@ describe('exportFiles on the e-commerce reference project', () => {
     expect(exportFiles(reference, ctx({ results: {} }))['README.md']).toContain('_Nenhuma etapa concluída ainda._')
   })
 
-  it("checks imports before the tests and keeps Node's types out of the player's code", () => {
-    expect(JSON.parse(files['package.json']).scripts.pretest).toBe('tsx src/infra/conferir.ts')
+  it("checks imports before the tests and keeps Bun's types out of the player's code", () => {
+    expect(JSON.parse(files['package.json']).scripts.pretest).toBe('bun src/infra/conferir.ts')
     expect(files['src/infra/conferir.ts']).toContain('new Set(["hono","hono/http-exception","hono/jwt","zod"])')
     expect(JSON.parse(files['tsconfig.src.json'])).toMatchObject({ compilerOptions: { types: [] }, exclude: ['src/infra'] })
-    expect(JSON.parse(files['tsconfig.node.json']).compilerOptions.types).toEqual(['node'])
+    expect(JSON.parse(files['tsconfig.bun.json'])).toMatchObject({ compilerOptions: { types: ['bun'] }, include: ['src/infra', 'tests'] })
   })
 
-  it('lists the dependencies the code imports, with the server and both databases', () => {
-    const pkg = JSON.parse(files['package.json']) as { name: string; dependencies: Record<string, string>; scripts: Record<string, string> }
+  // #240: the kit runs on Bun alone: Bun serves, runs TypeScript and tests, so Node, tsx and vitest are not needed.
+  it('runs on Bun, with the dependencies the code imports and both databases', () => {
+    const pkg = JSON.parse(files['package.json']) as Record<string, Record<string, string>> & { name: string }
     expect(pkg.name).toBe('minha-api-de-pedidos')
-    expect(Object.keys(pkg.dependencies)).toEqual(expect.arrayContaining(['hono', '@hono/node-server', 'pg', '@electric-sql/pglite', 'zod']))
-    expect(pkg.scripts).toMatchObject({ start: expect.any(String), test: 'vitest run' })
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(['@electric-sql/pglite', 'hono', 'pg', 'zod'])
+    expect(Object.keys(pkg.devDependencies).sort()).toEqual(['@types/bun', '@types/pg', 'typescript'])
+    expect(pkg.scripts).toMatchObject({ start: 'bun src/infra/servidor.ts', migrar: 'bun src/infra/migrar.ts', test: 'bun test --timeout 60000 tests/etapa' })
+    expect(Object.keys(files).filter((p) => p.startsWith('vitest'))).toEqual([])
+    expect(files['src/infra/servidor.ts']).toContain('Bun.serve(')
+    expect(files['tests/suporte.ts']).not.toContain('vitest')
     expect(importedPackages({ a: "import { z } from 'zod'\nimport x from 'node:fs'\nimport y from '@a/b/c'\nimport z2 from './local'" })).toEqual([
       '@a/b',
       'zod',
@@ -105,6 +111,8 @@ describe('exportFiles on the e-commerce reference project', () => {
     ])
       expect(readme, section).toContain(section)
     expect(readme).toContain('`GET /produtos/{id}`')
+    for (const command of ['bun install', 'bun start', 'bun run test', 'bun run migrar', 'bun run test:historico']) expect(readme, command).toContain(command)
+    expect(readme).not.toMatch(/\bnpm\b|Node 22/)
     expect(readme).toContain('Health check (3 de 3 estrelas)')
     expect(readme).toContain('https://github.com/new')
     const commands = [
@@ -243,6 +251,11 @@ describe('the exported database adapter', () => {
         writeFileSync(join(pasta, '011_ruim.sql'), 'CREATE TABLE a (z int);')
         await expect(migrar(db, pasta)).rejects.toThrow('A migração 011_ruim.sql falhou')
         expect((await db.query('SELECT name FROM _migrations ORDER BY name')).map((r) => r.name)).toEqual(['002_a.sql', '010_b.sql'])
+      })
+
+      // The first stage has no SQL yet, so a project may have no migrations/ folder at all.
+      it('migrates nothing when the project has no migrations folder', async () => {
+        expect(await migrar(open(), join(dir, 'sem-migracoes-' + name))).toEqual([])
       })
     })
 })

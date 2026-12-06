@@ -223,7 +223,7 @@ return Response.json(autores.map((a) => ({ ...a, livros: livros.filter((l) => l.
     title: 'Condição de corrida: ler, esperar, gravar',
     do: 'Clique em Testar agora e leia o código de /produtos/1/comprar: ele lê o estoque, espera e só então grava.',
     learn:
-      'A compra lê o estoque, decide e só depois grava. Se duas compras do último item chegam juntas, as duas leem 1, as duas decidem vender e o item é vendido duas vezes. O Testar agora faz uma compra só e não mostra isso: o bug só aparece com dois pedidos ao mesmo tempo, e é o Rodar testes que os envia.',
+      'A compra lê o estoque, decide e só depois grava. Se duas compras do último item chegam juntas, as duas leem 1, as duas decidem vender e o item é vendido duas vezes. O Testar agora faz uma compra só e não mostra isso: o bug só aparece com dois pedidos ao mesmo tempo, e são os testes da conferência que os enviam.',
     check: { kind: 'request', method: 'POST', path: '/produtos/1/comprar', status: 201 },
   },
   {

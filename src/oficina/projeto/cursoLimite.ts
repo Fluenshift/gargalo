@@ -57,7 +57,7 @@ const PASSOS_BALDE: GuidedStep[] = [
   },
   {
     title: 'O que já vem pronto',
-    do: 'Clique em Abrir src/http.ts e leia; depois abra src/env.ts. Você vai usar os dois, não editá-los.',
+    do: 'Abra src/http.ts na sua IDE e leia; depois abra src/env.ts. Você vai usar os dois, não editá-los.',
     learn:
       'O curso começa com dois arquivos prontos, para você focar no balde. [ErroHttp e problema](http-helpers) montam erros em problem+json, e deErro transforma qualquer erro lançado numa resposta. src/env.ts diz o que o app recebe de fora: só o banco, em [env.db](env), com query e transaction.',
     file: 'src/http.ts',
@@ -75,7 +75,7 @@ const resposta = problema(429, 'Muitas requisições')`,
   },
   {
     title: 'A tabela baldes',
-    do: 'Clique em Abrir migrations/001_baldes.sql, digite o código abaixo e clique em Aplicar migrações.',
+    do: 'Em migrations/001_baldes.sql, digite o código abaixo. A migração roda sozinha quando você envia o projeto.',
     learn:
       'Cada linha é o balde de um cliente: a chave dele, quantas fichas sobraram e quando o balde foi contado pela última vez. As fichas são double precision porque voltam aos poucos: depois de 6 segundos, o balde ganha meia ficha. Com o momento da última conta, a API calcula quanto encheu sem precisar de um relógio rodando.',
     ...digite(1, 'migrations/001_baldes.sql', 'Os comentários (-- …) explicam o código: digitá-los é opcional.'),
@@ -88,7 +88,7 @@ const resposta = problema(429, 'Muitas requisições')`,
   },
   {
     title: 'Ler e gravar o balde',
-    do: 'Clique em Abrir src/db/baldes.ts e digite garantirBalde, lerBalde e salvarBalde.',
+    do: 'Em src/db/baldes.ts, digite garantirBalde, lerBalde e salvarBalde.',
     learn:
       'garantirBalde cria o balde cheio para um cliente novo; com [ON CONFLICT DO NOTHING](on-conflict), um cliente que já tem balde fica como está. Depois dele, lerBalde sempre acha a linha, e salvarBalde grava as fichas que sobraram e o momento da conta. O SQL fica em src/db/, e a chave entra por [$1 em params](db-query).',
     ...digite(1, 'src/db/baldes.ts'),
@@ -106,7 +106,7 @@ const resposta = problema(429, 'Muitas requisições')`,
   },
   {
     title: 'Gastar uma ficha',
-    do: 'Clique em Abrir src/limite.ts e digite gastarFicha(db, cliente), que reabastece o balde e gasta uma ficha.',
+    do: 'Em src/limite.ts, digite gastarFicha(db, cliente), que reabastece o balde e gasta uma ficha.',
     learn:
       'Ninguém põe fichas no balde de tempos em tempos: a cada requisição, a conta vê quanto tempo passou desde a última e devolve as fichas desse tempo, sem passar de 5. [Date](date-now) mede em milissegundos, por isso o / 1000. Com uma ficha ou mais, gasta uma, grava e devolve 0; com menos, devolve quantos segundos faltam para completar uma ficha, arredondados para cima.',
     file: 'src/limite.ts',
@@ -133,7 +133,7 @@ const resposta = problema(429, 'Muitas requisições')`,
   },
   {
     title: 'A rota GET /frase',
-    do: 'Clique em Abrir src/routes/frase.ts e digite a rota GET /frase.',
+    do: 'Em src/routes/frase.ts, digite a rota GET /frase.',
     learn:
       'A rota chama limitar na primeira linha: se voltar uma resposta, devolve o 429 e para ali. Passou, responde a frase. Toda rota que você quiser proteger começa com essas mesmas duas linhas.',
     ...comFetch(digite(1, 'src/routes/frase.ts'), {
@@ -199,9 +199,9 @@ const PASSOS_RAJADA: GuidedStep[] = [
   },
   {
     title: 'O limite segura a rajada',
-    do: 'Clique em Testar agora: o teste gasta as 5 fichas e confere que a sexta ainda responde 429. Depois, clique em Rodar testes: a rajada de 8 deixa 3 de fora.',
+    do: 'Clique em Testar agora: o teste gasta as 5 fichas e confere que a sexta ainda responde 429. Depois, envie o projeto: o teste da rajada manda 8 e deixa 3 de fora.',
     learn:
-      'Na aba Requisição, as requisições saem uma de cada vez, então a rajada só aparece nos testes: oito requisições ao mesmo tempo, e o balde termina vazio. Na aba Banco, a tabela baldes mostra quantas fichas sobraram para cada chave que você usou.',
+      'Na aba Requisição, as requisições saem uma de cada vez, então a rajada só aparece nos testes: oito requisições ao mesmo tempo, e o balde termina vazio.',
     docs: ['corrida-saldo', 'select-for-update'],
     check: { kind: 'request', path: '/frase', send: { headers: chave('ana') }, status: 429, body: LIMITE_429.body, before: gastaCinco('ana') },
   },

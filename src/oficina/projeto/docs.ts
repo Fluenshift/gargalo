@@ -685,7 +685,7 @@ const categoria = achado(await buscarCategoria(c.env.db, idDe(id)), 'Categoria')
         id: 'migracao-sql',
         url: 'https://www.postgresql.org/docs/current/ddl-constraints.html',
         title: 'CREATE TABLE e chave estrangeira',
-        text: 'Uma migração é um arquivo SQL em migrations/, aplicado na aba Banco. REFERENCES liga uma coluna à chave de outra tabela: o banco recusa um valor que não existe lá. CHECK e UNIQUE fazem o banco recusar dados ruins.',
+        text: 'Uma migração é um arquivo SQL em migrations/, aplicado quando o projeto é enviado. REFERENCES liga uma coluna à chave de outra tabela: o banco recusa um valor que não existe lá. CHECK e UNIQUE fazem o banco recusar dados ruins.',
         code: String.raw`CREATE TABLE itens (
   id serial PRIMARY KEY,
   pedido_id int NOT NULL REFERENCES pedidos (id), -- precisa existir em pedidos
@@ -972,9 +972,123 @@ if (tentativas >= 5) // desiste`,
   ],
 }
 
-/** The reference beside the editor: the framework's sections, the API's errors, the Env, Express, then each course's own sections. */
+/** Fundamentos (#243): the machine, HTTP and the TypeScript a first API needs. */
+const FUNDAMENTOS_DOCS: DocSection = {
+  title: 'Fundamentos: máquina, HTTP e TypeScript',
+  entries: [
+    {
+      id: 'bun-instalar',
+      url: 'https://bun.sh/docs/installation',
+      title: 'Instalar o Bun',
+      text: 'O Bun roda TypeScript e os testes, e instala os pacotes do projeto. No Windows, o comando de instalação vai no PowerShell; no macOS e no Linux, no Terminal. Depois, abra um terminal novo e confira a versão.',
+      code: 'bun --version',
+    },
+    {
+      id: 'terminal',
+      url: 'https://code.visualstudio.com/docs/terminal/basics',
+      title: 'O terminal',
+      text: 'O terminal é onde você digita comandos. No VS Code, Terminal > Novo terminal abre um já dentro da pasta do projeto.',
+    },
+    {
+      id: 'ide-pasta',
+      url: 'https://code.visualstudio.com/docs/editing/workspaces/workspaces',
+      title: 'Abrir a pasta na IDE',
+      text: 'Abra a pasta inteira do projeto, e não um arquivo só: assim a IDE mostra todos os arquivos e entende os imports. No VS Code, Arquivo > Abrir pasta.',
+    },
+    {
+      id: 'bun-install',
+      url: 'https://bun.sh/docs/pm/cli/install',
+      title: 'bun install',
+      text: 'Baixa os pacotes que o package.json pede para a pasta node_modules. Rode uma vez por projeto, e de novo quando o package.json mudar.',
+      code: 'bun install',
+    },
+    {
+      id: 'bun-test',
+      url: 'https://bun.sh/docs/test',
+      title: 'bun test',
+      text: 'Roda os testes. No kit, bun run test roda os da entrega atual, e bun run test:historico, os das entregas que já passaram.',
+      code: 'bun run test\nbun run test:historico',
+    },
+    {
+      id: 'bun-run',
+      url: 'https://bun.sh/docs/runtime',
+      title: 'bun start',
+      text: 'Roda o script start do package.json, que sobe a sua API em http://localhost:3000. Ctrl+C no terminal para a API.',
+      code: 'bun start',
+    },
+    {
+      id: 'http-visao',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Guides/Overview',
+      title: 'HTTP: pedido e resposta',
+      text: 'Um pedido leva um método (GET lê, POST cria) e um caminho. A resposta volta com um status, cabeçalhos e um corpo.',
+      code: 'GET /ola\n\n200 OK\nContent-Type: application/json\n\n{ "mensagem": "olá" }',
+    },
+    {
+      id: 'content-type',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Reference/Headers/Content-Type',
+      title: 'Content-Type',
+      text: 'O cabeçalho que diz o formato do corpo. Com application/json, o app lê o corpo como um objeto; sem ele, recebe um texto.',
+    },
+    {
+      id: 'status-400',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Reference/Status/400',
+      title: '400 Bad Request',
+      text: 'O pedido veio com dados inválidos, como um nome vazio. A culpa é de quem pediu, e o corpo diz o que corrigir.',
+    },
+    {
+      id: 'status-404',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Reference/Status/404',
+      title: '404 Not Found',
+      text: 'O que se pediu não existe: um caminho sem rota, ou um recurso que não está no banco.',
+    },
+    {
+      id: 'ts-tipos',
+      url: 'https://www.typescriptlang.org/docs/handbook/2/everyday-types.html',
+      title: 'Tipos do dia a dia',
+      text: 'string, number e boolean são os tipos básicos. Uma interface descreve um objeto: os campos que ele tem e o tipo de cada um.',
+      code: 'interface Recado {\n  autor: string\n  texto: string\n}',
+    },
+    {
+      id: 'ts-funcoes',
+      url: 'https://www.typescriptlang.org/docs/handbook/2/functions.html',
+      title: 'Funções com tipos',
+      text: 'Os parâmetros e o retorno levam tipos. autor?: string diz que o autor pode não vir; o tipo depois dos parênteses diz o que a função devolve.',
+      code: "function assinatura(autor?: string): string {\n  return autor ? 'por ' + autor : 'anônimo'\n}",
+    },
+    {
+      id: 'template-string',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Reference/Template_literals',
+      title: 'Template string',
+      text: 'Um texto entre crases, em que ${...} encaixa um valor.',
+      code: 'const texto = `por ${autor}`',
+    },
+    {
+      id: 'ts-modulos',
+      url: 'https://www.typescriptlang.org/docs/handbook/2/modules.html',
+      title: 'import e export',
+      text: 'Cada arquivo é um módulo: o que ele exporta com export, outro arquivo importa com import, pelo caminho relativo.',
+      code: "// src/recados.ts\nexport function assinatura(autor?: string): string { … }\n\n// src/index.ts\nimport { assinatura } from './recados'",
+    },
+    {
+      id: 'string-trim',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Reference/Global_Objects/String/trim',
+      title: 'trim',
+      text: 'Tira os espaços das pontas de um texto: "  Ana  ".trim() dá "Ana", e "   ".trim() dá "".',
+    },
+    {
+      id: 'console-log',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/API/console/log_static',
+      title: 'console.log',
+      text: 'Escreve valores no Console: o jeito mais rápido de ver o que uma variável tem enquanto a API roda.',
+      code: "console.log('nome:', nome)",
+    },
+  ],
+}
+
+/** The docs a step links to: the framework's sections, the API's errors, the Env, Express, then each course's own sections. */
 export const docsFor = (framework: Framework): DocSection[] => [
   ...(framework === 'hono' ? HONO : FETCH),
+  FUNDAMENTOS_DOCS,
   ERROS_DOCS,
   ENV_DOCS,
   EXPRESS_DOCS,

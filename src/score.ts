@@ -17,6 +17,8 @@ const NO_FAILURES = 0.99999
 export const XP_PER_LEVEL = 100
 export const XP_PER_BOSS = 300
 export const XP_PER_STAR = 50
+/** Each review question answered right in the Oficina (#242), once per question. */
+export const XP_PER_ANSWER = 10
 
 /** Ranks in order, each with the XP it takes. */
 export const RANKS: { title: string; xp: number }[] = [

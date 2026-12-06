@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { logLocation } from './oficina/projeto/files'
 import {
   type Framework,
@@ -19,10 +19,11 @@ import { loadSavedResults } from './oficina/progress'
 import { zip } from './oficina/projeto/zip'
 import { folderEntries, readSubmission, zipEntries, type UploadEntry } from './oficina/projeto/envio'
 import { dropDev, prewarm } from './oficina/projeto/runner'
-import { Etapa, Resultados, StageStrip } from './Etapa'
+import { Ajuda, Aprendido, Etapa, Lembrar, Resultados, StageStrip } from './Etapa'
 import { useStage } from './useStage'
 import { HttpClient } from './HttpClient'
 import { COURSES, courseOf } from './oficina/projeto/courses'
+import { toolsAt, type Tool } from './oficina/projeto/stage'
 import { OpenApi } from './OpenApi'
 import { Carga } from './Carga'
 import type { CodeError, LogLine, RequestOutcome, Route } from './oficina/projeto/runtime'
@@ -97,11 +98,13 @@ interface ConsoleLine extends LogLine {
   error?: CodeError
 }
 
-/** One open project, the Oficina as a specification (#214, direction A): the stage on the floor, and beside it the desk where the kit goes out and the envio comes back to be checked. */
+const TOOL_NAMES: Record<Tool, string> = { requisicao: 'Requisição', console: 'Console', openapi: 'OpenAPI', carga: 'Carga' }
+
+/** One open project, the Oficina as a specification (#214), in the order of the work (#241): the briefing and the step, the kit, the envio, the check, the help, then the tools on the last envio. */
 function ProjectView({ entry }: { entry: ProjectEntry }) {
   const [project, setProject] = useState<Project>(() => loadProject(entry.id) ?? starter(entry.id, entry.framework))
   // The tools work on the last envio: a request by hand, the logs, the API's contract, a load test.
-  const [tool, setTool] = useState<'requisicao' | 'console' | 'openapi' | 'carga' | null>(null)
+  const [tool, setTool] = useState<Tool | null>(null)
   // "Testar agora" in a guided step: what the Requisição tool sends once (the step's earlier requests, then the one it opens with).
   const [prefill, setPrefill] = useState<Prefill>()
   const course = courseOf(entry.course)
@@ -115,10 +118,18 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
     if (stage.running) return
     void stage.start(sent)
   }
-  const open = (next: NonNullable<typeof tool>) => {
+  const open = (next: Tool) => {
     setTool((t) => (t === next ? null : next))
     setPrefill(undefined)
   }
+  // A tab shows from the stage that teaches it; "Testar agora" opens Requisição even before.
+  const tools = toolsAt(course, stage.index)
+  const tabs = tool && !tools.includes(tool) ? [...tools, tool] : tools
+  // "Testar agora" opens Requisição at the end of the column: bring it into view.
+  const toolPanel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (prefill) toolPanel.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [prefill])
 
   useEffect(() => {
     prewarm()
@@ -137,7 +148,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
     setLogs((l) => [...l, head, ...outcome.logs, ...error])
   }
 
-  /** "Baixar kit": the stage's kit, a Node project with its visible tests (see exportar.ts), made here and handed over as a download. */
+  /** "Baixar kit": the stage's kit, a Bun project with its visible tests (see exportar.ts), made here and handed over as a download. */
   const download = () => {
     const { history, saved } = loadClient(project.id)
     const openapi = buildOpenApi({ title: entry.name, routes, requests: requestsOf(history, saved) })
@@ -186,6 +197,8 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
         Para baixar o kit e enviar o projeto, abra a Oficina num computador. Aqui dá para ler a etapa e a documentação.
       </p>
 
+      {!stage.passed && <Lembrar s={stage} />}
+
       <section className="projeto__briefing" aria-label="Etapa">
         <Etapa
           s={stage}
@@ -198,22 +211,22 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
         />
       </section>
 
-      <aside className="projeto__mesa" aria-label="Kit e envio">
+      <div className="projeto__mesa" aria-label="Kit, envio e conferência" role="group">
         <section className="mesa__card" aria-labelledby="mesa-kit">
           <h3 id="mesa-kit" className="mesa__title">
-            <span className="mesa__n">1</span>Baixe o kit e abra na sua IDE
+            <span className="mesa__n">3</span>Baixe o kit e abra na sua IDE
           </h3>
           <p className="mesa__text">
             <button type="button" className="btn btn--ghost btn--small" onClick={download}>
               Baixar kit da etapa {stage.index + 1}
             </button>{' '}
-            Depois rode <code>npm install</code> e <code>npm test</code>.
+            Depois rode <code>bun install</code> e <code>bun run test</code>.
           </p>
         </section>
 
         <section className="mesa__card" aria-labelledby="mesa-envio">
           <h3 id="mesa-envio" className="mesa__title">
-            <span className="mesa__n">2</span>Envie para conferir
+            <span className="mesa__n">4</span>Envie para conferir
           </h3>
           <div
             className={`mesa__drop${dragging ? ' is-over' : ''}`}
@@ -267,65 +280,70 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
           </p>
         </section>
 
-        <section className="mesa__card mesa__card--despacho" aria-label="Conferência">
+        <section className="mesa__card mesa__card--despacho" aria-labelledby="mesa-conferencia">
+          <h3 id="mesa-conferencia" className="mesa__title">
+            <span className="mesa__n">5</span>Conferência
+          </h3>
           <Resultados s={stage} project={project} warming={warming} />
           <button type="button" className="btn btn--ghost btn--small" onClick={() => runTests()} disabled={stage.running} aria-busy={stage.running}>
             Conferir o último envio de novo
           </button>
         </section>
+      </div>
 
-        <div className="mesa__tools segmented segmented--small" role="group" aria-label="Ferramentas do último envio">
-          <button type="button" aria-pressed={tool === 'requisicao'} onClick={() => open('requisicao')}>
-            Requisição
-          </button>
-          <button type="button" aria-pressed={tool === 'console'} onClick={() => open('console')}>
-            Console{logs.length > 0 && ` (${logs.length})`}
-          </button>
-          <button type="button" aria-pressed={tool === 'openapi'} onClick={() => open('openapi')}>
-            OpenAPI
-          </button>
-          <button type="button" aria-pressed={tool === 'carga'} onClick={() => open('carga')}>
-            Carga
-          </button>
+      {stage.passed && <Aprendido s={stage} project={project} />}
+
+      <Ajuda s={stage} project={project} />
+
+      {tabs.length > 0 && (
+        <div className="projeto__mesa">
+          <div className="mesa__tools segmented segmented--small" role="group" aria-label="Ferramentas do último envio">
+            {tabs.map((t) => (
+              <button key={t} type="button" aria-pressed={tool === t} onClick={() => open(t)}>
+                {TOOL_NAMES[t]}
+                {t === 'console' && logs.length > 0 && ` (${logs.length})`}
+              </button>
+            ))}
+          </div>
+          {tool && (
+            <section ref={toolPanel} className="mesa__tool" aria-label={TOOL_NAMES[tool]}>
+              {tool === 'requisicao' ? (
+                <HttpClient project={project} warming={warming} prefill={prefill} onSent={(d, outcome) => record(d.method, d.path, outcome)} />
+              ) : tool === 'openapi' ? (
+                <OpenApi project={project} name={entry.name} routes={routes} />
+              ) : tool === 'carga' ? (
+                <Carga project={project} routes={routes} />
+              ) : logs.length === 0 ? (
+                <p className="oficina__note">Os console.log das requisições aparecem aqui.</p>
+              ) : (
+                <div className="projeto__console">
+                  <ol aria-label="Console">
+                    {logs.map((l, i) => {
+                      // A thrown error carries its place; one Hono caught and logged ends with it.
+                      const at = l.error?.file ? { file: l.error.file, line: l.error.line } : logLocation(l.text)
+                      return (
+                        <li key={i} className={`projeto__log is-${l.level}`}>
+                          <span className="projeto__level">{l.level}</span> {l.text}
+                          {at && (
+                            <span className="projeto__at">
+                              {' '}
+                              ({at.file}
+                              {at.line !== undefined && `:${at.line}`})
+                            </span>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                  <button type="button" className="btn btn--ghost btn--small" onClick={() => setLogs([])}>
+                    Limpar
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
         </div>
-        {tool && (
-          <section className="mesa__tool" aria-label="Ferramenta">
-            {tool === 'requisicao' ? (
-              <HttpClient project={project} warming={warming} prefill={prefill} onSent={(d, outcome) => record(d.method, d.path, outcome)} />
-            ) : tool === 'openapi' ? (
-              <OpenApi project={project} name={entry.name} routes={routes} />
-            ) : tool === 'carga' ? (
-              <Carga project={project} routes={routes} />
-            ) : logs.length === 0 ? (
-              <p className="oficina__note">Os console.log das requisições aparecem aqui.</p>
-            ) : (
-              <div className="projeto__console">
-                <ol aria-label="Console">
-                  {logs.map((l, i) => {
-                    // A thrown error carries its place; one Hono caught and logged ends with it.
-                    const at = l.error?.file ? { file: l.error.file, line: l.error.line } : logLocation(l.text)
-                    return (
-                      <li key={i} className={`projeto__log is-${l.level}`}>
-                        <span className="projeto__level">{l.level}</span> {l.text}
-                        {at && (
-                          <span className="projeto__at">
-                            {' '}
-                            ({at.file}
-                            {at.line !== undefined && `:${at.line}`})
-                          </span>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ol>
-                <button type="button" className="btn btn--ghost btn--small" onClick={() => setLogs([])}>
-                  Limpar
-                </button>
-              </div>
-            )}
-          </section>
-        )}
-      </aside>
+      )}
     </div>
   )
 }
@@ -360,7 +378,7 @@ export function Projetos({ open }: { open?: string }) {
     const id = crypto.randomUUID().slice(0, 8)
     const first = courseOf(course).starter
     const base = courseOf(course).blank ? blank(id, fw) : starter(id, fw)
-    const created = first ? { ...first, id } : { ...base, files: { ...base.files, ...courseOf(course).baseFiles } }
+    const created = first ? { ...first, id } : { ...base, files: { ...base.files, ...courseOf(course).baseFiles, ...courseOf(course).starterFiles?.[fw] } }
     saveProject(created)
     update([...list, { id, name: projectName, framework: created.framework, course }])
     setName('')
@@ -393,10 +411,7 @@ export function Projetos({ open }: { open?: string }) {
       {firstTime && (
         <section className="projetos__start" aria-labelledby="projetos-start">
           <h2 id="projetos-start">Nunca escreveu uma API? Comece por aqui.</h2>
-          <p>
-            Você começa com um projeto vazio e cada passo diz o que abrir, o que digitar e por quê. Em poucos minutos, a sua primeira rota responde no
-            navegador.
-          </p>
+          <p>Você começa pela máquina: instalar o Bun, abrir o projeto na sua IDE e rodar os testes. Cada passo diz o que fazer, em que arquivo e por quê.</p>
           <button type="button" className="btn btn--primary" onClick={() => start(COURSES[0].id, 'hono', 'Minha primeira API')}>
             Começar do zero
           </button>

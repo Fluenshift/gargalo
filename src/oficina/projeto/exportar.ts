@@ -1,23 +1,9 @@
-// "Baixar projeto": the player's project as a Node project that runs outside the browser (npm install, npm test, npm start).
+// "Baixar projeto": the player's project as a Bun project that runs outside the browser (bun install, bun run test, bun start).
 // Pure: files in, files out. The zip is zip.ts; the download is the page's.
 
 import type { Results } from '../../score'
 import LOJA from './receptor.ts?raw'
-import {
-  BANCO,
-  COMPOSE,
-  conferir,
-  ENV_EXAMPLE,
-  GITIGNORE,
-  MIGRAR,
-  SERVIDOR,
-  SUPORTE,
-  TSCONFIG,
-  TSCONFIG_NODE,
-  TSCONFIG_SRC,
-  VITEST_CONFIG,
-  VITEST_HISTORICO,
-} from './exportarFontes'
+import { BANCO, COMPOSE, conferir, ENV_EXAMPLE, GITIGNORE, MIGRAR, SERVIDOR, SUPORTE, TSCONFIG, TSCONFIG_BUN, TSCONFIG_SRC } from './exportarFontes'
 import { PACKAGES } from './modules'
 import { stringify, type OpenApiDoc } from './openapi'
 import type { Project } from './project'
@@ -63,26 +49,26 @@ export const slugOf = (name: string) =>
 const sorted = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
 
 function packageJson(project: Project, slug: string): string {
-  const dependencies: Record<string, string> = { '@hono/node-server': '^2.1.11', '@electric-sql/pglite': '0.5.17', hono: VERSIONS.hono, pg: '^8.23.1' }
+  const dependencies: Record<string, string> = { '@electric-sql/pglite': '0.5.17', hono: VERSIONS.hono, pg: '^8.23.1' }
   for (const p of importedPackages(project.files)) dependencies[p] ??= VERSIONS[p] ?? 'latest'
   const pkg = {
     name: slug,
     version: '1.0.0',
     private: true,
     type: 'module',
+    // PGlite takes a few seconds to start and each test file opens one, hence the long timeout.
     scripts: {
-      start: 'tsx src/infra/servidor.ts',
-      dev: 'tsx watch src/infra/servidor.ts',
-      migrar: 'tsx src/infra/migrar.ts',
+      start: 'bun src/infra/servidor.ts',
+      dev: 'bun --watch src/infra/servidor.ts',
+      migrar: 'bun src/infra/migrar.ts',
       banco: 'docker compose up -d',
-      conferir: 'tsx src/infra/conferir.ts',
-      pretest: 'tsx src/infra/conferir.ts',
-      test: 'vitest run',
-      'test:historico': 'vitest run --config vitest.historico.config.ts',
+      conferir: 'bun src/infra/conferir.ts',
+      pretest: 'bun src/infra/conferir.ts',
+      test: 'bun test --timeout 60000 tests/etapa',
+      'test:historico': 'bun test --timeout 60000 tests/historico',
     },
     dependencies: sorted(dependencies),
-    devDependencies: sorted({ '@types/node': '^24.0.0', '@types/pg': '^8.23.1', tsx: '^4.23.15', typescript: '~7.0.2', vitest: '^3.2.0' }),
-    engines: { node: '>=22' },
+    devDependencies: sorted({ '@types/bun': '^1.4.5', '@types/pg': '^8.23.1', typescript: '~7.0.2' }),
   }
   return JSON.stringify(pkg, null, 2) + '\n'
 }
@@ -93,7 +79,7 @@ function stageTest(index: number, stage: Stage, current: boolean): [string, stri
   const up = current ? '..' : '../..'
   return [
     path,
-    `import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+    `import { afterAll, beforeAll, beforeEach, describe, it } from 'bun:test'
 import type { Banco } from '${up}/src/infra/banco'
 import { abrirBanco, preparar, rodar, type Caso } from '${current ? '.' : '..'}/suporte'
 
@@ -135,35 +121,35 @@ function readme(project: Project, ctx: ExportContext, done: Stage[], current: St
     '',
     '## Como rodar',
     '',
-    'Precisa de Node 22 ou mais novo. Depois de `npm install`, são dois jeitos.',
+    'Precisa do [Bun](https://bun.sh/docs/installation) 1.2 ou mais novo. Depois de `bun install`, são dois jeitos.',
     '',
     'Com Docker (Postgres de verdade):',
     '',
     '```sh',
-    'npm run banco',
+    'bun run banco',
     'export DATABASE_URL=postgres://gargalo:gargalo@localhost:5432/gargalo',
-    'npm start',
+    'bun start',
     '```',
     '',
     'Sem Docker (PGlite, Postgres em WASM, gravado em `./.dados`):',
     '',
     '```sh',
-    'npm start',
+    'bun start',
     '```',
     '',
-    'As migrações em `migrations/` rodam sozinhas ao iniciar; `npm run migrar` roda só elas. A API fica em http://localhost:3000. As variáveis estão em `.env.example`.',
+    'As migrações em `migrations/` rodam sozinhas ao iniciar; `bun run migrar` roda só elas. A API fica em http://localhost:3000. As variáveis estão em `.env.example`.',
     '',
     '## Testes',
     '',
     `Os testes de aceitação da etapa atual, "${current.title}", ficam em \`tests/\` e rodam num Postgres em memória (PGlite), sem Docker. Eles falham até a etapa estar pronta; quando passarem, envie a pasta no Gargalo, que confere de novo:`,
     '',
     '```sh',
-    'npm test',
+    'bun run test',
     '```',
     '',
-    'Antes dos testes, `npm run conferir` aponta, com arquivo e linha, todo import que o Gargalo não aceita.',
+    'Antes dos testes, `bun run conferir` aponta, com arquivo e linha, todo import que o Gargalo não aceita.',
     '',
-    'Os das etapas concluídas ficam em `tests/historico/` (`npm run test:historico`). Etapas novas podem mudar o que as antigas testavam (a autenticação, por exemplo, fecha rotas que antes eram abertas), então alguns deles podem falhar por isso, não por defeito.',
+    'Os das etapas concluídas ficam em `tests/historico/` (`bun run test:historico`). Etapas novas podem mudar o que as antigas testavam (a autenticação, por exemplo, fecha rotas que antes eram abertas), então alguns deles podem falhar por isso, não por defeito.',
     '',
     '## Publicar no GitHub',
     '',
@@ -216,9 +202,7 @@ export function exportFiles(project: Project, ctx: ExportContext): Record<string
     'package.json': packageJson(project, slug),
     'tsconfig.json': TSCONFIG,
     'tsconfig.src.json': TSCONFIG_SRC,
-    'tsconfig.node.json': TSCONFIG_NODE,
-    'vitest.config.ts': VITEST_CONFIG,
-    'vitest.historico.config.ts': VITEST_HISTORICO,
+    'tsconfig.bun.json': TSCONFIG_BUN,
     'docker-compose.yml': COMPOSE,
     '.env.example': ENV_EXAMPLE,
     '.gitignore': GITIGNORE,

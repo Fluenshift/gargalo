@@ -22,7 +22,7 @@ Use sempre estes, nos cursos, no código e nos textos:
 | # | Decisão | Escolha |
 |---|---|---|
 | 1 | Onde se escreve | Na IDE do jogador. A Oficina é para computador; abaixo de 900 px ela mostra o briefing e diz que kit e envio pedem um computador. |
-| 2 | Kit | Gerado no navegador por `exportar.ts`: `package.json` com as versões que o juiz roda, `src/` com o esqueleto, `migrations/`, PGlite local, `npm start`, e `npm test` com os testes visíveis da entrega (`tests/suporte.ts`). |
+| 2 | Kit | Gerado no navegador por `exportar.ts`: `package.json` com as versões que o juiz roda, `src/` com o esqueleto, `migrations/`, PGlite local, `bun start`, e `bun run test` com os testes visíveis da entrega (`tests/suporte.ts`). Roda com Bun desde a #235 (decisão 6 de `aprender-do-zero.md`). |
 | 3 | Envio | **Enviar pasta** (`<input type="file" webkitdirectory>`) ou soltar um `.zip` (`zip.ts`). O juiz lê `src/**` e `migrations/**`, até 200 arquivos e 2 MB, e guarda o envio como a versão do projeto no site. `node_modules`, `.git` e `src/infra/` (do kit) ficam de fora. |
 | 4 | Ambiente | O juiz roda `fetch(req, env)` no worker com PGlite de hoje. Pacotes aceitos: `PACKAGES` em `src/oficina/projeto/modules.ts`. O kit traz `tsconfig` sem tipos do Node em `src/` e um lint que aponta import fora da lista; o juiz responde a esse import com arquivo, linha e motivo, antes de rodar. |
 | 5 | Briefing | Quatro seções. **Regras de negócio** numeradas (RN-1…). **Contrato**: cada endpoint com entrada, saída, status e erros, em exemplos (é o OpenAPI de referência). **Entregas**, na ordem. **Documentação**: conceitos e consultas de cada entrega, com link para a página oficial. |
@@ -44,7 +44,7 @@ Use sempre estes, nos cursos, no código e nos textos:
 Um PR por fase, com o gate verde e o `verify-ui` nas telas que muda. A fase termina quando o seu critério passa.
 
 1. **Envio e juiz** (3, 4) nos cursos de hoje. Pronto: um projeto escrito fora do site, enviado como pasta e como `.zip`, recebe o mesmo resultado que o mesmo código recebe hoje no editor (teste em `src/oficina/projeto/`).
-2. **Kit** (2). Pronto: o kit de uma entrega roda `npm install && npm test` numa pasta limpa e falha até a entrega ser feita.
+2. **Kit** (2). Pronto: o kit de uma entrega roda `bun install && bun run test` numa pasta limpa e falha até a entrega ser feita.
 3. **Estrelas e tela** (1, 7, 8): o editor e o checklist saem; estrelas por visíveis, escondidos e mudança de requisito. Pronto: `verify-ui` a 1440 e 1280 px mostra kit → envio → estrelas, e a 390 px mostra o aviso.
 4. **Lista de tarefas** (5, 6, 9), com o conteúdo (regras, contrato, entregas, passos) aprovado pelo dono antes. Pronto: cada entrega tem referência com 3 estrelas e código ingênuo que falha, nos dois frameworks; cada passo tem check que passa na referência e falha onde o jogador parte.
 5. **Os outros produtos e a revisão** (9, 10): um PR por curso, com o critério da fase 4.

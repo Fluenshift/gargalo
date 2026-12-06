@@ -35,11 +35,11 @@ export interface RequestCheck {
 /** One guided step: one concept, why it matters, the pattern in code, where the docs explain it, and a way to confirm it. */
 export interface GuidedStep {
   title: string
-  /** The one thing to do now, in a sentence ("Abra src/index.ts e digite o código abaixo."). Shown first. */
+  /** The one thing to do now, in a sentence ("Em src/routes/recados.ts, escreva GET /recados."). Shown first. */
   do?: string
   /** The concept, 2 to 4 short sentences, the why before the how. `[term](doc-id)` links a term to its docs entry. */
   learn: string
-  /** "Abrir <arquivo>": opens it, created empty when missing. */
+  /** The file the step works on. shortcut: no screen reads it since the editor left (#214 phase 3); drop it when the old courses go. */
   file?: string
   /**
    * The pattern, commented line by line; `note` says what changes in the player's task.
@@ -98,11 +98,49 @@ export async function checkStep(project: Project, check: StepCheck, seed?: strin
   return missingInResponse(result)
 }
 
+/** The tools that work on the last envio, as tabs under the check. */
+export type Tool = 'requisicao' | 'console' | 'openapi' | 'carga'
+export const TOOLS: Tool[] = ['requisicao', 'console', 'openapi', 'carga']
+
+/** One line of the contract: an endpoint with its input, output and errors, as examples. */
+export interface ContractLine {
+  endpoint: string
+  input?: string
+  output: string
+  errors?: string
+}
+
+/** One multiple-choice question about what a stage taught (#242). */
+export interface Question {
+  /** Stable within the stage: saved answers use it. */
+  id: string
+  text: string
+  options: string[]
+  /** Index of the right option. */
+  answer: number
+  /** Why the right option is right, shown after a wrong answer. */
+  why: string
+  /** Title of the step where the concept came in, named after a wrong answer. */
+  step: string
+}
+
+/** "O que você aprendeu": the concepts of the stage (ids in docs.ts, each with its official page) and 2 or 3 questions on them. */
+export interface StageReview {
+  concepts: string[]
+  questions: Question[]
+}
+
 export interface Stage {
   id: string
   title: string
-  /** What to build, in Portuguese; with `steps`, a 1-2 sentence summary, otherwise numbered steps (splitStatement). */
+  /** What to build, in Portuguese, in 1 or 2 sentences: the steps say how. */
   statement: string
+  /** The business rules this stage builds, numbered across the course: "RN-1. Uma tarefa tem título…". */
+  rules?: string[]
+  /** The endpoints this stage builds or changes. */
+  contract?: ContractLine[]
+  /** Tools this stage teaches: their tabs show from here on (toolsAt). */
+  tools?: Tool[]
   steps?: GuidedStep[]
   /** Paths this stage creates or expects, e.g. `src/routes/produtos.ts`, `migrations/002_pedidos.sql`. */
   files: string[]
@@ -120,8 +158,17 @@ export interface Stage {
   reference: Record<Framework, Record<string, string>>
   /** SQL run after the migrations, before each test. */
   seed?: string
+  /** What the stage taught, asked back after it passes and again in the next stages (aprendido.ts). */
+  review?: StageReview
   /** A code review's planted bugs, judged from the results of `tests` (`judgeRevisao`): after a run, the panel says which are still there. */
   bugs?: (tests: TestResult[]) => { title: string; fixed: boolean }[]
+}
+
+/** The tool tabs at a stage: those the stages up to it teach, or all of them in a course that teaches none. */
+export function toolsAt(course: ProjectCourse, index: number): Tool[] {
+  if (!course.stages.some((s) => s.tools)) return TOOLS
+  const taught = new Set(course.stages.slice(0, index + 1).flatMap((s) => s.tools ?? []))
+  return TOOLS.filter((t) => taught.has(t))
 }
 
 export interface ProjectCourse {
@@ -136,6 +183,8 @@ export interface ProjectCourse {
   blank?: boolean
   /** Files added to the framework's starter, such as helpers the course's hints rely on. */
   baseFiles?: Record<string, string>
+  /** Per framework, files a new project also starts with: the first app of a course built from blank(), as in Fundamentos. */
+  starterFiles?: Record<Framework, Record<string, string>>
 }
 
 export interface StageResult {
@@ -197,18 +246,3 @@ export function resumeStage(course: ProjectCourse, results: Results): number {
   const last = course.stages.findLastIndex((s) => stagePassed(results, course.id, s.id))
   return Math.min(last + 1, course.stages.length - 1)
 }
-
-/** A stage statement as its intro (text before step 1) and numbered steps ("1. ..."; other lines belong to the step above, the number is dropped). No numbering: one step. */
-export function splitStatement(statement: string): { intro: string; steps: string[] } {
-  const intro: string[] = []
-  const steps: string[][] = []
-  for (const line of statement.split('\n')) {
-    const m = /^\d+\. (.*)$/.exec(line)
-    if (m) steps.push([m[1]])
-    else (steps.at(-1) ?? intro).push(line)
-  }
-  const join = (lines: string[]) => lines.join('\n').trim()
-  return steps.length ? { intro: join(intro), steps: steps.map(join) } : { intro: '', steps: [statement.trim()] }
-}
-
-export const statementSteps = (statement: string): string[] => splitStatement(statement).steps
