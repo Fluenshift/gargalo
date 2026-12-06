@@ -1,5 +1,5 @@
-// Course "Fundamentos: Mural de recados" (#235, #243): the Oficina's first course, from the machine to the first errors.
-// Steps at the example level (spec decision 2): a pattern with other names, never the answer; no exact example, no "Digite".
+// Course "Fundamentos: Mural de recados" (#235, #243, #244): the Oficina's first course, from the machine to a route that writes to the database.
+// Steps at the example level in deliveries 1 to 3 and the gap level in 4 and 5 (spec decision 2); no exact example, no "Digite".
 
 import { PRIMEIRO_APP, referencia } from './cursoFundamentosRef'
 import type { GuidedStep, ProjectCourse, Stage } from './stage'
@@ -506,11 +506,364 @@ const erros: Stage = {
   },
 }
 
+// --- Entrega 4: uma tabela (nível lacuna: o esqueleto do seu arquivo, com /* … */ onde entra a parte nova) ---
+
+const RECADOS_SEED = "INSERT INTO recados (autor, texto) VALUES ('Ana', 'Oi, turma'), ('Bia', 'Amanhã tem prova');"
+const PROFESSORA = { id: 1, autor: 'Professora', texto: 'Bem-vindos ao mural!' }
+const ANA = { id: 2, autor: 'Ana', texto: 'Oi, turma' }
+const BIA = { id: 3, autor: 'Bia', texto: 'Amanhã tem prova' }
+
+const lacunaRecados = (tipo: string) =>
+  [
+    "import type { Env } from './env'",
+    '',
+    'export interface Recado {',
+    '  /* id, autor e texto, cada um com o seu tipo */',
+    '}',
+    '',
+    `export async function listarRecados(db: Env['db'], ${tipo}): Promise<Recado[]> {`,
+    '  if (!autor) return db.query<Recado>(/* o SELECT de todos, em ordem de id */)',
+    '  return db.query<Recado>(/* o SELECT só do autor */, [autor])',
+    '}',
+  ].join('\n')
+
+const PASSOS_TABELA: GuidedStep[] = [
+  {
+    title: 'Uma migração cria a tabela',
+    do: 'Crie migrations/001_recados.sql na sua IDE com a tabela recados: id serial, autor e texto, os dois text NOT NULL.',
+    learn:
+      'O banco guarda os dados em tabelas, e cada coluna tem um tipo. Uma [migração](sql-migracao) é um arquivo .sql que muda o banco, e o kit e a conferência rodam cada uma uma vez, em ordem de nome. serial PRIMARY KEY faz o banco numerar as linhas sozinho, e NOT NULL recusa uma linha sem o valor.',
+    example: {
+      file: 'migrations/001_recados.sql',
+      code: 'CREATE TABLE recados (\n  id serial PRIMARY KEY,\n  /* as colunas autor e texto, as duas text NOT NULL */\n);',
+    },
+    docs: ['sql-migracao'],
+    check: { kind: 'file', path: 'migrations/001_recados.sql', contains: ['CREATE TABLE recados'] },
+  },
+  {
+    title: 'O recado da professora',
+    do: 'Na mesma migração, depois da tabela, grave o recado da professora: autor "Professora", texto "Bem-vindos ao mural!".',
+    learn:
+      'O [INSERT](sql-insert) grava uma linha: as colunas entre parênteses e os valores na mesma ordem. O id fica de fora, porque o serial dá o próximo número. No SQL, um texto vai entre aspas simples.',
+    example: { file: 'migrations/001_recados.sql', code: 'INSERT INTO recados (/* as colunas */) VALUES (/* os valores, na mesma ordem */);' },
+    docs: ['sql-insert'],
+    check: { kind: 'file', path: 'migrations/001_recados.sql', contains: ['INSERT INTO recados'] },
+  },
+  {
+    title: 'Uma função consulta o banco',
+    do: 'Crie src/recados.ts com a interface Recado e a função listarRecados(db, autor), que devolve os recados em ordem de id.',
+    learn:
+      '[db.query](db-query) roda um SQL e devolve as linhas como objetos; com <Recado>, o TypeScript sabe o formato de cada uma. O banco demora a responder, então a função é [async](async-await) e quem a chama espera com await. Sem [ORDER BY](order-by), o banco devolve as linhas em qualquer ordem.',
+    example: { file: 'src/recados.ts', code: lacunaRecados('autor?: string') },
+    docs: ['db-query', 'async-await', 'order-by'],
+    check: { kind: 'file', path: 'src/recados.ts', contains: ['export async function listarRecados('] },
+    byFramework: { fetch: { example: { file: 'src/recados.ts', code: lacunaRecados('autor: string | null') } } },
+  },
+  {
+    title: 'Só os de um autor, com $1',
+    do: 'No SELECT com autor, use WHERE autor = $1 e passe o autor na lista de params, nunca colado no texto do SQL.',
+    learn:
+      'Colar no SQL o que veio da URL deixa quem pediu escrever SQL: é a [SQL injection](sql-injecao). Com $1, o valor chega ao banco separado do comando, e um autor com aspas é só um nome que não existe. A conferência manda, escondido, um autor assim.',
+    docs: ['sql-injecao'],
+    check: { kind: 'file', path: 'src/recados.ts', contains: ['WHERE autor = $1'] },
+  },
+  {
+    title: 'A rota GET /recados',
+    do: 'Em src/index.ts, crie GET /recados, que responde com listarRecados e lê o autor da query string.',
+    learn:
+      'O banco do jogo chega à rota em c.env.db, com o tipo de src/env.ts. A rota também é async: await listarRecados(...) só segue quando as linhas chegam, e então c.json responde a lista.',
+    example: { code: "app.get('/recados', async (c) => c.json(await listarRecados(/* o banco e o autor da query string */)))" },
+    docs: ['async-await'],
+    check: { kind: 'request', path: '/recados?autor=Ana', status: 200, body: [ANA] },
+    byFramework: {
+      fetch: {
+        learn:
+          'O banco do jogo chega como segundo argumento do fetch, em env.db: a assinatura fica fetch(req: Request, env: Env). await listarRecados(...) só segue quando as linhas chegam, e então Response.json responde a lista.',
+        example: {
+          code: "async fetch(req: Request, env: Env): Promise<Response> {\n  // …\n  if (req.method === 'GET' && pathname === '/recados') return Response.json(await listarRecados(/* o banco e o autor */))",
+        },
+      },
+    },
+  },
+  {
+    title: 'Rode os testes e envie',
+    do: 'Rode bun run test e bun run test:historico e envie o projeto.',
+    learn:
+      'Antes de cada teste, o kit cria um banco novo, roda as migrações e grava os recados de Ana e Bia. Escondido, a conferência pede um autor sem recados e um autor com aspas.',
+  },
+]
+
+const tabela: Stage = {
+  id: 'tabela',
+  title: 'Uma tabela',
+  statement: 'Crie a tabela recados numa migração e faça GET /recados listar os recados do banco, ou só os de um autor com ?autor=.',
+  rules: [
+    'RN-8. Cada recado tem id, autor e texto, na tabela recados; o recado da professora já vem no mural.',
+    'RN-9. GET /recados responde 200 com a lista de recados, em ordem de id.',
+    'RN-10. GET /recados?autor=Ana responde só os recados de Ana; um autor sem recados responde 200 com [].',
+  ],
+  contract: [
+    { endpoint: 'GET /recados', output: '200 [{ "id": 1, "autor": "Professora", "texto": "Bem-vindos ao mural!" }, …]' },
+    { endpoint: 'GET /recados?autor=Ana', output: '200 [{ "id": 2, "autor": "Ana", "texto": "Oi, turma" }]' },
+  ],
+  steps: PASSOS_TABELA,
+  files: ['migrations/001_recados.sql', 'src/recados.ts', 'src/index.ts'],
+  seed: RECADOS_SEED,
+  tests: [
+    {
+      name: 'GET /recados lista os recados em ordem de id',
+      requests: [{ request: { path: '/recados' }, expect: { status: 200, body: [PROFESSORA, ANA, BIA] } }],
+    },
+    { name: 'GET /recados?autor=Ana lista só os de Ana', requests: [{ request: { path: '/recados?autor=Ana' }, expect: { status: 200, body: [ANA] } }] },
+  ],
+  hidden: [
+    {
+      name: "RN-10: um autor com aspas é só um nome (' OR '1'='1 não lista tudo)",
+      requests: [{ request: { path: '/recados?autor=%27%20OR%20%271%27%3D%271' }, expect: { status: 200, body: [] } }],
+    },
+    { name: 'RN-10: um autor sem recados responde 200 com []', requests: [{ request: { path: '/recados?autor=Caio' }, expect: { status: 200, body: [] } }] },
+  ],
+  hints: [
+    'A migração cria a tabela e grava o recado da professora: CREATE TABLE recados (id serial PRIMARY KEY, autor text NOT NULL, texto text NOT NULL) e um INSERT.',
+    'A consulta é async: na rota, use await listarRecados(...). Sem ORDER BY id, a ordem da lista não é garantida.',
+    'Com autor: db.query("SELECT id, autor, texto FROM recados WHERE autor = $1 ORDER BY id", [autor]). Nunca monte o SQL somando o autor ao texto.',
+  ],
+  explanation:
+    'Uma tabela guarda os dados entre as requisições, e a migração diz como ela é. A API conversa com o banco por SQL, espera a resposta com await e passa os valores do pedido por $1, para que nenhum texto vire comando.',
+  reference: ref(4),
+  review: {
+    concepts: ['sql-migracao', 'sql-insert', 'db-query', 'async-await', 'order-by', 'sql-injecao'],
+    questions: [
+      {
+        id: 'injecao',
+        text: 'Por que o autor entra por $1, e não colado no texto do SQL?',
+        options: ['Para o valor nunca virar parte do comando', 'Porque o SQL fica mais curto', 'Porque o Postgres não aceita aspas'],
+        answer: 0,
+        why: "Colado, um autor como ' OR '1'='1 vira SQL e lista tudo; por $1, ele chega ao banco só como dado.",
+        step: 'Só os de um autor, com $1',
+      },
+      {
+        id: 'await',
+        text: 'O que o await faz em await listarRecados(...)?',
+        options: ['Espera o banco responder antes de seguir', 'Deixa a consulta mais rápida', 'Grava o recado no banco'],
+        answer: 0,
+        why: 'O banco demora a responder; o await pausa a função até as linhas chegarem, e só então a rota responde.',
+        step: 'Uma função consulta o banco',
+      },
+      {
+        id: 'migracao',
+        text: 'Quando migrations/001_recados.sql roda?',
+        options: ['Uma vez em cada banco novo, antes dos testes', 'A cada requisição', 'Só quando você envia o projeto'],
+        answer: 0,
+        why: 'Cada migração roda uma vez, em ordem de nome: o kit e a conferência preparam assim o banco novo de cada teste.',
+        step: 'Uma migração cria a tabela',
+      },
+    ],
+  },
+}
+
+// --- Entrega 5: rota e banco juntos ---
+
+const ERRO_RECADO = { erro: 'Autor e texto são obrigatórios.' }
+const TOTAL = 'SELECT count(*)::int AS total FROM recados'
+const CAIO = { autor: 'Caio', texto: 'Cheguei' }
+
+const lacunaRota: Record<'hono' | 'fetch', string> = {
+  hono: [
+    "app.post('/recados', async (c) => {",
+    '  const novo = lerRecado(await c.req.json().catch(() => ({})))',
+    '  /* sem novo, o erro 400; com novo, o recado criado, com o status 201 */',
+    '})',
+  ].join('\n'),
+  fetch: [
+    "if (req.method === 'POST' && pathname === '/recados') {",
+    '  const novo = lerRecado(await req.json().catch(() => ({})))',
+    '  /* sem novo, o erro 400; com novo, o recado criado, com { status: 201 } */',
+    '}',
+  ].join('\n'),
+}
+
+const PASSOS_RECADOS: GuidedStep[] = [
+  {
+    title: 'Conferir o corpo do pedido',
+    do: 'Em src/recados.ts, escreva lerRecado(corpo), que devolve { autor, texto } quando os dois vêm como texto não vazio, e undefined se não.',
+    learn:
+      'No POST, os dados vêm no corpo, em JSON, e não na URL. Quem manda o corpo é o app, então pode faltar campo ou vir número no lugar de texto: o [tipo](ts-tipos) unknown obriga a conferir antes de usar. typeof diz o tipo de um valor, e [trim](string-trim) tira os espaços das pontas.',
+    example: {
+      file: 'src/recados.ts',
+      code: [
+        'export interface NovoRecado {',
+        '  autor: string',
+        '  texto: string',
+        '}',
+        '',
+        'export function lerRecado(corpo: unknown): NovoRecado | undefined {',
+        "  if (typeof corpo !== 'object' || corpo === null) return undefined",
+        '  const { autor, texto } = corpo as Record<string, unknown>',
+        '  /* autor e texto têm de ser string, e não vazios depois do trim */',
+        '  return { autor: autor.trim(), texto: texto.trim() }',
+        '}',
+      ].join('\n'),
+    },
+    docs: ['ts-tipos', 'string-trim'],
+    check: { kind: 'file', path: 'src/recados.ts', contains: ['export function lerRecado('] },
+  },
+  {
+    title: 'Gravar e devolver o criado',
+    do: 'Escreva criarRecado(db, novo), que grava o recado com INSERT e devolve a linha criada, com o id que o banco deu.',
+    learn:
+      'Com [RETURNING](returning), o INSERT devolve a linha gravada, e a API fica sabendo o id sem uma segunda consulta. db.query devolve uma lista, e o recado criado é o primeiro item.',
+    example: {
+      file: 'src/recados.ts',
+      code: [
+        "export async function criarRecado(db: Env['db'], novo: NovoRecado): Promise<Recado> {",
+        '  const [recado] = await db.query<Recado>(/* o INSERT, com RETURNING */, [novo.autor, novo.texto])',
+        '  return recado',
+        '}',
+      ].join('\n'),
+    },
+    docs: ['returning', 'sql-insert'],
+    check: { kind: 'file', path: 'src/recados.ts', contains: ['export async function criarRecado(', 'RETURNING'] },
+  },
+  {
+    title: 'A rota POST /recados',
+    do: 'Em src/index.ts, crie POST /recados: confira o corpo com lerRecado, responda o erro 400 se ele não serve e 201 com o recado criado.',
+    learn:
+      '[c.req.json()](hono-body) lê o corpo como JSON; um corpo que não é JSON dá erro, e o .catch troca o erro por {}. O [201](status-201) diz que algo novo foi criado, e vai no segundo argumento de c.json.',
+    example: { code: lacunaRota.hono },
+    docs: ['hono-body', 'status-201'],
+    check: { kind: 'request', method: 'POST', path: '/recados', send: { body: CAIO }, status: 201, body: { id: 4, ...CAIO } },
+    byFramework: {
+      fetch: {
+        learn:
+          '[req.json()](fetch-body) lê o corpo como JSON; um corpo que não é JSON dá erro, e o .catch troca o erro por {}. O [201](status-201) diz que algo novo foi criado, e vai em { status: 201 }, no segundo argumento de Response.json.',
+        example: { code: lacunaRota.fetch },
+        docs: ['fetch-body', 'status-201'],
+      },
+    },
+  },
+  {
+    title: 'A mudança do cliente: o mais novo primeiro',
+    do: 'A turma pediu o recado mais novo no topo: faça GET /recados listar do maior id para o menor.',
+    learn:
+      'Com [ORDER BY id DESC](order-by), o maior id, o último gravado, vem primeiro. Um pedido do cliente pode mudar o que já funcionava: o teste da entrega 4 no test:historico passa a falhar porque a regra mudou, e não por defeito. A conferência confere a ordem nova, e ela vale a terceira estrela.',
+    docs: ['order-by'],
+    check: { kind: 'file', path: 'src/recados.ts', contains: ['ORDER BY id DESC'] },
+  },
+  {
+    title: 'O contrato na aba OpenAPI',
+    do: 'Envie o projeto, teste as duas rotas na aba Requisição e abra a aba OpenAPI.',
+    learn:
+      'A aba OpenAPI descreve as rotas da sua API no formato [OpenAPI](openapi): o método, o caminho e o que cada uma responde. É o documento que quem vai usar a API lê, e ele também vai no kit.',
+    docs: ['openapi'],
+  },
+  {
+    title: 'Rode os testes e envie',
+    do: 'Rode bun run test e envie o projeto.',
+    learn:
+      'Os testes do kit criam um recado e mandam um sem texto. Escondido, a conferência manda um texto só de espaços e confere que o recado novo aparece na lista.',
+  },
+]
+
+const recados: Stage = {
+  id: 'recados',
+  title: 'Rota e banco juntos',
+  statement: 'Crie POST /recados, que grava o recado que o app manda, e atenda o cliente: o mural agora mostra o mais novo primeiro.',
+  rules: [
+    'RN-11. POST /recados com { autor, texto } grava o recado e responde 201 com ele, já com o id.',
+    'RN-12. Sem autor ou sem texto, ou com um deles vazio ou só de espaços, responde 400 com { "erro": "Autor e texto são obrigatórios." } e não grava nada.',
+    'RN-13. Mudança do cliente: GET /recados lista do mais novo para o mais antigo.',
+  ],
+  contract: [
+    {
+      endpoint: 'POST /recados',
+      input: '{ "autor": "Caio", "texto": "Cheguei" }',
+      output: '201 { "id": 4, "autor": "Caio", "texto": "Cheguei" }',
+      errors: '400 sem autor ou texto (RN-12)',
+    },
+    { endpoint: 'GET /recados', output: '200 [o mais novo primeiro, …] (RN-13)' },
+  ],
+  tools: ['openapi'],
+  steps: PASSOS_RECADOS,
+  files: ['src/recados.ts', 'src/index.ts'],
+  seed: RECADOS_SEED,
+  tests: [
+    {
+      name: 'POST /recados grava e responde 201 com o recado',
+      requests: [{ request: { method: 'POST', path: '/recados', body: CAIO }, expect: { status: 201, body: { id: 4, ...CAIO } } }],
+      db: { sql: 'SELECT autor, texto FROM recados WHERE id = 4', rows: [CAIO] },
+    },
+    {
+      name: 'POST /recados sem texto responde 400 e não grava',
+      requests: [{ request: { method: 'POST', path: '/recados', body: { autor: 'Caio' } }, expect: { status: 400, body: ERRO_RECADO } }],
+      db: { sql: TOTAL, rows: [{ total: 3 }] },
+    },
+  ],
+  hidden: [
+    {
+      name: 'RN-12: um texto só de espaços também é vazio',
+      requests: [{ request: { method: 'POST', path: '/recados', body: { autor: 'Caio', texto: '   ' } }, expect: { status: 400, body: ERRO_RECADO } }],
+      db: { sql: TOTAL, rows: [{ total: 3 }] },
+    },
+    {
+      name: 'RN-11: o recado novo aparece em GET /recados',
+      sequential: true,
+      requests: [
+        { request: { method: 'POST', path: '/recados', body: CAIO }, expect: { status: 201 } },
+        { request: { path: '/recados?autor=Caio' }, expect: { status: 200, body: [{ id: 4, ...CAIO }] } },
+      ],
+    },
+  ],
+  change: [
+    {
+      name: 'RN-13: GET /recados mostra o mais novo primeiro',
+      requests: [{ request: { path: '/recados' }, expect: { status: 200, body: [BIA, ANA, PROFESSORA] } }],
+    },
+  ],
+  hints: [
+    'O corpo do POST chega como unknown: lerRecado confere que autor e texto são string e não ficam vazios depois do trim, e devolve undefined se não.',
+    'INSERT INTO recados (autor, texto) VALUES ($1, $2) RETURNING id, autor, texto devolve o recado criado; responda com ele e o status 201.',
+    'A mudança do cliente é a ordem: nas duas consultas de listarRecados, troque ORDER BY id por ORDER BY id DESC.',
+  ],
+  explanation:
+    'Uma API de verdade lê o pedido, confere, grava e responde o que gravou. O corpo vem de fora, então é conferido antes de chegar ao banco, e o 201 com o id diz ao app o que foi criado. Quando o cliente muda a regra, os testes mostram o que mudou junto.',
+  reference: ref(5),
+  review: {
+    concepts: ['hono-body', 'fetch-body', 'returning', 'status-201', 'order-by'],
+    questions: [
+      {
+        id: 'corpo',
+        text: 'Num POST /recados, onde vêm o autor e o texto?',
+        options: ['No corpo da requisição, em JSON', 'Na query string, depois do ?', 'No cabeçalho Content-Type'],
+        answer: 0,
+        why: 'O GET leva os dados na URL; o POST os leva no corpo, que a rota lê com c.req.json() (req.json() no fetch puro).',
+        step: 'A rota POST /recados',
+      },
+      {
+        id: '201',
+        text: 'Por que POST /recados responde 201, e não 200?',
+        options: ['O 201 diz que algo novo foi criado', 'O 201 diz que o pedido veio com erro', 'Porque um POST não pode responder 200'],
+        answer: 0,
+        why: 'O 200 diz que deu certo; o 201 diz que deu certo e que algo novo foi criado, devolvido no corpo.',
+        step: 'A rota POST /recados',
+      },
+      {
+        id: 'desc',
+        text: 'O que ORDER BY id DESC muda em GET /recados?',
+        options: ['O maior id, o mais novo, vem primeiro', 'Só os recados novos aparecem', 'Os recados saem em ordem alfabética'],
+        answer: 0,
+        why: 'DESC inverte a ordem: do maior id para o menor, e o último recado gravado vem no topo.',
+        step: 'A mudança do cliente: o mais novo primeiro',
+      },
+    ],
+  },
+}
+
 export const cursoFundamentos: ProjectCourse = {
   id: 'fundamentos',
   title: 'Fundamentos: Mural de recados',
-  summary: 'Para começar do zero: a máquina, a primeira rota, TypeScript e os erros de uma API de mural de recados, um conceito por entrega.',
+  summary: 'Para começar do zero: a máquina, a primeira rota, TypeScript, os erros e o banco de uma API de mural de recados, um conceito por entrega.',
   blank: true,
   starterFiles: PRIMEIRO_APP,
-  stages: [maquina, primeiraResposta, typescript, erros],
+  stages: [maquina, primeiraResposta, typescript, erros, tabela, recados],
 }

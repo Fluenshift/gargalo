@@ -27,7 +27,7 @@ const FRAMEWORKS: Framework[] = ['hono', 'fetch']
 const start = (framework: Framework, index: number) =>
   index === 0 ? { ...blank('antes', framework).files, ...cursoFundamentos.starterFiles?.[framework] } : cursoFundamentos.stages[index - 1].reference[framework]
 
-/** The beginner's mistake at deliveries 1 to 3: it passes the visible tests and loses the hidden ones. */
+/** The beginner's mistake at deliveries 1 to 5: it passes the visible tests and loses a star. */
 const NAIVE: Record<Framework, [file: string, from: string, to: string][]> = {
   hono: [
     // The body still reads as JSON, but the Content-Type says text (RN-3).
@@ -36,18 +36,32 @@ const NAIVE: Record<Framework, [file: string, from: string, to: string][]> = {
     ['src/saudacao.ts', "  if (!nome) return { mensagem: 'olá' }\n", ''],
     // Without trim, a name of spaces is a name (RN-6).
     ['src/index.ts', "nome.trim() === ''", "nome === ''"],
+    // The author glued into the SQL: ' OR '1'='1 lists everyone's notes (RN-10).
+    [
+      'src/recados.ts',
+      "'SELECT id, autor, texto FROM recados WHERE autor = $1 ORDER BY id', [autor]",
+      `"SELECT id, autor, texto FROM recados WHERE autor = '" + autor + "' ORDER BY id"`,
+    ],
+    // The client's change missed: the board still lists the oldest first (RN-13).
+    ['src/recados.ts', 'ORDER BY id DESC', 'ORDER BY id'],
   ],
   fetch: [
     ['src/index.ts', "Response.json({ mensagem: 'olá' })", "new Response(JSON.stringify({ mensagem: 'olá' }))"],
     ['src/saudacao.ts', "  if (!nome) return { mensagem: 'olá' }\n", ''],
     ['src/index.ts', "nome.trim() === ''", "nome === ''"],
+    [
+      'src/recados.ts',
+      "'SELECT id, autor, texto FROM recados WHERE autor = $1 ORDER BY id', [autor]",
+      `"SELECT id, autor, texto FROM recados WHERE autor = '" + autor + "' ORDER BY id"`,
+    ],
+    ['src/recados.ts', 'ORDER BY id DESC', 'ORDER BY id'],
   ],
 }
 
 describe('curso Fundamentos', () => {
-  it('is the first course, with deliveries 0 to 3 of the spec, each with its review', () => {
+  it('is the first course, with deliveries 0 to 5 of the spec, each with its review', () => {
     expect(COURSES[0]).toBe(cursoFundamentos)
-    expect(cursoFundamentos.stages.map((s) => s.id)).toEqual(['maquina', 'primeira-resposta', 'typescript', 'erros'])
+    expect(cursoFundamentos.stages.map((s) => s.id)).toEqual(['maquina', 'primeira-resposta', 'typescript', 'erros', 'tabela', 'recados'])
     expect(cursoFundamentos.stages.every((s) => s.review)).toBe(true)
   })
 
