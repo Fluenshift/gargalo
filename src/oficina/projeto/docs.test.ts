@@ -6,6 +6,7 @@ import { stepFor } from './stage'
 const HOSTS = [
   'hono.dev',
   'learn.openapis.org',
+  'martinfowler.com',
   'expressjs.com',
   'developer.mozilla.org',
   'www.postgresql.org',

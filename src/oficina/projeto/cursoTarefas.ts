@@ -563,11 +563,588 @@ const umaTarefa: Stage = {
   },
 }
 
+// --- Entrega 4: validar a entrada ---
+
+const PROBLEM = { 'Content-Type': 'application/problem+json' }
+const SEED_FILTRO = "INSERT INTO tarefas (titulo, concluida) VALUES ('Estudar SQL', false), ('Ler o capítulo 3', true);"
+
+const PASSOS_VALIDAR: GuidedStep[] = [
+  {
+    title: 'Um esquema para cada entrada',
+    do: 'Crie src/validacao.ts com os esquemas do zod: NovaTarefa para o POST, Edicao para o PATCH e Filtro para ?concluida=.',
+    learn:
+      'Um esquema do [zod](zod-schema) descreve num lugar só o formato que a entrada tem de ter, no lugar dos if do lerTitulo. trim, min e max dizem a RN-1 de uma vez. O [refine](zod-refine) acrescenta uma regra entre campos: o PATCH precisa de titulo, de concluida ou dos dois.',
+    example: {
+      file: 'src/validacao.ts',
+      code: [
+        "import { z } from 'zod'",
+        '',
+        'const titulo = z.string() /* sem os espaços das pontas, de 1 a 120 caracteres */',
+        '',
+        'export const NovaTarefa = z.object({ titulo })',
+        '',
+        'export const Edicao = z',
+        '  .object({ titulo: titulo.optional(), concluida: /* um booleano, opcional */ })',
+        '  .refine((e) => /* veio titulo ou concluida */)',
+        '',
+        "export const Filtro = z.enum(['true', 'false']).optional()",
+      ].join('\n'),
+    },
+    docs: ['zod-schema', 'zod-refine'],
+    check: { kind: 'file', path: 'src/validacao.ts', contains: ['export const NovaTarefa', 'export const Edicao', 'export const Filtro'] },
+  },
+  {
+    title: 'safeParse nas rotas',
+    do: 'Em POST e PATCH, troque o lerTitulo por safeParse com os esquemas; quando success vier false, responda 400.',
+    learn:
+      'O [safeParse](zod-safeparse) confere a entrada sem lançar erro: devolve success e, quando deu certo, data já limpa, com o título sem os espaços. Um campo que o esquema não conhece fica de fora de data, então um criadaEm no corpo nem chega ao banco.',
+    example: {
+      code: [
+        'const lido = NovaTarefa.safeParse(await c.req.json().catch(() => null))',
+        "if (!lido.success) return erro(400, 'O título tem de 1 a 120 caracteres.')",
+        '/* grave lido.data.titulo */',
+      ].join('\n'),
+    },
+    docs: ['zod-safeparse'],
+    check: { kind: 'request', method: 'PATCH', path: '/tarefas/1', send: { body: {} }, status: 400 },
+    byFramework: {
+      fetch: {
+        example: {
+          code: [
+            'const lido = NovaTarefa.safeParse(await req.json().catch(() => null))',
+            "if (!lido.success) return erro(400, 'O título tem de 1 a 120 caracteres.')",
+            '/* grave lido.data.titulo */',
+          ].join('\n'),
+        },
+      },
+    },
+  },
+  {
+    title: 'Erros em problem+json',
+    do: 'Mude src/erros.ts para responder no formato problem+json: type, title e status, com o Content-Type application/problem+json.',
+    learn:
+      'O [problem+json](problem-json) é o formato padrão de erro de API: todo erro com os mesmos campos, e o app da escola trata todos do mesmo jeito. Como toda rota já chama erro(), a mudança é num lugar só.',
+    example: {
+      file: 'src/erros.ts',
+      code: [
+        'export function erro(status: number, mensagem: string): Response {',
+        '  return Response.json(/* { type, title, status } */, { status, headers: /* o Content-Type do problem+json */ })',
+        '}',
+      ].join('\n'),
+    },
+    docs: ['problem-json'],
+    check: { kind: 'file', path: 'src/erros.ts', contains: ['application/problem+json'] },
+  },
+  {
+    title: 'O filtro ?concluida=',
+    do: 'Em GET /tarefas, leia ?concluida= com o Filtro: true lista as concluídas, false as pendentes, e outro valor responde 400 (RN-7).',
+    learn:
+      'A [query string](hono-query) chega como texto, e "true" não é o booleano true. O Filtro só aceita os dois textos, e concluida = $1 recebe o booleano já convertido. Sem o parâmetro, a lista vem inteira.',
+    docs: ['hono-query'],
+    check: { kind: 'request', path: '/tarefas?concluida=true', status: 200, body: [{ id: 2, titulo: 'Ler o capítulo 3', concluida: true }] },
+    byFramework: {
+      fetch: {
+        learn:
+          'A [query string](fetch-query) chega como texto, e "true" não é o booleano true. O Filtro só aceita os dois textos, e concluida = $1 recebe o booleano já convertido. Sem o parâmetro, searchParams.get devolve null, e o Filtro espera undefined: use ?? undefined.',
+        docs: ['fetch-query'],
+      },
+    },
+  },
+  {
+    title: 'Rode os testes e envie',
+    do: 'Rode bun run test e bun run test:historico e envie o projeto.',
+    learn:
+      'Os erros mudaram de formato, e o test:historico confere só o status deles, que não mudou. Escondido, a conferência manda um PATCH com corpo {} e um ?concluida=talvez.',
+  },
+]
+
+const validar: Stage = {
+  id: 'validar',
+  title: 'Validar a entrada',
+  statement: 'Confira toda entrada com o zod, responda todo erro em problem+json e filtre a lista por ?concluida=true ou false.',
+  rules: [
+    'RN-1. O título tem de 1 a 120 caracteres depois do trim, no POST e no PATCH; um PATCH sem titulo nem concluida responde 400.',
+    'RN-7. A lista aceita filtrar por concluida=true|false; outro valor responde 400.',
+    'Todo erro responde application/problem+json, com type, title e status.',
+  ],
+  contract: [
+    { endpoint: 'GET /tarefas?concluida=false', output: '200 [tarefa, …] (RN-7)', errors: '400 se concluida não for true nem false' },
+    { endpoint: 'PATCH /tarefas/:id', input: '{ "titulo"?: …, "concluida"?: true }', output: '200 tarefa', errors: '400 (RN-1, corpo vazio), 404' },
+  ],
+  steps: PASSOS_VALIDAR,
+  files: ['src/validacao.ts', 'src/erros.ts', 'src/index.ts'],
+  seed: SEED_FILTRO,
+  tests: [
+    {
+      name: 'POST /tarefas com título vazio responde 400 em problem+json',
+      requests: [{ request: { method: 'POST', path: '/tarefas', body: { titulo: '' } }, expect: { status: 400, headers: PROBLEM, body: { status: 400 } } }],
+    },
+    {
+      name: 'GET /tarefas?concluida=true lista só as concluídas',
+      requests: [{ request: { path: '/tarefas?concluida=true' }, expect: { status: 200, body: [{ id: 2, titulo: 'Ler o capítulo 3', concluida: true }] } }],
+    },
+    {
+      name: 'GET /tarefas/99 responde 404 em problem+json',
+      requests: [{ request: { path: '/tarefas/99' }, expect: { status: 404, headers: PROBLEM, body: { status: 404 } } }],
+    },
+  ],
+  hidden: [
+    {
+      name: 'RN-1: PATCH com corpo {} responde 400',
+      requests: [{ request: { method: 'PATCH', path: '/tarefas/1', body: {} }, expect: { status: 400, headers: PROBLEM } }],
+    },
+    { name: 'RN-7: ?concluida=talvez responde 400', requests: [{ request: { path: '/tarefas?concluida=talvez' }, expect: { status: 400, headers: PROBLEM } }] },
+    {
+      name: 'RN-7: ?concluida=false lista só as pendentes',
+      requests: [{ request: { path: '/tarefas?concluida=false' }, expect: { status: 200, body: [{ id: 1, ...ESTUDAR }] } }],
+    },
+  ],
+  hints: [
+    'z.string().trim().min(1).max(120) diz a RN-1; o Edicao tem os dois campos opcionais e um refine que exige pelo menos um.',
+    'Toda rota já chama erro(): mude só src/erros.ts para Response.json({ type: "about:blank", title: mensagem, status }, { status, headers: { "Content-Type": "application/problem+json" } }).',
+    'Filtro.safeParse(c.req.query("concluida")) aceita "true", "false" ou nada; com valor, WHERE concluida = $1 recebe filtro.data === "true".',
+  ],
+  explanation:
+    'Um esquema diz o formato da entrada num lugar só, e a rota confia no que passou. Um formato só de erro deixa o app tratar todo erro do mesmo jeito, e mudar esse formato foi mexer numa função.',
+  reference: ref(4),
+  review: {
+    concepts: ['zod-schema', 'zod-safeparse', 'zod-refine', 'problem-json', 'hono-query', 'fetch-query'],
+    questions: [
+      {
+        id: 'safeparse',
+        text: 'O que safeParse devolve quando a entrada não serve?',
+        options: ['success false, sem lançar erro', 'Um erro que derruba a rota', 'A entrada já consertada'],
+        answer: 0,
+        why: 'safeParse nunca lança: a rota olha success e responde 400. O parse, sem o safe, é que lançaria.',
+        step: 'safeParse nas rotas',
+      },
+      {
+        id: 'problem',
+        text: 'Por que todo erro sai em problem+json?',
+        options: ['Um formato só deixa o app tratar todo erro do mesmo jeito', 'Porque o HTTP exige', 'Para o erro ficar menor'],
+        answer: 0,
+        why: 'Com os mesmos campos em todo erro, o app lê status e title sem saber qual rota falhou.',
+        step: 'Erros em problem+json',
+      },
+      {
+        id: 'query',
+        text: 'Em ?concluida=true, de que tipo é o valor que a rota lê?',
+        options: ['Texto: "true", que a API converte', 'Booleano: true', 'Número: 1'],
+        answer: 0,
+        why: 'Tudo o que vem na URL é texto; o Filtro confere que é "true" ou "false", e a rota converte.',
+        step: 'O filtro ?concluida=',
+      },
+    ],
+  },
+}
+
+// --- Entrega 5: cada aluno, suas tarefas ---
+
+const ANA = { 'X-Aluno': 'ana' }
+const BIA = { 'X-Aluno': 'bia' }
+const SEED_ALUNOS =
+  "INSERT INTO tarefas (titulo, aluno, concluida) VALUES ('Estudar SQL', 'ana', false), ('Ler o capítulo 3', 'bia', false), ('Revisar SQL', 'ana', true);"
+
+const lacunaCriarApp: Record<'hono' | 'fetch', string> = {
+  hono: [
+    'export interface Dependencias {',
+    '  tarefas: RepositorioDeTarefas',
+    '}',
+    '',
+    'export function criarApp(deps: Dependencias) {',
+    '  const app = new Hono<{ Bindings: Env; Variables: { aluno: string } }>()',
+    '  /* as rotas, com deps.tarefas no lugar de c.env.db */',
+    '  return app',
+    '}',
+    '',
+    'export default {',
+    '  fetch: (req: Request, env: Env) => criarApp({ tarefas: repositorioNoBanco(env.db) }).fetch(req, env),',
+    '}',
+  ].join('\n'),
+  fetch: [
+    'export interface Dependencias {',
+    '  tarefas: RepositorioDeTarefas',
+    '}',
+    '',
+    'export function criarApp(deps: Dependencias) {',
+    '  return {',
+    '    async fetch(req: Request, env: Env): Promise<Response> {',
+    '      /* as rotas, com deps.tarefas no lugar de env.db */',
+    '    },',
+    '  }',
+    '}',
+    '',
+    'export default {',
+    '  fetch: (req: Request, env: Env) => criarApp({ tarefas: repositorioNoBanco(env.db) }).fetch(req, env),',
+    '}',
+  ].join('\n'),
+}
+
+const PASSOS_DONO: GuidedStep[] = [
+  {
+    title: 'O dono da tarefa',
+    do: 'Crie migrations/002_aluno.sql, que acrescenta à tabela tarefas a coluna aluno, text obrigatório.',
+    learn:
+      'Uma migração nova muda a tabela que já existe: [ALTER TABLE](sql-alter-table) ADD COLUMN acrescenta a coluna sem apagar as tarefas. A 001 fica como está, porque ela já rodou nos bancos que existem.',
+    example: {
+      file: 'migrations/002_aluno.sql',
+      code: 'ALTER TABLE tarefas ADD COLUMN aluno /* o tipo, NOT NULL e um DEFAULT para as tarefas que já existem */;',
+    },
+    docs: ['sql-alter-table'],
+    check: { kind: 'file', path: 'migrations/002_aluno.sql', contains: ['ADD COLUMN aluno'] },
+  },
+  {
+    title: 'Quem é o aluno: X-Aluno',
+    do: 'Leia o aluno do cabeçalho X-Aluno em toda rota de tarefas e responda 401 quando ele não vier, ou vier só com espaços (RN-4).',
+    learn:
+      'Um [cabeçalho](hono-header) leva informação ao lado do corpo. Um middleware em /tarefas/* lê o X-Aluno uma vez, responde 401 sem ele e guarda o aluno com c.set para as rotas. O [401](auth-401-403) diz que falta saber quem pede; o 403 diria que se sabe e que ele não pode.',
+    example: {
+      code: [
+        "app.use('/tarefas/*', async (c, next) => {",
+        "  const aluno = c.req.header('X-Aluno')?.trim()",
+        "  /* sem aluno, erro 401; com ele, c.set('aluno', aluno) e await next() */",
+        '})',
+      ].join('\n'),
+    },
+    docs: ['hono-header', 'auth-401-403'],
+    check: { kind: 'request', path: '/tarefas', status: 401 },
+    byFramework: {
+      fetch: {
+        learn:
+          'Um [cabeçalho](fetch-header) leva informação ao lado do corpo. Antes das rotas de tarefas, leia req.headers.get("X-Aluno") uma vez e responda 401 sem ele. O [401](auth-401-403) diz que falta saber quem pede; o 403 diria que se sabe e que ele não pode.',
+        example: {
+          code: ["const aluno = req.headers.get('X-Aluno')?.trim()", '/* sem aluno, erro 401; com ele, siga para as rotas de tarefas */'].join('\n'),
+        },
+        docs: ['fetch-header', 'auth-401-403'],
+      },
+    },
+  },
+  {
+    title: 'O repositório de tarefas',
+    do: 'Mova as consultas para src/tarefas/repositorio.ts, atrás da interface RepositorioDeTarefas, e filtre toda consulta pelo aluno (RN-5).',
+    learn:
+      'Um [repositório](repositorio) junta num lugar as consultas de um assunto, e a [interface](ts-interface) diz o que ele sabe fazer, sem dizer onde as tarefas ficam. Toda consulta leva AND aluno = $2, e a tarefa de outro aluno responde 404, como se não existisse.',
+    example: {
+      file: 'src/tarefas/repositorio.ts',
+      code: [
+        'export interface RepositorioDeTarefas {',
+        '  listar(aluno: string, concluida?: boolean): Promise<Tarefa[]>',
+        '  criar(aluno: string, titulo: string): Promise<Tarefa>',
+        '  buscar(aluno: string, id: number): Promise<Tarefa | undefined>',
+        '  editar(aluno: string, id: number, mudanca: Mudanca): Promise<Tarefa | undefined>',
+        '  apagar(aluno: string, id: number): Promise<boolean>',
+        '}',
+        '',
+        "export function repositorioNoBanco(db: Env['db']): RepositorioDeTarefas {",
+        '  return {',
+        '    async buscar(aluno, id) {',
+        '      const [tarefa] = await db.query<Tarefa>(/* o SELECT, com WHERE id = $1 AND aluno = $2 */, [id, aluno])',
+        '      return tarefa',
+        '    },',
+        '    /* listar, criar, editar e apagar, todos com o aluno */',
+        '  }',
+        '}',
+      ].join('\n'),
+      note: 'Use estes nomes e assinaturas: na entrega 6, a escola monta o app com a implementação dela desta interface.',
+    },
+    docs: ['repositorio', 'ts-interface'],
+    check: { kind: 'file', path: 'src/tarefas/repositorio.ts', contains: ['export interface RepositorioDeTarefas', 'export function repositorioNoBanco('] },
+  },
+  {
+    title: 'criarApp: o app recebe o repositório',
+    do: 'Em src/index.ts, exporte criarApp(deps), que monta o app com o repositório que recebe, e faça o export default montar com repositorioNoBanco(env.db).',
+    learn:
+      'As rotas passam a usar deps.tarefas, e não o banco direto: quem monta o app escolhe a implementação. É a [injeção de dependência](injecao-dependencia), e na entrega 6 a escola monta o mesmo app com um repositório que não usa banco.',
+    example: { code: lacunaCriarApp.hono },
+    docs: ['injecao-dependencia'],
+    check: { kind: 'file', path: 'src/index.ts', contains: ['export function criarApp('] },
+    byFramework: { fetch: { example: { code: lacunaCriarApp.fetch } } },
+  },
+  {
+    title: 'Rode os testes e envie',
+    do: 'Rode bun run test e envie o projeto. Os testes de antes, sem X-Aluno, agora respondem 401.',
+    learn:
+      'Escondido, a conferência faz a aluna Bia ler, editar e apagar a tarefa de Ana, e confere que ela continua lá. Também manda um X-Aluno só de espaços.',
+  },
+]
+
+const dono: Stage = {
+  id: 'dono',
+  title: 'Cada aluno, suas tarefas',
+  statement: 'Dê um dono a cada tarefa: o aluno do cabeçalho X-Aluno, que só vê, edita e apaga as próprias. As consultas vão para um repositório.',
+  rules: [
+    'RN-4. Toda requisição de tarefas diz quem é o aluno no cabeçalho X-Aluno. Sem ele, 401.',
+    'RN-5. Um aluno só vê, edita e apaga as próprias tarefas. A tarefa de outro aluno responde 404, como se não existisse (403 contaria que ela existe).',
+  ],
+  contract: [
+    { endpoint: 'GET /tarefas', input: 'X-Aluno: ana', output: '200 [as tarefas de ana, …]', errors: '401 (RN-4)' },
+    { endpoint: 'GET /tarefas/:id', input: 'X-Aluno: ana', output: '200 tarefa', errors: '404 se a tarefa é de outro aluno (RN-5)' },
+  ],
+  steps: PASSOS_DONO,
+  files: ['migrations/002_aluno.sql', 'src/tarefas/repositorio.ts', 'src/index.ts'],
+  seed: SEED_ALUNOS,
+  tests: [
+    {
+      name: 'sem X-Aluno, GET /tarefas responde 401 em problem+json',
+      requests: [{ request: { path: '/tarefas' }, expect: { status: 401, headers: PROBLEM, body: { status: 401 } } }],
+    },
+    {
+      name: 'GET /tarefas lista só as tarefas do aluno',
+      requests: [
+        {
+          request: { path: '/tarefas', headers: ANA },
+          expect: {
+            status: 200,
+            body: [
+              { id: 3, titulo: 'Revisar SQL', concluida: true },
+              { id: 1, ...ESTUDAR },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      name: 'POST /tarefas cria a tarefa do aluno do cabeçalho',
+      requests: [
+        { request: { method: 'POST', path: '/tarefas', headers: BIA, body: { titulo: 'Estudar SQL' } }, expect: { status: 201, body: { id: 4, ...ESTUDAR } } },
+      ],
+      db: { sql: 'SELECT aluno FROM tarefas WHERE id = 4', rows: [{ aluno: 'bia' }] },
+    },
+  ],
+  hidden: [
+    {
+      name: 'RN-5: Bia não lê, não edita e não apaga a tarefa de Ana, que continua lá',
+      requests: [
+        { request: { path: '/tarefas/1', headers: BIA }, expect: { status: 404 } },
+        { request: { method: 'PATCH', path: '/tarefas/1', headers: BIA, body: { concluida: true } }, expect: { status: 404 } },
+        { request: { method: 'DELETE', path: '/tarefas/1', headers: BIA }, expect: { status: 404 } },
+      ],
+      db: { sql: 'SELECT titulo, concluida FROM tarefas WHERE id = 1', rows: [{ titulo: 'Estudar SQL', concluida: false }] },
+    },
+    {
+      name: 'RN-5: GET /tarefas de Bia não traz nenhuma tarefa de Ana',
+      requests: [{ request: { path: '/tarefas', headers: BIA }, expect: { status: 200, body: [{ id: 2, titulo: 'Ler o capítulo 3', concluida: false }] } }],
+    },
+    {
+      name: 'RN-4: um X-Aluno só de espaços também é 401',
+      requests: [{ request: { path: '/tarefas', headers: { 'X-Aluno': '   ' } }, expect: { status: 401 } }],
+    },
+  ],
+  hints: [
+    "A migração 002 faz ALTER TABLE tarefas ADD COLUMN aluno text NOT NULL DEFAULT ''; o INSERT do repositório grava o aluno.",
+    'Toda consulta do repositório leva o aluno: WHERE id = $1 AND aluno = $2. Sem linha, a rota responde 404, seja a tarefa inexistente ou de outro aluno.',
+    'O middleware de /tarefas/* lê c.req.header("X-Aluno")?.trim(); sem valor, erro(401, …). As rotas usam deps.tarefas, e o export default monta criarApp({ tarefas: repositorioNoBanco(env.db) }).',
+  ],
+  explanation:
+    'Saber quem pede (401) vem antes de saber o que ele pode, e a tarefa de outro aluno responde 404 para não contar que existe. Com as consultas atrás de uma interface, as rotas não sabem onde as tarefas ficam, e o filtro por aluno mora num lugar só.',
+  reference: ref(5),
+  review: {
+    concepts: ['sql-alter-table', 'hono-header', 'fetch-header', 'auth-401-403', 'repositorio', 'ts-interface', 'injecao-dependencia'],
+    questions: [
+      {
+        id: '404-dono',
+        text: 'Por que a tarefa de outro aluno responde 404, e não 403?',
+        options: ['O 403 contaria que a tarefa existe', 'Porque o 403 só vale para POST', 'Porque o banco não sabe quem é o dono'],
+        answer: 0,
+        why: 'Com 403, quem pede descobriria que há uma tarefa com aquele id; com 404, ela é igual a uma que não existe (RN-5).',
+        step: 'O repositório de tarefas',
+      },
+      {
+        id: '401',
+        text: 'Um pedido sem X-Aluno responde qual status?',
+        options: ['401: falta dizer quem é o aluno', '404: a rota não existe', '400: o corpo está errado'],
+        answer: 0,
+        why: 'O 401 diz que a API não sabe quem pede; sem isso, ela não tem como separar as tarefas de cada aluno (RN-4).',
+        step: 'Quem é o aluno: X-Aluno',
+      },
+      {
+        id: 'interface',
+        text: 'O que a interface RepositorioDeTarefas diz?',
+        options: ['O que o repositório sabe fazer, sem dizer onde as tarefas ficam', 'Como a tabela tarefas é criada', 'Quais rotas a API tem'],
+        answer: 0,
+        why: 'A interface lista os métodos e o que cada um recebe e devolve; repositorioNoBanco é uma implementação, e outra pode guardar em memória.',
+        step: 'O repositório de tarefas',
+      },
+    ],
+  },
+}
+
+// --- Entrega 6: avisar ao concluir ---
+
+const PASSOS_AVISOS: GuidedStep[] = [
+  {
+    title: 'O fetch do env',
+    do: 'Em src/env.ts, acrescente fetch à interface Env: o jogo entrega um fetch que alcança o app da escola.',
+    learn:
+      'O jogo bloqueia a internet, e o fetch do env só alcança o app da escola, em https://escola.exemplo. Ele tem o formato do [fetch](fetch-enviar) de sempre: a URL e as opções do pedido.',
+    example: { file: 'src/env.ts', code: 'export interface Env {\n  db: { /* … */ }\n  fetch(/* a URL e as opções do pedido */): Promise<Response>\n}' },
+    docs: ['fetch-enviar'],
+    check: { kind: 'file', path: 'src/env.ts', contains: ['fetch('] },
+  },
+  {
+    title: 'O Avisador e o webhook',
+    do: 'Crie src/avisos.ts com a interface Avisador e avisadorDaEscola(enviar), que faz POST em https://escola.exemplo/avisos com { aluno, tarefa } (RN-8).',
+    learn:
+      'Um [webhook](webhook) é um POST que a sua API manda para o endereço que outro sistema deu, avisando que algo aconteceu. A interface Avisador diz só que há um aviso a dar. avisadorDaEscola é uma implementação, e um avisador por e-mail seria outra.',
+    example: {
+      file: 'src/avisos.ts',
+      code: [
+        'export interface Avisador {',
+        '  tarefaConcluida(aluno: string, tarefa: Tarefa): Promise<void>',
+        '}',
+        '',
+        "export function avisadorDaEscola(enviar: Env['fetch']): Avisador {",
+        '  return {',
+        '    async tarefaConcluida(aluno, tarefa) {',
+        "      await enviar('https://escola.exemplo/avisos', /* POST, com o JSON { aluno, tarefa } */)",
+        '    },',
+        '  }',
+        '}',
+      ].join('\n'),
+    },
+    docs: ['webhook'],
+    check: { kind: 'file', path: 'src/avisos.ts', contains: ['export interface Avisador', 'export function avisadorDaEscola('] },
+  },
+  {
+    title: 'Avisar só quando conclui',
+    do: 'Em PATCH /tarefas/:id, chame deps.avisador.tarefaConcluida quando a tarefa passa de pendente a concluída, e não de novo (RN-6, RN-8).',
+    learn:
+      'Busque a tarefa antes de editar: o aviso vale quando ela estava pendente e ficou concluída. A rota fala só com deps.avisador, e não com o env.fetch, e quem monta o app decide para onde o aviso vai.',
+    example: {
+      code: [
+        'const antes = await deps.tarefas.buscar(aluno, id)',
+        '/* sem antes, 404 */',
+        'const tarefa = await deps.tarefas.editar(aluno, id, lido.data)',
+        '/* avise com deps.avisador quando antes estava pendente e tarefa está concluída */',
+      ].join('\n'),
+    },
+    check: { kind: 'file', path: 'src/index.ts', contains: ['deps.avisador.tarefaConcluida('] },
+  },
+  {
+    title: 'criarApp com o avisador',
+    do: 'Acrescente avisador às Dependencias, e faça o export default montar o app com avisadorDaEscola(env.fetch).',
+    learn:
+      'É a [injeção de dependência](injecao-dependencia) completa: o app recebe o repositório e o avisador prontos. Com o banco e o webhook só no export default, a escola monta o mesmo app com outros, sem banco e sem rede.',
+    docs: ['injecao-dependencia'],
+    check: { kind: 'file', path: 'src/index.ts', contains: ['avisadorDaEscola(env.fetch)'] },
+  },
+  {
+    title: 'Rode os testes e envie',
+    do: 'Rode bun run test e envie o projeto.',
+    learn:
+      'Escondido, a conferência conclui a mesma tarefa duas vezes e edita só um título. A terceira estrela é a mudança da escola: ela monta o app com criarApp e as implementações dela, sem env.db nem env.fetch.',
+  },
+]
+
+const avisos: Stage = {
+  id: 'avisos',
+  title: 'Avisar ao concluir',
+  statement: 'Quando uma tarefa é concluída, avise o app da escola por webhook, atrás da interface Avisador que o app recebe pronto.',
+  rules: [
+    'RN-8. Ao concluir uma tarefa, a API avisa o app da escola: POST https://escola.exemplo/avisos com { "aluno": …, "tarefa": … }.',
+    'RN-6. Concluir uma tarefa já concluída não é erro, e não avisa de novo.',
+    'Mudança da escola: os avisos também vão para o e-mail do aluno, e a equipe dela testa a API sem banco. src/index.ts exporta criarApp({ tarefas, avisador }), e as rotas usam só o que recebem.',
+  ],
+  contract: [
+    { endpoint: 'PATCH /tarefas/:id', input: '{ "concluida": true }', output: '200 tarefa, e um aviso à escola (RN-8)', errors: '400, 404' },
+    { endpoint: 'POST https://escola.exemplo/avisos', input: '{ "aluno": "ana", "tarefa": { "id": 1, … } }', output: '204 (o app da escola)' },
+  ],
+  steps: PASSOS_AVISOS,
+  files: ['src/env.ts', 'src/avisos.ts', 'src/index.ts'],
+  seed: SEED_ALUNOS,
+  tests: [
+    {
+      name: 'concluir uma tarefa avisa a escola',
+      requests: [
+        {
+          request: { method: 'PATCH', path: '/tarefas/1', headers: ANA, body: { concluida: true } },
+          expect: { status: 200, body: { id: 1, concluida: true } },
+        },
+      ],
+      avisos: [{ aluno: 'ana', tarefa: { id: 1, titulo: 'Estudar SQL', concluida: true } }],
+    },
+  ],
+  hidden: [
+    {
+      name: 'RN-6 e RN-8: concluir uma tarefa já concluída não avisa de novo',
+      sequential: true,
+      requests: [
+        { request: { method: 'PATCH', path: '/tarefas/1', headers: ANA, body: { concluida: true } }, expect: { status: 200 } },
+        { request: { method: 'PATCH', path: '/tarefas/1', headers: ANA, body: { concluida: true } }, expect: { status: 200 } },
+        { request: { method: 'PATCH', path: '/tarefas/3', headers: ANA, body: { concluida: true } }, expect: { status: 200 } },
+      ],
+      avisos: [{ aluno: 'ana', tarefa: { id: 1 } }],
+    },
+    {
+      name: 'RN-8: editar só o título não avisa',
+      requests: [{ request: { method: 'PATCH', path: '/tarefas/1', headers: ANA, body: { titulo: 'Revisar' } }, expect: { status: 200 } }],
+      avisos: [],
+    },
+  ],
+  change: [
+    {
+      name: 'Mudança da escola: o app roda com outro repositório e outro avisador, montado por criarApp',
+      deps: true,
+      sequential: true,
+      requests: [
+        { request: { method: 'POST', path: '/tarefas', headers: ANA, body: { titulo: 'Estudar SQL' } }, expect: { status: 201, body: { id: 1, ...ESTUDAR } } },
+        {
+          request: { method: 'PATCH', path: '/tarefas/1', headers: ANA, body: { concluida: true } },
+          expect: { status: 200, body: { id: 1, concluida: true } },
+        },
+        { request: { path: '/tarefas', headers: BIA }, expect: { status: 200, body: [] } },
+      ],
+      avisos: [{ aluno: 'ana', tarefa: { id: 1, titulo: 'Estudar SQL', concluida: true } }],
+    },
+  ],
+  hints: [
+    'avisadorDaEscola recebe o fetch do env e faz POST em https://escola.exemplo/avisos com o JSON { aluno, tarefa }.',
+    'No PATCH, busque a tarefa antes de editar e avise só se antes.concluida era false e tarefa.concluida é true.',
+    'As rotas chamam deps.avisador, nunca env.fetch: o export default monta criarApp({ tarefas: repositorioNoBanco(env.db), avisador: avisadorDaEscola(env.fetch) }).',
+  ],
+  explanation:
+    'O webhook avisa a escola, e a interface Avisador deixa trocar para onde o aviso vai sem mexer nas rotas. Quem recebe as dependências prontas pode ser montado com outras, e foi assim que a escola testou a API sem banco nem rede.',
+  reference: ref(6),
+  review: {
+    concepts: ['webhook', 'injecao-dependencia', 'fetch-enviar'],
+    questions: [
+      {
+        id: 'webhook',
+        text: 'O que é o webhook da escola?',
+        options: [
+          'Um POST que a API manda para o endereço que a escola deu',
+          'Uma rota que a escola chama para ler as tarefas',
+          'Uma tabela de avisos no banco',
+        ],
+        answer: 0,
+        why: 'No webhook, quem avisa é a sua API: ela chama o endereço da escola quando algo acontece, sem a escola perguntar.',
+        step: 'O Avisador e o webhook',
+      },
+      {
+        id: 'di',
+        text: 'Por que a rota chama deps.avisador, e não o env.fetch direto?',
+        options: ['Para quem monta o app escolher para onde o aviso vai', 'Porque o env.fetch é mais lento', 'Porque o Hono não deixa usar fetch'],
+        answer: 0,
+        why: 'Com o avisador recebido pronto, o app de verdade usa o webhook, e o teste da escola usa um avisador que só anota.',
+        step: 'criarApp com o avisador',
+      },
+      {
+        id: 'uma-vez',
+        text: 'Concluir uma tarefa já concluída avisa a escola de novo?',
+        options: ['Não: o aviso é só quando ela passa de pendente a concluída', 'Sim, a cada PATCH', 'Só se o título mudar'],
+        answer: 0,
+        why: 'A rota compara a tarefa de antes com a de depois; concluir de novo não muda nada, então não há o que avisar (RN-6).',
+        step: 'Avisar só quando conclui',
+      },
+    ],
+  },
+}
+
 export const cursoTarefas: ProjectCourse = {
   id: 'tarefas',
   title: 'Lista de tarefas',
   summary: 'Depois de Fundamentos: a API de tarefas do app de uma escola, com banco, validação e um dono para cada tarefa.',
   blank: true,
   after: 'fundamentos',
-  stages: [saude, criarListar, umaTarefa],
+  stages: [saude, criarListar, umaTarefa, validar, dono, avisos],
 }

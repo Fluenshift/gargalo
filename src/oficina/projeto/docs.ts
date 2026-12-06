@@ -1150,6 +1150,42 @@ const TAREFAS_DOCS: DocSection = {
       code: 'UPDATE lembretes SET lido = COALESCE($2, lido) WHERE id = $1',
     },
     {
+      id: 'sql-alter-table',
+      url: 'https://www.postgresql.org/docs/current/sql-altertable.html',
+      title: 'ALTER TABLE',
+      text: 'Muda uma tabela que já existe, sem apagar as linhas. ADD COLUMN acrescenta uma coluna; com NOT NULL, o DEFAULT dá o valor das linhas que já estavam lá.',
+      code: "ALTER TABLE lembretes ADD COLUMN autor text NOT NULL DEFAULT '';",
+    },
+    {
+      id: 'ts-interface',
+      url: 'https://www.typescriptlang.org/docs/handbook/2/objects.html',
+      title: 'Interface com métodos',
+      text: 'Uma interface também descreve o que um objeto sabe fazer: o nome de cada método, o que ele recebe e o que devolve. Qualquer objeto com esses métodos serve onde a interface é pedida.',
+      code: `interface Relogio {
+  agora(): Date
+}
+const doSistema: Relogio = { agora: () => new Date() }
+const parado: Relogio = { agora: () => new Date('2026-01-01') }`,
+    },
+    {
+      id: 'repositorio',
+      url: 'https://martinfowler.com/eaaCatalog/repository.html',
+      title: 'Repositório',
+      text: 'Junta num lugar as consultas de um assunto, atrás de uma interface: quem usa pede "as tarefas do aluno", e não escreve SQL. Trocar onde os dados ficam muda só o repositório.',
+      code: `interface RepositorioDeLembretes {
+  listar(autor: string): Promise<Lembrete[]>
+}`,
+    },
+    {
+      id: 'injecao-dependencia',
+      url: 'https://martinfowler.com/articles/injection.html',
+      title: 'Injeção de dependência',
+      text: 'O código recebe pronto o que usa, em vez de criar ali dentro. Quem monta escolhe a implementação: a de verdade no app, outra num teste.',
+      code: `function criarApp(deps: { relogio: Relogio }) { /* as rotas usam deps.relogio */ }
+criarApp({ relogio: doSistema }) // no app
+criarApp({ relogio: parado }) // num teste`,
+    },
+    {
       id: 'number-isinteger',
       url: 'https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Reference/Global_Objects/Number/isInteger',
       title: 'Number.isInteger',

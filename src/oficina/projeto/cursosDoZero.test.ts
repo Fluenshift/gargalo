@@ -70,7 +70,7 @@ const COURSES_FROM_ZERO: { course: ProjectCourse; ids: string[]; naive: Record<F
   },
   {
     course: cursoTarefas,
-    ids: ['saude', 'criar-listar', 'uma-tarefa'],
+    ids: ['saude', 'criar-listar', 'uma-tarefa', 'validar', 'dono', 'avisos'],
     naive: {
       hono: [
         undefined,
@@ -78,11 +78,19 @@ const COURSES_FROM_ZERO: { course: ProjectCourse; ids: string[]; naive: Record<F
         ['src/index.ts', 'titulo.trim()', 'titulo'],
         // The id goes to the database as it came: /tarefas/abc is a 500 (RN-3).
         ['src/index.ts', 'return Number.isInteger(id) && id > 0 ? id : undefined', 'return texto'],
+        undefined,
+        // The owner checked in the list only: GET /tarefas/:id shows another student's task (RN-5).
+        ['src/tarefas/repositorio.ts', "FROM tarefas WHERE id = $1 AND aluno = $2', [id, aluno])", "FROM tarefas WHERE id = $1', [id])"],
+        // The route calls env.fetch itself: right with the real env, wrong with any other Avisador (the change).
+        ['src/index.ts', 'await deps.avisador.tarefaConcluida(aluno, tarefa)', 'await avisadorDaEscola(c.env.fetch).tarefaConcluida(aluno, tarefa)'],
       ],
       fetch: [
         undefined,
         ['src/index.ts', 'titulo.trim()', 'titulo'],
         ['src/index.ts', 'return Number.isInteger(id) && id > 0 ? id : undefined', 'return texto'],
+        undefined,
+        ['src/tarefas/repositorio.ts', "FROM tarefas WHERE id = $1 AND aluno = $2', [id, aluno])", "FROM tarefas WHERE id = $1', [id])"],
+        ['src/index.ts', 'await deps.avisador.tarefaConcluida(aluno, tarefa)', 'await avisadorDaEscola(env.fetch).tarefaConcluida(aluno, tarefa)'],
       ],
     },
   },
