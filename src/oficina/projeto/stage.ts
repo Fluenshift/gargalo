@@ -160,8 +160,6 @@ export interface Stage {
   seed?: string
   /** What the stage taught, asked back after it passes and again in the next stages (aprendido.ts). */
   review?: StageReview
-  /** A code review's planted bugs, judged from the results of `tests` (`judgeRevisao`): after a run, the panel says which are still there. */
-  bugs?: (tests: TestResult[]) => { title: string; fixed: boolean }[]
 }
 
 /** The tool tabs at a stage: those the stages up to it teach, or all of them in a course that teaches none. */

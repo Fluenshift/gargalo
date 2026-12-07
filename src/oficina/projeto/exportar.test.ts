@@ -10,8 +10,8 @@ import { cursoWebhooks } from './cursoWebhooks'
 import { exportFiles, importedPackages, slugOf, type ExportContext } from './exportar'
 import { buildOpenApi } from './openapi'
 import { starter, type Project } from './project'
-import { BUGGY_BLOCKS, revisaoCourse, revisaoRoutes, revisaoStage, revisaoStarter } from './revisao'
-import { stageResultId, type Stage } from './stage'
+import { revisaoCourse, revisaoStarter } from './revisao'
+import { stageResultId, type ProjectCourse, type Stage } from './stage'
 import { unzip, zip } from './zip'
 
 const last = cursoPedidos.stages.at(-1)!
@@ -269,9 +269,7 @@ describe('the exported acceptance runner', () => {
   afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
 
   /** The exported project in a folder of its own (node_modules linked, so its imports resolve), and a database ready for one case. */
-  const revisao = (index: string): Project => ({ ...revisaoStarter, files: { ...revisaoStarter.files, 'src/index.ts': index } })
-
-  async function exported(project: Project, course = revisaoCourse, stage: Stage = revisaoStage) {
+  async function exported(project: Project, course: ProjectCourse, stage: Stage) {
     const passed = { [stageResultId(course.id, stage.id)]: { stars: 3, cost: 0, p99Ms: 0, availability: 1 } }
     const files = exportFiles(project, ctx({ name: course.title, course, results: passed }))
     const dir = mkdtempSync(join(tmpdir(), 'gargalo-suporte-'))
@@ -297,14 +295,14 @@ describe('the exported acceptance runner', () => {
     return { rodar, close: () => banco.close() }
   }
 
-  it('fails the leak and the N+1 of the buggy project, and passes every case once they are fixed', async () => {
-    const [vazamento, , , nMaisUm] = revisaoStage.tests
-    const buggy = await exported(revisao(revisaoRoutes(...BUGGY_BLOCKS)))
-    await expect(buggy.rodar(vazamento)).rejects.toThrow(/a resposta traz o campo senha_hash, que não pode sair/)
-    await expect(buggy.rodar(nMaisUm)).rejects.toThrow(/consultas ao banco/)
+  it('fails the leak and the N+1 of the buggy project, and passes their cases once they are fixed', async () => {
+    const [vazamento, , nMaisUm] = revisaoCourse.stages
+    const buggy = await exported(revisaoStarter, revisaoCourse, vazamento)
+    await expect(buggy.rodar(vazamento.tests[0])).rejects.toThrow(/a resposta traz o campo senha_hash, que não pode sair/)
+    await expect(buggy.rodar(nMaisUm.tests[0])).rejects.toThrow(/consultas ao banco/)
     await buggy.close()
-    const fixed = await exported(revisao(revisaoStage.reference.fetch['src/index.ts']))
-    for (const caso of revisaoStage.tests) await fixed.rodar(caso)
+    const fixed = await exported({ ...revisaoStarter, files: nMaisUm.reference.fetch }, revisaoCourse, nMaisUm)
+    for (const caso of [...vazamento.tests, ...nMaisUm.tests]) await fixed.rodar(caso)
     await fixed.close()
   }, 60_000)
 
