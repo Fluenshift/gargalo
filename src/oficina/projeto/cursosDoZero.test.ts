@@ -4,6 +4,7 @@ import type { TestResult } from '../exercise'
 import { COURSES } from './courses'
 import { cursoFundamentos } from './cursoFundamentos'
 import { cursoTarefas } from './cursoTarefas'
+import { revisaoCourse } from './revisao'
 import { docsFor } from './docs'
 import { blank, type Framework, type Project } from './project'
 import { executeProjectTests } from './runtime'
@@ -24,15 +25,20 @@ const failures = (r: StageResult) => [...r.tests, ...r.hidden, ...r.change].filt
 
 const FRAMEWORKS: Framework[] = ['hono', 'fetch']
 
-/** Where the player starts each delivery: the course's first app, then the previous delivery's reference. */
+/** Where the player starts each delivery: the course's own project or first app, then the previous delivery's reference. */
 const start = (course: ProjectCourse, framework: Framework, index: number) =>
-  index === 0 ? { ...blank('antes', framework).files, ...course.starterFiles?.[framework] } : course.stages[index - 1].reference[framework]
+  index > 0
+    ? course.stages[index - 1].reference[framework]
+    : (course.starter?.files ?? { ...blank('antes', framework).files, ...course.starterFiles?.[framework] })
+
+/** A course with its own project (the code review) fixes its framework. */
+const frameworksOf = (course: ProjectCourse): Framework[] => (course.starter ? [course.starter.framework] : FRAMEWORKS)
 
 /** A beginner's mistake in one file: it passes the visible tests and loses a star. */
 type Naive = [file: string, from: string, to: string]
 
-/** The courses for beginners (#235), each delivery with its mistake where the spec names one. */
-const COURSES_FROM_ZERO: { course: ProjectCourse; ids: string[]; naive: Record<Framework, (Naive | undefined)[]> }[] = [
+/** The courses of the trail (#235), each delivery with its mistake where the spec names one. */
+const COURSES_FROM_ZERO: { course: ProjectCourse; ids: string[]; naive: Partial<Record<Framework, (Naive | undefined)[]>> }[] = [
   {
     course: cursoFundamentos,
     ids: ['maquina', 'primeira-resposta', 'typescript', 'erros', 'tabela', 'recados'],
@@ -94,6 +100,34 @@ const COURSES_FROM_ZERO: { course: ProjectCourse; ids: string[]; naive: Record<F
       ],
     },
   },
+  {
+    course: revisaoCourse,
+    ids: ['vazamento', 'sql-injection', 'n-mais-um', 'corrida'],
+    naive: {
+      fetch: [
+        // senha_hash taken out by hand: the next sensitive column, telefone, still leaks (RN-1).
+        [
+          'src/index.ts',
+          "Response.json(await env.db.query('SELECT id, nome, email FROM usuarios ORDER BY id'))",
+          "Response.json((await env.db.query('SELECT * FROM usuarios ORDER BY id')).map(({ senha_hash, ...u }: any) => u))",
+        ],
+        // Quotes stripped instead of a parameter: the attack stops, and Joana D'Arc can't be found (RN-4).
+        [
+          'src/index.ts',
+          "'SELECT id, nome, email FROM usuarios WHERE nome = $1', [nome]",
+          `"SELECT id, nome, email FROM usuarios WHERE nome = '" + nome.replaceAll("'", '') + "'"`,
+        ],
+        // A JOIN to read only orders with items: two queries, and the order with no items is gone (RN-5).
+        [
+          'src/index.ts',
+          "env.db.query('SELECT id, cliente FROM pedidos ORDER BY id')",
+          "env.db.query('SELECT DISTINCT p.id, p.cliente FROM pedidos p JOIN itens i ON i.pedido_id = p.id ORDER BY p.id')",
+        ],
+        // The sale is atomic, but the 409 goes out as plain JSON, not problem+json (RN-7).
+        ['src/index.ts', "{ status: 409, headers: { 'Content-Type': 'application/problem+json' } }", '{ status: 409 }'],
+      ],
+    },
+  },
 ]
 
 for (const { course, ids, naive } of COURSES_FROM_ZERO) {
@@ -103,7 +137,7 @@ for (const { course, ids, naive } of COURSES_FROM_ZERO) {
       expect(course.stages.every((s) => s.review)).toBe(true)
     })
 
-    for (const framework of FRAMEWORKS) {
+    for (const framework of frameworksOf(course)) {
       describe(framework, () => {
         const project = (files: Record<string, string>): Project => ({ id: 'curso', framework, files })
         const docs = new Map(docsFor(framework).flatMap((s) => s.entries.map((e) => [e.id, e])))
@@ -121,7 +155,7 @@ for (const { course, ids, naive } of COURSES_FROM_ZERO) {
             expect((await run(project(start(course, framework, i)), stage)).passed).toBe(false)
           }, 60_000)
 
-          const mistake = naive[framework][i]
+          const mistake = naive[framework]?.[i]
           if (mistake)
             it(`entrega ${i} ${stage.id}: o erro de iniciante passa nos visíveis e perde uma estrela`, async () => {
               const [file, from, to] = mistake
@@ -175,8 +209,8 @@ for (const { course, ids, naive } of COURSES_FROM_ZERO) {
   })
 }
 
-it('Fundamentos is the first course, and the Lista de tarefas comes after it', () => {
-  expect(COURSES[0]).toBe(cursoFundamentos)
-  expect(COURSES[1]).toBe(cursoTarefas)
+it('the trail is Fundamentos, then the Lista de tarefas, then the code review', () => {
+  expect(COURSES).toEqual([cursoFundamentos, cursoTarefas, revisaoCourse])
   expect(cursoTarefas.after).toBe(cursoFundamentos.id)
+  expect(revisaoCourse.after).toBe(cursoTarefas.id)
 })

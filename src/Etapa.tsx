@@ -355,7 +355,7 @@ export function StageStrip({ s }: { s: StageState }) {
 /** "3 de 4": how many of a group passed. */
 const count = (tests: { passed: boolean }[]) => `${tests.filter((t) => t.passed).length} de ${tests.length}`
 
-/** The check of the last envio: its status, the stars, each group of tests, the planted bugs and the explained error. */
+/** The check of the last envio: its status, the stars, each group of tests and the explained error. */
 export function Resultados({ s, project, warming }: { s: StageState; project: Project; warming: boolean }) {
   const { run, stage, explanation } = s
   const next = s.index + 1 < s.course.stages.length && s.passed
@@ -365,23 +365,6 @@ export function Resultados({ s, project, warming }: { s: StageState; project: Pr
         {s.status || (warming ? 'Carregando o Postgres do navegador…' : '')}
       </p>
       {!run && !s.running && <p className="oficina__note">Envie o projeto para conferir a etapa {s.index + 1}: o resultado aparece aqui.</p>}
-
-      {run && stage.bugs && (
-        <section aria-labelledby="etapa-bugs" className="projeto__slot">
-          <h4 id="etapa-bugs" className="projeto__label">
-            Bugs plantados
-          </h4>
-          <ol className="oficina__results">
-            {stage.bugs(run.result.tests).map((b) => (
-              <li key={b.title} className={b.fixed ? 'is-passed' : 'is-failed'}>
-                <p className="oficina__test">
-                  <span>{b.fixed ? 'Corrigido' : 'Ainda presente'}</span> {b.title}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
 
       {run && (
         <section aria-labelledby="etapa-results" className="projeto__slot">
