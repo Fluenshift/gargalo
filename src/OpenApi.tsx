@@ -41,7 +41,7 @@ export function OpenApi({ project, name, routes }: { project: Project; name: str
       {operations.length === 0 ? (
         <p className="oficina__note">Nenhuma rota ainda. Envie uma requisição na aba Requisição e o documento aparece aqui.</p>
       ) : view === 'json' ? (
-        <pre className="oficina__note" tabIndex={0} aria-label="Documento OpenAPI em JSON">
+        <pre className="oficina__note code--wrap" tabIndex={0} aria-label="Documento OpenAPI em JSON">
           {json}
         </pre>
       ) : (

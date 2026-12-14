@@ -101,7 +101,10 @@ interface ConsoleLine extends LogLine {
 
 const TOOL_NAMES: Record<Tool, string> = { requisicao: 'Requisição', console: 'Console', openapi: 'OpenAPI', carga: 'Carga' }
 
-/** One open project, the Oficina as a specification (#214), in the order of the work (#241): the briefing and the step, the kit, the envio, the check, the help, then the tools on the last envio. */
+/**
+ * One open project, the Oficina as a specification (#214), in the order of the work (#241): the briefing and the step, the kit, the envio,
+ * the check, the help, then the tools on the last envio. On a wide screen (#251) the desk, from the kit on, sits beside the briefing.
+ */
 function ProjectView({ entry }: { entry: ProjectEntry }) {
   const [project, setProject] = useState<Project>(() => loadProject(entry.id) ?? starter(entry.id, entry.framework))
   // The tools work on the last envio: a request by hand, the logs, the API's contract, a load test.
@@ -126,10 +129,11 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
   // A tab shows from the stage that teaches it; "Testar agora" opens Requisição even before.
   const tools = toolsAt(course, stage.index)
   const tabs = tool && !tools.includes(tool) ? [...tools, tool] : tools
-  // "Testar agora" opens Requisição at the end of the column: bring it into view.
+  // "Testar agora" opens Requisição at the end of the desk: bring it into view (HttpClient brings in the answer once it arrives).
+  // Nearest, so that on a wide screen only the desk's own scroll moves and the step the player clicked stays where it was.
   const toolPanel = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (prefill) toolPanel.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    if (prefill) toolPanel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [prefill])
 
   useEffect(() => {
@@ -227,153 +231,158 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
       {head}
       {pcOnly}
 
-      {!stage.passed && <Lembrar s={stage} />}
+      {/* What to read; beside it on a wide screen (#251), the desk and what comes back from the envio. */}
+      <div className="projeto__leitura">
+        {!stage.passed && <Lembrar s={stage} />}
 
-      <section className="projeto__briefing" aria-label="Etapa">
-        <Etapa
-          s={stage}
-          project={project}
-          onTry={(next) => {
-            setTool('requisicao')
-            setPrefill(next)
-          }}
-          onRun={() => runTests()}
-        />
-      </section>
-
-      <div className="projeto__mesa" aria-label="Kit, envio e conferência" role="group">
-        <section className="mesa__card" aria-labelledby="mesa-kit">
-          <h3 id="mesa-kit" className="mesa__title">
-            <span className="mesa__n">3</span>Baixe o kit e abra na sua IDE
-          </h3>
-          <p className="mesa__text">
-            <button type="button" className="btn btn--ghost btn--small" onClick={download}>
-              Baixar kit da etapa {stage.index + 1}
-            </button>{' '}
-            Depois rode <code>bun install</code> e <code>bun run test</code>.
-          </p>
-        </section>
-
-        <section className="mesa__card" aria-labelledby="mesa-envio">
-          <h3 id="mesa-envio" className="mesa__title">
-            <span className="mesa__n">4</span>Envie para conferir
-          </h3>
-          <div
-            className={`mesa__drop${dragging ? ' is-over' : ''}`}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDragging(true)
+        <section className="projeto__briefing" aria-label="Etapa">
+          <Etapa
+            s={stage}
+            project={project}
+            onTry={(next) => {
+              setTool('requisicao')
+              setPrefill(next)
             }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDragging(false)
-              const file = e.dataTransfer.files[0]
-              if (file) void sendZip(file)
-            }}
-          >
-            {/* The one yellow action until the stage passes; then it is "Ir para a etapa N". */}
-            <label className={`btn ${stage.passed ? 'btn--ghost' : 'btn--primary'} btn--small mesa__send`}>
-              Enviar pasta
-              <input
-                type="file"
-                className="sr-only"
-                ref={(el) => el?.setAttribute('webkitdirectory', '')}
-                onChange={(e) => {
-                  const picked = [...(e.currentTarget.files ?? [])]
-                  e.currentTarget.value = ''
-                  if (picked.length) void send(() => folderEntries(picked))
-                }}
-              />
-            </label>
-            <span>
-              ou solte o <code>.zip</code> aqui, ou{' '}
-              <label className="levels__map mesa__send">
-                escolha o .zip
-                <input
-                  type="file"
-                  accept=".zip,application/zip"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.currentTarget.files?.[0]
-                    e.currentTarget.value = ''
-                    if (file) void sendZip(file)
-                  }}
-                />
-              </label>
-              . O jogo lê <code>src/</code> e <code>migrations/</code>.
-            </span>
-          </div>
-          <p className="mesa__status" role="status">
-            {sendStatus}
-            {saveFailed && ' O navegador não deixou guardar o envio: ele vale só nesta visita.'}
-          </p>
-        </section>
-
-        <section className="mesa__card mesa__card--despacho" aria-labelledby="mesa-conferencia">
-          <h3 id="mesa-conferencia" className="mesa__title">
-            <span className="mesa__n">5</span>Conferência
-          </h3>
-          <Resultados s={stage} project={project} warming={warming} />
-          <button type="button" className="btn btn--ghost btn--small" onClick={() => runTests()} disabled={stage.running} aria-busy={stage.running}>
-            Conferir o último envio de novo
-          </button>
+            onRun={() => runTests()}
+          />
         </section>
       </div>
 
-      {stage.passed && <Aprendido s={stage} project={project} />}
+      <div className="projeto__lado">
+        <div className="projeto__mesa" aria-label="Kit, envio e conferência" role="group">
+          <section className="mesa__card" aria-labelledby="mesa-kit">
+            <h3 id="mesa-kit" className="mesa__title">
+              <span className="mesa__n">3</span>Baixe o kit e abra na sua IDE
+            </h3>
+            <p className="mesa__text">
+              <button type="button" className="btn btn--ghost btn--small" onClick={download}>
+                Baixar kit da etapa {stage.index + 1}
+              </button>{' '}
+              Depois rode <code>bun install</code> e <code>bun run test</code>.
+            </p>
+          </section>
 
-      <Ajuda s={stage} project={project} />
+          <section className="mesa__card" aria-labelledby="mesa-envio">
+            <h3 id="mesa-envio" className="mesa__title">
+              <span className="mesa__n">4</span>Envie para conferir
+            </h3>
+            <div
+              className={`mesa__drop${dragging ? ' is-over' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault()
+                setDragging(true)
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragging(false)
+                const file = e.dataTransfer.files[0]
+                if (file) void sendZip(file)
+              }}
+            >
+              {/* The one yellow action until the stage passes; then it is "Ir para a etapa N". */}
+              <label className={`btn ${stage.passed ? 'btn--ghost' : 'btn--primary'} btn--small mesa__send`}>
+                Enviar pasta
+                <input
+                  type="file"
+                  className="sr-only"
+                  ref={(el) => el?.setAttribute('webkitdirectory', '')}
+                  onChange={(e) => {
+                    const picked = [...(e.currentTarget.files ?? [])]
+                    e.currentTarget.value = ''
+                    if (picked.length) void send(() => folderEntries(picked))
+                  }}
+                />
+              </label>
+              <span>
+                ou solte o <code>.zip</code> aqui, ou{' '}
+                <label className="levels__map mesa__send">
+                  escolha o .zip
+                  <input
+                    type="file"
+                    accept=".zip,application/zip"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.currentTarget.files?.[0]
+                      e.currentTarget.value = ''
+                      if (file) void sendZip(file)
+                    }}
+                  />
+                </label>
+                . O jogo lê <code>src/</code> e <code>migrations/</code>.
+              </span>
+            </div>
+            <p className="mesa__status" role="status">
+              {sendStatus}
+              {saveFailed && ' O navegador não deixou guardar o envio: ele vale só nesta visita.'}
+            </p>
+          </section>
 
-      {tabs.length > 0 && (
-        <div className="projeto__mesa">
-          <div className="mesa__tools segmented segmented--small" role="group" aria-label="Ferramentas do último envio">
-            {tabs.map((t) => (
-              <button key={t} type="button" aria-pressed={tool === t} onClick={() => open(t)}>
-                {TOOL_NAMES[t]}
-                {t === 'console' && logs.length > 0 && ` (${logs.length})`}
-              </button>
-            ))}
-          </div>
-          {tool && (
-            <section ref={toolPanel} className="mesa__tool" aria-label={TOOL_NAMES[tool]}>
-              {tool === 'requisicao' ? (
-                <HttpClient project={project} warming={warming} prefill={prefill} onSent={(d, outcome) => record(d.method, d.path, outcome)} />
-              ) : tool === 'openapi' ? (
-                <OpenApi project={project} name={entry.name} routes={routes} />
-              ) : tool === 'carga' ? (
-                <Carga project={project} routes={routes} />
-              ) : logs.length === 0 ? (
-                <p className="oficina__note">Os console.log das requisições aparecem aqui.</p>
-              ) : (
-                <div className="projeto__console">
-                  <ol aria-label="Console">
-                    {logs.map((l, i) => {
-                      // A thrown error carries its place; one Hono caught and logged ends with it.
-                      const at = l.error?.file ? { file: l.error.file, line: l.error.line } : logLocation(l.text)
-                      return (
-                        <li key={i} className={`projeto__log is-${l.level}`}>
-                          <span className="projeto__level">{l.level}</span> {l.text}
-                          {at && (
-                            <span className="projeto__at">
-                              {' '}
-                              ({at.file}
-                              {at.line !== undefined && `:${at.line}`})
-                            </span>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ol>
-                  <button type="button" className="btn btn--ghost btn--small" onClick={() => setLogs([])}>
-                    Limpar
-                  </button>
-                </div>
-              )}
-            </section>
-          )}
+          <section className="mesa__card mesa__card--despacho" aria-labelledby="mesa-conferencia">
+            <h3 id="mesa-conferencia" className="mesa__title">
+              <span className="mesa__n">5</span>Conferência
+            </h3>
+            <Resultados s={stage} project={project} warming={warming} />
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => runTests()} disabled={stage.running} aria-busy={stage.running}>
+              Conferir o último envio de novo
+            </button>
+          </section>
         </div>
-      )}
+
+        {stage.passed && <Aprendido s={stage} project={project} />}
+
+        <Ajuda s={stage} project={project} />
+
+        {tabs.length > 0 && (
+          <div className="projeto__mesa">
+            <div className="mesa__tools segmented segmented--small" role="group" aria-label="Ferramentas do último envio">
+              {tabs.map((t) => (
+                <button key={t} type="button" aria-pressed={tool === t} onClick={() => open(t)}>
+                  {TOOL_NAMES[t]}
+                  {t === 'console' && logs.length > 0 && ` (${logs.length})`}
+                </button>
+              ))}
+            </div>
+            {tool && (
+              <section ref={toolPanel} className="mesa__tool" aria-label={TOOL_NAMES[tool]}>
+                {tool === 'requisicao' ? (
+                  <HttpClient project={project} warming={warming} prefill={prefill} onSent={(d, outcome) => record(d.method, d.path, outcome)} />
+                ) : tool === 'openapi' ? (
+                  <OpenApi project={project} name={entry.name} routes={routes} />
+                ) : tool === 'carga' ? (
+                  <Carga project={project} routes={routes} />
+                ) : logs.length === 0 ? (
+                  <p className="oficina__note">Os console.log das requisições aparecem aqui.</p>
+                ) : (
+                  <div className="projeto__console">
+                    <ol aria-label="Console">
+                      {logs.map((l, i) => {
+                        // A thrown error carries its place; one Hono caught and logged ends with it.
+                        const at = l.error?.file ? { file: l.error.file, line: l.error.line } : logLocation(l.text)
+                        return (
+                          <li key={i} className={`projeto__log is-${l.level}`}>
+                            <span className="projeto__level">{l.level}</span> {l.text}
+                            {at && (
+                              <span className="projeto__at">
+                                {' '}
+                                ({at.file}
+                                {at.line !== undefined && `:${at.line}`})
+                              </span>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ol>
+                    <button type="button" className="btn btn--ghost btn--small" onClick={() => setLogs([])}>
+                      Limpar
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
