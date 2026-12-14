@@ -46,6 +46,10 @@ export function HttpClient({
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState('')
   const [saveName, setSaveName] = useState('')
+  // "Testar agora" opens this panel at the end of the desk, often with nothing under it to scroll to: the answer to the
+  // step's own request comes into view once it is on screen.
+  const answer = useRef<HTMLElement>(null)
+  const revealAnswer = useRef(false)
 
   const keep = (next: ClientState) => {
     latest.current = next
@@ -85,7 +89,8 @@ export function HttpClient({
     }
     const filled = draftOf(fill(main, vars))
     setDraft(filled)
-    await sendDraft(filled)
+    revealAnswer.current = true
+    if (!(await sendDraft(filled))) revealAnswer.current = false
   }
   const send = (e: FormEvent) => {
     e.preventDefault()
@@ -99,6 +104,11 @@ export function HttpClient({
     void sendPrefill(prefill)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new prefill sends; sendPrefill changes every render
   }, [prefill])
+  useEffect(() => {
+    if (!outcome || !revealAnswer.current) return
+    revealAnswer.current = false
+    answer.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [outcome])
 
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -169,7 +179,7 @@ export function HttpClient({
       </p>
 
       {outcome && (
-        <section className="http__response" aria-label="Resposta">
+        <section ref={answer} className="http__response" aria-label="Resposta">
           {response ? (
             <>
               <p className="http__meta">

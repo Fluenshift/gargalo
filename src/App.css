@@ -3778,8 +3778,9 @@ textarea::placeholder {
   color: var(--hot);
 }
 
-/* One project (#214), in the order of the work (#241): one column, from the briefing and the step to the kit, the envio,
-   the check, the help and the tools of the last envio. The column keeps lines short enough to read. */
+/* One project (#214), in the order of the work (#241): what to read (the recall and the briefing with the step), then the
+   desk (the kit, the envio, the check) and what comes back from it (what was learned, the help, the tools of the last envio).
+   One column keeps lines short enough to read; a wide screen puts the two halves side by side (#251). */
 .projeto {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3789,6 +3790,45 @@ textarea::placeholder {
 /* The head (name and course strip) spans the page; the column under it keeps a reading width. */
 .projeto > :not(.projeto__head) {
   max-width: 56rem;
+}
+
+.projeto__leitura,
+.projeto__lado {
+  display: grid;
+  align-content: start;
+  gap: var(--space-14);
+  min-width: 0;
+}
+
+/* Wide: the reading half keeps its width and the desk takes the rest, held in view while the briefing scrolls,
+   with its own scroll when it is taller than the window. Its top clears the sticky bar and its stripe; its bottom stops
+   at the page's bottom padding (.career), so the end of the page does not push it under the bar. */
+@media (min-width: 1101px) {
+  .projeto {
+    grid-template-columns: minmax(0, 56rem) minmax(var(--inspector-width), 1fr);
+    align-items: start;
+    column-gap: var(--space-32);
+  }
+
+  .projeto__head,
+  .projeto__pc {
+    grid-column: 1 / -1;
+  }
+
+  .projeto > .projeto__lado {
+    max-width: none;
+  }
+
+  .projeto__lado {
+    position: sticky;
+    top: calc(var(--space-56) + var(--hazard-height) + var(--space-16));
+    max-height: calc(100dvh - var(--space-56) - var(--hazard-height) - var(--space-16) - var(--space-48));
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    /* Room inside the scroll for focus rings and the check's shadow, which it would clip; the content stays on the column. */
+    margin-inline: calc(-1 * var(--space-8));
+    padding-inline: var(--space-8);
+  }
 }
 
 .projeto__head {
@@ -4229,6 +4269,8 @@ textarea::placeholder {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
+  /* "Testar agora" scrolls the page to it in one column: it stops below the sticky bar and its stripe. */
+  scroll-margin-top: calc(var(--space-56) + var(--hazard-height) + var(--space-16));
 }
 
 /* The check, line by line: visible, hidden and the requirement change, each "N de M". */
