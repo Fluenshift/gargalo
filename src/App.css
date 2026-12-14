@@ -4331,7 +4331,8 @@ textarea::placeholder {
   display: grid;
   gap: var(--space-10);
   padding: var(--space-12) var(--space-14);
-  scroll-margin-top: var(--space-12);
+  /* Voltar and Prosseguir scroll the page to the new step: it stops below the sticky bar and its stripe. */
+  scroll-margin-top: calc(var(--space-56) + var(--hazard-height) + var(--space-12));
   /* Inside the bordered side panel the tint alone marks the step: a second border would be a card in a card. */
   border: none;
   border-radius: var(--radius-card);
