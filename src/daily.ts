@@ -1,7 +1,9 @@
 // Daily challenge: one level per calendar day, the same for everyone, built
 // from the date alone. Each day comes with the design it was tuned on, so the
-// goals always have an answer.
+// goals always have an answer. Odd days are an incident (#230) instead: one of
+// the incident mode's, drawn by the date, played with its hints and diagnosis.
 
+import { INCIDENTS, INCIDENT_FIXES } from './incidents'
 import { mulberry32, runLevel } from './sim/engine'
 import type { Architecture, ArchEdge, Kind, Level, UserClass } from './sim/model'
 
@@ -143,12 +145,22 @@ export interface Daily {
   reference: Architecture
 }
 
+/** Odd days bring an incident instead of a system to build. */
+export const isIncidentDay = (date: string): boolean => dayNumber(date) % 2 !== 0
+
+/** The day's incident: one of the incident mode's, drawn by the date, under the day's id. */
+function dailyIncident(date: string, number: number): Daily {
+  const source = INCIDENTS[Math.floor(mulberry32(seedOf(date))() * INCIDENTS.length)]
+  return { date, number, reference: INCIDENT_FIXES[source.id], level: { ...source, id: `diario-${date}`, title: `Desafio do dia #${number}: ${source.title}` } }
+}
+
 /** The day's level. The same date always gives the same level, for every player. */
 export function dailyLevel(date: string): Daily {
   if (!isDate(date)) throw new Error(`Data inválida: ${date}`)
+  const number = dayNumber(date)
+  if (isIncidentDay(date)) return dailyIncident(date, number)
   const s = shape(date)
   const reference = referenceDesign(s)
-  const number = dayNumber(date)
   const draft: Level = {
     id: `diario-${date}`,
     title: `Desafio do dia #${number}`,

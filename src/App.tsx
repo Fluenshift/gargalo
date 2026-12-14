@@ -259,12 +259,15 @@ function careerPlay(stage: Stage, shared?: Play['shared']): Play {
 }
 
 function dailyPlay(daily: Daily): Play {
+  const { incident } = daily.level
   return {
     level: daily.level,
-    start: { nodes: [{ id: 'client', kind: 'client' }], edges: [] },
-    pieces: PALETTE.filter((k) => DAILY_PIECES.includes(k)),
+    // An incident day starts from the broken system, with every piece at hand to fix it.
+    start: incident ? daily.level.start! : { nodes: [{ id: 'client', kind: 'client' }], edges: [] },
+    pieces: incident ? PALETTE : PALETTE.filter((k) => DAILY_PIECES.includes(k)),
     unlock: () => ({ unlocked: true }),
     settings: [],
+    incident,
     sheet: daily.date.split('-').reverse().join('/'),
     share: (stars, cost, p99Ms) => shareText(daily, stars, cost, p99Ms),
   }
@@ -374,6 +377,8 @@ function save(key: string, value: unknown): boolean {
 
 /** Each day's challenge keeps its drawing under this prefix plus the date; only today's can be played. */
 const DAILY_DESIGN_PREFIX = 'gargalo:design:diario-'
+/** An incident day keeps its hints and diagnosis under this prefix plus the date. */
+const DAILY_INCIDENT_PREFIX = incidentStateKey('diario-')
 
 /** Retries, backoff, breaker and idempotency key set on a link (kept in the edge's data). */
 const policyOf = (e: Edge): LinkPolicy => (e.data ?? {}) as LinkPolicy
@@ -607,6 +612,7 @@ export default function App() {
     try {
       for (const key of Object.keys(localStorage))
         if (key.startsWith(DAILY_DESIGN_PREFIX) && key !== `${DAILY_DESIGN_PREFIX}${today}`) localStorage.removeItem(key)
+        else if (key.startsWith(DAILY_INCIDENT_PREFIX) && key !== `${DAILY_INCIDENT_PREFIX}${today}`) localStorage.removeItem(key)
     } catch {
       // Storage unavailable: nothing to tidy.
     }
