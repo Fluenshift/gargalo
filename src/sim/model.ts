@@ -793,6 +793,11 @@ export interface Failure {
   index: number
   from: number
   to: number
+  /**
+   * Crashes this very piece instead, by id (an incident's dead replica): deleting it takes the
+   * failure away with it, and the other pieces of its kind keep running.
+   */
+  id?: string
 }
 
 export interface Goals {
@@ -837,6 +842,8 @@ export interface Level {
   poison?: { share: number; afterWrite?: boolean }
   /** Settings this level shows the player, kept from here on in the career. */
   unlocks?: Setting[]
+  /** An incident (#227): the drawing arrives broken and the player finds the cause before fixing it. */
+  incident?: Incident
   failures: Failure[]
   /** A whole region going dark: every piece running there is down. */
   regionOutages?: { region: Region; from: number; to: number }[]
@@ -859,6 +866,27 @@ export interface Level {
    * Without it, the company's starting architecture, or just the users.
    */
   start?: Architecture
+}
+
+/**
+ * What an incident hides and how the player names it. The failure itself is ordinary level
+ * data (a failure by id, a hot key, a regional outage): only the diagnosis is new.
+ */
+export interface Incident {
+  /** What pages the player: the symptom, never the cause. */
+  alert: string
+  /** Ids of the pieces that count as the culprit. */
+  culprits: string[]
+  /** The short list the player picks the cause from, in the order shown. */
+  causes: { id: string; label: string }[]
+  /** Id of the right cause. */
+  cause: string
+  /** What happened, shown once the diagnosis is right. */
+  explanation: string
+  /** The third hint: where in the system to look. */
+  area: string
+  /** Seed of every run: the fix is judged on the very traffic of the outage. */
+  seed: number
 }
 
 export function canConnect(arch: Architecture, sourceId: string, targetId: string, level?: Pick<Level, 'code'>): boolean {

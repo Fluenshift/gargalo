@@ -4,13 +4,14 @@ import type { Passed } from './career'
 import { dailyXp, streak } from './daily'
 import type { DailyRecord } from './daily'
 import { learnedXp, type Learned } from './oficina/projeto/aprendido'
-import { ACHIEVEMENTS, OFICINA_PREFIX, PROJETO_PREFIX, RANKS, achievements, oficinaXp, rankFor, totalXp } from './score'
+import { INCIDENTS } from './incidents'
+import { ACHIEVEMENTS, INCIDENTE_PREFIX, OFICINA_PREFIX, PROJETO_PREFIX, RANKS, achievements, incidentXp, oficinaXp, rankFor, totalXp } from './score'
 import type { Results } from './score'
 
 const xp = (n: number) => `${n.toLocaleString('pt-BR')} XP`
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** The profile page (/perfil): rank and XP, then career, Oficina and daily challenge, then achievements. */
+/** The profile page (/perfil): rank and XP, then career, Oficina, incidents and daily challenge, then achievements. */
 export function Profile({ passed, results, daily, learned, today }: { passed: Passed; results: Results; daily: DailyRecord; learned: Learned; today: string }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
@@ -27,6 +28,8 @@ export function Profile({ passed, results, daily, learned, today }: { passed: Pa
   const done = all.filter((s) => results[s.level.id])
   const careerStars = done.reduce((sum, s) => sum + results[s.level.id].stars, 0)
   const bosses = COMPANIES.filter((c) => bossBeaten(c, passed)).length
+  const solved = Object.entries(results).filter(([id]) => id.startsWith(INCIDENTE_PREFIX))
+  const incidentStars = solved.reduce((sum, [, r]) => sum + r.stars, 0)
   const from = RANKS.find((r) => r.title === rank.title)!.xp
   const share = rank.next ? (total - from) / (total - from + rank.next.missing) : 1
 
@@ -71,6 +74,15 @@ export function Profile({ passed, results, daily, learned, today }: { passed: Pa
           <p className="profile-page__soft">
             {oficina.length === 1 ? 'exercício ou etapa' : 'exercícios e etapas'} · {plural(oficinaStars, 'estrela', 'estrelas')} ·{' '}
             {xp(oficinaXp(results) + learnedXp(learned))}
+          </p>
+        </section>
+        <section className="profile-page__block">
+          <h2>Incidentes</h2>
+          <p className="profile-page__big">
+            {solved.length} / {INCIDENTS.length}
+          </p>
+          <p className="profile-page__soft">
+            resolvidos · {plural(incidentStars, 'estrela', 'estrelas')} · {xp(incidentXp(results))}
           </p>
         </section>
         <section className="profile-page__block">

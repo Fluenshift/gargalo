@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, GLOSSARY, splitTerms } from './concepts'
 import type { Segment } from './concepts'
+import { INCIDENTS } from './incidents'
 import { LEVELS } from './levels'
 import { SPECS } from './sim/model'
 import type { Kind } from './sim/model'
@@ -118,6 +119,24 @@ describe('level concepts', () => {
       const taught = LEVEL_CONCEPTS[level.id]
       expect(taught, level.id).toBeDefined()
       for (const id of taught) expect(known.has(id), `${level.id}: ${id}`).toBe(true)
+    }
+  })
+})
+
+// What each incident teaches, besides reading symptoms before acting.
+const INCIDENT_CONCEPTS: Record<string, string[]> = {
+  'incidente-catalogo-lento': ['incidente', 'causa-raiz', 'replica', 'health-check'],
+  'incidente-produto-viral': ['incidente', 'causa-raiz', 'chave-quente', 'particao'],
+  'incidente-metade-fora': ['incidente', 'causa-raiz', 'failover', 'ttl'],
+}
+
+describe('incident concepts', () => {
+  it('every incident teaches something the concepts module explains', () => {
+    const known = new Set([...Object.keys(CONCEPTS), ...GLOSSARY.map((e) => e.id)])
+    for (const incident of INCIDENTS) {
+      const taught = INCIDENT_CONCEPTS[incident.id]
+      expect(taught, incident.id).toBeDefined()
+      for (const id of taught) expect(known.has(id), `${incident.id}: ${id}`).toBe(true)
     }
   })
 })

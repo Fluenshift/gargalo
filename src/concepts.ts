@@ -669,6 +669,20 @@ export const GLOSSARY: GlossaryEntry[] = [
       'Ida e volta entre duas regiões: São Paulo–Virgínia 120 ms, São Paulo–Frankfurt 200 ms, Virgínia–Frankfurt 90 ms. Cada chamada que cruza paga isso.',
   },
   {
+    id: 'incidente',
+    term: 'incidente',
+    forms: ['incidentes'],
+    definition:
+      'Quando o sistema sai do normal (lento, com erros, fora do ar) e alguém de plantão precisa resolver. Começa por um alerta, que mostra o sintoma e não a causa.',
+  },
+  {
+    id: 'causa-raiz',
+    term: 'causa raiz',
+    forms: ['causa-raiz'],
+    definition:
+      'O que de fato provocou o incidente, por trás dos sintomas. Um p99 alto é sintoma; uma réplica fora do ar, que joga as leituras numa só, é a causa raiz.',
+  },
+  {
     id: 'consumidor-idempotente',
     term: 'consumidor idempotente',
     forms: ['consumidores idempotentes'],

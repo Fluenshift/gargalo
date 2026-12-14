@@ -1,6 +1,6 @@
 // One URL per screen, on the History API: the game has no router dependency.
 
-export type Screen = 'fase' | 'carreira' | 'perfil' | 'livre' | 'desafio' | 'oficina' | 'design'
+export type Screen = 'fase' | 'carreira' | 'perfil' | 'livre' | 'desafio' | 'incidentes' | 'oficina' | 'design'
 
 export const PATHS: Record<Screen, string> = {
   fase: '/',
@@ -8,6 +8,7 @@ export const PATHS: Record<Screen, string> = {
   perfil: '/perfil',
   livre: '/livre',
   desafio: '/desafio',
+  incidentes: '/incidentes',
   oficina: '/oficina',
   design: '/design',
 }
@@ -20,6 +21,7 @@ export function screenOf(pathname: string, search: string): Screen {
   const hit = (Object.keys(PATHS) as Screen[]).find((s) => PATHS[s] === path)
   if (hit && hit !== 'fase') return hit
   if (path.startsWith('/oficina/')) return 'oficina'
+  if (path.startsWith('/incidentes/')) return 'incidentes'
   const params = new URLSearchParams(search)
   if (params.has('design')) return 'design'
   if (params.has('oficina')) return 'oficina'
@@ -34,10 +36,26 @@ export function navigate(path: string) {
 
 export const PROJETOS_PATH = '/oficina/projetos'
 
+/** The incident `/incidentes/<id>` opens; `/incidentes` itself shows the list. */
+export function incidentPlace(pathname: string): string | undefined {
+  const [, , id] = pathname.replace(/\/+$/, '').split('/')
+  return id ? decoded(id) : undefined
+}
+
+/** A path segment as typed; undefined for a malformed one (a truncated link), so the screen shows its list. */
+function decoded(segment: string): string | undefined {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return undefined
+  }
+}
+
 /** The project `/oficina/projetos/<id>` opens; every other Oficina path (the old exercises included) shows the list. */
 export function oficinaPlace(pathname: string): { project?: string } {
   const [, , tab, id] = pathname.replace(/\/+$/, '').split('/')
-  return tab === 'projetos' && id ? { project: decodeURIComponent(id) } : {}
+  const project = tab === 'projetos' && id ? decoded(id) : undefined
+  return project ? { project } : {}
 }
 
 /** A link's click handler: plain clicks go to its href in place; ctrl/middle click still opens a new tab. */
