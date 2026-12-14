@@ -39,13 +39,23 @@ export const PROJETOS_PATH = '/oficina/projetos'
 /** The incident `/incidentes/<id>` opens; `/incidentes` itself shows the list. */
 export function incidentPlace(pathname: string): string | undefined {
   const [, , id] = pathname.replace(/\/+$/, '').split('/')
-  return id ? decodeURIComponent(id) : undefined
+  return id ? decoded(id) : undefined
+}
+
+/** A path segment as typed; undefined for a malformed one (a truncated link), so the screen shows its list. */
+function decoded(segment: string): string | undefined {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return undefined
+  }
 }
 
 /** The project `/oficina/projetos/<id>` opens; every other Oficina path (the old exercises included) shows the list. */
 export function oficinaPlace(pathname: string): { project?: string } {
   const [, , tab, id] = pathname.replace(/\/+$/, '').split('/')
-  return tab === 'projetos' && id ? { project: decodeURIComponent(id) } : {}
+  const project = tab === 'projetos' && id ? decoded(id) : undefined
+  return project ? { project } : {}
 }
 
 /** A link's click handler: plain clicks go to its href in place; ctrl/middle click still opens a new tab. */

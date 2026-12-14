@@ -40,6 +40,7 @@ describe('oficinaPlace', () => {
     expect(oficinaPlace('/oficina/outra')).toEqual({})
     expect(oficinaPlace('/oficina/projetos/')).toEqual({})
     expect(oficinaPlace('/oficina/projetos/a%20b')).toEqual({ project: 'a b' })
+    expect(oficinaPlace('/oficina/projetos/%E0%A4%A')).toEqual({})
   })
 })
 
@@ -49,6 +50,8 @@ describe('incidentPlace', () => {
     expect(incidentPlace('/incidentes')).toBeUndefined()
     expect(incidentPlace('/incidentes/')).toBeUndefined()
     expect(incidentPlace('/incidentes/a%20b')).toBe('a b')
+    // A truncated link shows the list instead of breaking the app.
+    expect(incidentPlace('/incidentes/%E0%A4%A')).toBeUndefined()
   })
 })
 

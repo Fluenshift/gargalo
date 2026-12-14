@@ -948,7 +948,11 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
   const { fitView } = useReactFlow()
   /** Id of a just-added node to bring into view once React Flow has measured it. */
   const pendingFit = useRef<string | null>(null)
-  const [initial] = useState(() => loadDesign(play))
+  // An incident not yet diagnosed always opens as it broke: a drawing saved before (another day's
+  // challenge, an older version) may miss the culprit, and the drawing cannot change until the diagnosis.
+  const [initial] = useState(() =>
+    play.incident && !loadIncidentState(readStorage(incidentStateKey(play.level.id))).diagnosed ? freshDesign(play.start) : loadDesign(play),
+  )
   const [nodes, setNodes, onNodesChange] = useNodesState<ComponentNode>(initial.nodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges)
   const [fixes, setFixes] = useState<Record<string, string>>(() => initial.fixes ?? {})
@@ -2143,7 +2147,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
         )}
         <div className="dock__actions">
           {/* Apart from the primary action: it wipes the design (Desfazer brings it back). */}
-          <button className="btn btn--ghost btn--small dock__reset" onClick={reset} disabled={running || computing || !diagnosed}>
+          <button className="btn btn--ghost btn--small dock__reset" onClick={reset} disabled={running || computing}>
             {play.free ? 'Recomeçar desenho' : 'Recomeçar fase'}
           </button>
           <button
