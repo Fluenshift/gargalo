@@ -47,7 +47,7 @@ jobs:
       - if: steps.changes.outputs.code == 'true'
         uses: pnpm/action-setup@v6.1.1
       - if: steps.changes.outputs.code == 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           # engines.node, the same version Vercel reads.
           node-version-file: package.json
