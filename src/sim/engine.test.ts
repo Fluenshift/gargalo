@@ -1809,6 +1809,19 @@ describe('weights on a balancer', () => {
     expect(none.failed.noRoute).toBeCloseTo(330)
   })
 
+  it('a balancer with every target at weight 0 takes nothing, so what is in front of it sees no room', () => {
+    const a = weighted({ 'server#0': 0, 'server#1': 0 })
+    const limited: Architecture = {
+      nodes: [...a.nodes, { id: 'limiter', kind: 'limiter' }],
+      edges: [{ source: 'client', target: 'limiter' }, { source: 'limiter', target: 'lb' }, ...a.edges.filter((e) => e.source !== 'client')],
+    }
+    // 20.000 req/s would make a limiter in front of a live balancer turn the excess away with 429s;
+    // with nothing in rotation there is nothing to protect, and the balancer fails it all for lack of a route.
+    const tick = simulateTick(limited, { ...level, traffic: [{ from: 0, rps: 20_000 }] }, 0, mulberry32(1))
+    expect(tick.failed.limited).toBe(0)
+    expect(tick.failed.noRoute).toBeCloseTo(20_000)
+  })
+
   it('least connections weighs each target room by its weight', () => {
     const challenge: CodeChallenge = {
       id: 'lb',

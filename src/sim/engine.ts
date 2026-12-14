@@ -513,11 +513,12 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
     const node = byId.get(id)!
     const spec = pieces[node.kind]
     const capacity = capacityOf(node)
-    // A balancer sends nothing to a target it took out of the rotation.
-    const kids = (children.get(id) ?? []).filter((kid) => !spec.balances || weightOf(kid) > 0)
+    const linked = children.get(id) ?? []
+    // A balancer sends nothing to a target it took out of the rotation: with all of them out, it takes nothing.
+    const kids = linked.filter((kid) => !spec.balances || weightOf(kid) > 0)
     const endsSomething = Object.values(spec.serves).some((p) => (p ?? 0) > 0)
     const result =
-      endsSomething || kids.length === 0
+      endsSomething || linked.length === 0
         ? capacity
         : Math.min(
             capacity,
