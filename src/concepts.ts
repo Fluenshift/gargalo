@@ -131,18 +131,27 @@ export const CONCEPTS: Record<Kind, Concept> = {
     simulated: 'O jogo modela a capacidade, a lentidão e as quedas da API; não modela recusa de cartão, estorno nem a cobrança por transação.',
   },
   lb: {
-    whatIs: 'Recebe o tráfego e divide igualmente entre até 16 servidores. Um health check tira da roda o servidor que cai.',
+    whatIs: 'Recebe o tráfego e divide entre até 16 servidores, igual ou pelo peso de cada um. Um health check tira da roda o servidor que cai.',
     whenToUse: 'Assim que um servidor não basta, ou quando a queda de um não pode derrubar o sistema.',
-    gains: ['Permite escalar horizontalmente.', 'Sobrevive à queda de um servidor sem perder tudo.'],
+    gains: [
+      'Permite escalar horizontalmente.',
+      'Sobrevive à queda de um servidor sem perder tudo.',
+      'Com pesos, manda só uma fatia do tráfego para uma versão nova: o canário.',
+    ],
     costs: ['Mais uma peça e mais um salto: $20/mês e 1 ms.', 'Com um só balanceador, ele vira o novo ponto único de falha.'],
-    mistakes: ['Pôr só um servidor atrás: não há para onde desviar.', 'Contar com folga exata: se um cai, os outros herdam a carga dele.'],
+    mistakes: [
+      'Pôr só um servidor atrás: não há para onde desviar.',
+      'Contar com folga exata: se um cai, os outros herdam a carga dele.',
+      'Pôr a versão nova em todos os servidores de uma vez: um bug atinge todo mundo.',
+    ],
     howItWorks:
-      'O load balancer recebe cada requisição e escolhe um servidor: em round robin, um de cada vez na ordem; por menos conexões, o mais livre; por hash, sempre o mesmo para a mesma chave. De tempos em tempos ele faz um health check e tira da roda quem não responde.',
+      'O load balancer recebe cada requisição e escolhe um servidor: em round robin, um de cada vez na ordem; por menos conexões, o mais livre; por hash, sempre o mesmo para a mesma chave. Com pesos, cada servidor recebe uma parte proporcional ao peso dele. De tempos em tempos ele faz um health check e tira da roda quem não responde.',
     realWorld: [
       { name: 'Elastic Load Balancing', url: 'https://aws.amazon.com/elasticloadbalancing/' },
       { name: 'HAProxy', url: 'https://www.haproxy.org/' },
     ],
-    simulated: 'O jogo modela os três jeitos de dividir e o health check; não modela conexões longas, sessões presas a um servidor nem TLS.',
+    simulated:
+      'O jogo modela os três jeitos de dividir, o peso de cada servidor e o health check; não modela conexões longas, sessões presas a um servidor nem TLS.',
   },
   server: {
     whatIs: 'Roda a aplicação. Aguenta 400 req/s, responde os estáticos e manda leituras e escritas para o cache ou o banco.',
@@ -168,14 +177,19 @@ export const CONCEPTS: Record<Kind, Concept> = {
       'Invalidação é difícil de acertar.',
       'Cache frio depois de reiniciar: tudo vira miss. No jogo ele já começa quente.',
     ],
-    mistakes: ['Esperar que o cache ajude escritas: elas sempre vão ao banco.', 'Esquecer que um pico de leituras ainda manda 15% ao banco.'],
+    mistakes: [
+      'Esperar que o cache ajude escritas: elas sempre vão ao banco.',
+      'Esquecer que um pico de leituras ainda manda 15% ao banco.',
+      'Carregar tudo de uma vez com o mesmo TTL: as chaves vencem juntas e o banco leva o pico.',
+    ],
     howItWorks:
-      'O cache guarda pares de chave e valor na memória. Numa leitura, o servidor pergunta primeiro ao cache: se a chave está lá, é um acerto e a resposta volta sem tocar no banco; se não está, é um miss, ele busca no banco e guarda a cópia. Cada cópia vence pelo TTL, e quando a memória enche o cache apaga a menos usada (LRU).',
+      'O cache guarda pares de chave e valor na memória. Numa leitura, o servidor pergunta primeiro ao cache: se a chave está lá, é um acerto e a resposta volta sem tocar no banco; se não está, é um miss, ele busca no banco e guarda a cópia. Cada cópia vence pelo TTL, e quando a memória enche o cache apaga a menos usada (LRU). Um jitter sorteia um TTL um pouco diferente para cada chave, para elas não vencerem juntas.',
     realWorld: [
       { name: 'Redis', url: 'https://redis.io/docs/latest/' },
       { name: 'Memcached', url: 'https://memcached.org/' },
     ],
-    simulated: 'O jogo usa uma taxa de acerto fixa por fase e um cache que já começa quente; não modela TTL, LRU nem invalidação.',
+    simulated:
+      'O jogo usa uma taxa de acerto por fase, o TTL e o jitter das chaves e um cache que já começa quente; não modela LRU, memória cheia nem invalidação.',
   },
   db: {
     whatIs: 'A fonte da verdade, onde leituras e escritas terminam. Aguenta 1.000 req/s e custa $120/mês.',
@@ -237,16 +251,25 @@ export const CONCEPTS: Record<Kind, Concept> = {
   queue: {
     whatIs: 'Guarda as escritas e responde ao usuário na hora; workers consomem depois, no ritmo deles. Cabem 20.000 mensagens, e acima disso ela recusa.',
     whenToUse: 'Quando picos de escrita passam do que o banco aguenta, mas a escrita pode terminar alguns segundos depois.',
-    gains: ['Absorve picos sem dimensionar tudo para o pico.', 'O usuário não espera o banco: a escrita responde em milissegundos.'],
+    gains: [
+      'Absorve picos sem dimensionar tudo para o pico.',
+      'O usuário não espera o banco: a escrita responde em milissegundos.',
+      'Com fila morta, a mensagem que sempre falha sai do caminho e o resto anda.',
+    ],
     costs: ['A escrita aceita só aparece quando um worker processa: consistência eventual.', 'Mais uma peça para operar, $30/mês, e os workers à parte.'],
-    mistakes: ['Poucos workers: o backlog nunca esvazia e o problema só foi adiado.', 'Mandar leituras para a fila: quem lê precisa da resposta agora.'],
+    mistakes: [
+      'Poucos workers: o backlog nunca esvazia e o problema só foi adiado.',
+      'Mandar leituras para a fila: quem lê precisa da resposta agora.',
+      'Tentar de novo sem limite: uma mensagem envenenada volta para sempre e trava os workers.',
+    ],
     howItWorks:
-      'Quem produz põe uma mensagem na fila e segue em frente. Os workers pegam uma mensagem por vez, fazem o trabalho e confirmam; sem confirmação, a mensagem volta para a fila. Cada mensagem vai para um consumidor só.',
+      'Quem produz põe uma mensagem na fila e segue em frente. Os workers pegam uma mensagem por vez, fazem o trabalho e confirmam; sem confirmação, a mensagem volta para a fila. Cada mensagem vai para um consumidor só. Depois de algumas tentativas que falharam, a fila morta guarda a mensagem para alguém investigar.',
     realWorld: [
       { name: 'Amazon SQS', url: 'https://aws.amazon.com/sqs/' },
       { name: 'RabbitMQ', url: 'https://www.rabbitmq.com/' },
     ],
-    simulated: 'O jogo modela o backlog e o limite de mensagens; não modela confirmação nem reentrega.',
+    simulated:
+      'O jogo modela o backlog, o limite de mensagens, as novas tentativas de uma mensagem que falha e a fila morta; não modela a ordem exata nem o tempo de visibilidade.',
   },
   worker: {
     whatIs: 'Processo que tira mensagens da fila e faz o trabalho, aqui gravar no banco. Processa 200 mensagens/s e custa $40/mês.',
@@ -256,6 +279,7 @@ export const CONCEPTS: Record<Kind, Concept> = {
     mistakes: [
       'Esquecer de ligar o worker ao banco: as mensagens saem da fila e se perdem.',
       'Dimensionar pelo pico: basta vencer a média e ter fila para o resto.',
+      'Gravar sem chave de idempotência: a fila entrega a mesma mensagem de novo e ela grava duas vezes.',
     ],
     howItWorks:
       'O worker é um processo que fica num laço: pega a próxima mensagem da fila ou o próximo evento do tópico, faz o trabalho e confirma. Ninguém espera por ele na hora da requisição. Para ir mais rápido, sobem mais workers lendo da mesma fila.',
@@ -263,7 +287,8 @@ export const CONCEPTS: Record<Kind, Concept> = {
       { name: 'BullMQ', url: 'https://docs.bullmq.io/' },
       { name: 'Celery', url: 'https://docs.celeryq.dev/' },
     ],
-    simulated: 'O jogo modela quantas mensagens por segundo cada worker grava no banco; não modela falhas no meio do trabalho nem novas tentativas.',
+    simulated:
+      'O jogo modela quantas mensagens por segundo cada worker grava no banco e quanto uma mensagem envenenada o segura; não modela falhas de rede no meio do trabalho.',
   },
   storage: {
     whatIs: 'Guarda arquivos grandes por nome, como vídeos e fotos: 5.000 req/s, 20 ms, $20/mês. Não faz consulta: só guarda e devolve o arquivo inteiro.',
@@ -544,8 +569,21 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'backoff',
     term: 'backoff',
-    forms: ['backoff exponencial', 'jitter'],
+    forms: ['backoff exponencial'],
     definition: 'Esperar cada vez mais entre tentativas, com um sorteio (jitter) para que os clientes não voltem todos juntos.',
+  },
+  {
+    id: 'jitter',
+    term: 'jitter',
+    definition:
+      'Um sorteio somado a um tempo, como a espera entre tentativas ou o TTL de cada chave do cache, para que as coisas não aconteçam todas no mesmo instante.',
+  },
+  {
+    id: 'avalanche-de-cache',
+    term: 'avalanche de cache',
+    forms: ['cache stampede', 'vencem juntas'],
+    definition:
+      'Muitas chaves do cache vencem no mesmo segundo, e todas as leituras vão ao banco de uma vez. O banco, que aguentava as faltas de sempre, recebe o pico inteiro e pode cair.',
   },
   {
     id: 'circuit-breaker',
@@ -587,7 +625,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'TTL',
     forms: ['time to live'],
     definition:
-      'Quanto tempo uma resposta do DNS fica guardada no celular e no provedor de quem perguntou. Enquanto não vence, a pessoa nem pergunta de novo: vai direto ao endereço que já tem, mesmo que ele tenha caído.',
+      'Quanto tempo uma cópia guardada vale. A resposta do DNS fica no celular de quem perguntou, a chave fica no cache; enquanto não vence, ninguém pergunta de novo, mesmo que o endereço tenha caído ou o dado tenha mudado.',
   },
   {
     id: 'serverless',
@@ -629,6 +667,39 @@ export const GLOSSARY: GlossaryEntry[] = [
     forms: ['round trip', 'RTT'],
     definition:
       'Ida e volta entre duas regiões: São Paulo–Virgínia 120 ms, São Paulo–Frankfurt 200 ms, Virgínia–Frankfurt 90 ms. Cada chamada que cruza paga isso.',
+  },
+  {
+    id: 'consumidor-idempotente',
+    term: 'consumidor idempotente',
+    forms: ['consumidores idempotentes'],
+    definition:
+      'Consumidor de fila que reconhece uma mensagem já processada, pelo id dela, e não repete o efeito. Toda fila pode entregar a mesma mensagem mais de uma vez.',
+  },
+  {
+    id: 'mensagem-envenenada',
+    term: 'mensagem envenenada',
+    forms: ['mensagens envenenadas', 'poison message', 'envenenada', 'envenenadas'],
+    definition:
+      'Mensagem que sempre falha no consumidor, como um pedido malformado. Com novas tentativas sem limite, ela volta para a fila para sempre e prende os workers.',
+  },
+  {
+    id: 'fila-morta',
+    term: 'fila morta',
+    forms: ['DLQ', 'dead-letter queue'],
+    definition:
+      'Fila à parte para onde vai a mensagem que falhou um número máximo de vezes. Ela sai do caminho das outras e fica guardada até alguém corrigir o defeito e reprocessá-la.',
+  },
+  {
+    id: 'canario',
+    term: 'canário',
+    forms: ['canary', 'deploy canário'],
+    definition:
+      'Subir uma versão nova para uma fatia pequena do tráfego antes de todo mundo. Se ela tiver um bug, só essa fatia sente, e dá tempo de voltar atrás.',
+  },
+  {
+    id: 'rollback',
+    term: 'rollback',
+    definition: 'Voltar para a versão anterior quando a nova dá problema. Com pesos no balanceador, basta zerar o peso dos servidores da versão nova.',
   },
   {
     id: 'idempotencia',

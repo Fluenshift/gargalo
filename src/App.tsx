@@ -30,7 +30,19 @@ import { serverCode } from './serverCode'
 import { Inspector } from './Inspector'
 import { ALTERNATIVES } from './alternatives'
 import { KindIcon } from './KindIcon'
-import { COMPANIES, CURRENT_KEY, PASSED_KEY, findStage, levelStatus, loadProgress, pieceUnlock, stages, startArchitecture } from './career'
+import {
+  ALL_SETTINGS,
+  COMPANIES,
+  CURRENT_KEY,
+  PASSED_KEY,
+  findStage,
+  levelStatus,
+  loadProgress,
+  pieceUnlock,
+  settingsAt,
+  stages,
+  startArchitecture,
+} from './career'
 import type { Passed, Progress, Stage } from './career'
 import { DAILY_KEY, dailyLevel, dailyXp, loadDaily, localDate, shareText, streak } from './daily'
 import type { Daily, DailyRecord } from './daily'
@@ -91,9 +103,15 @@ import {
   regionOf,
   totalCost,
   DEFAULT_TTL,
+  DEFAULT_CACHE_TTL,
+  DEFAULT_WEIGHT,
+  MAX_RECEIVES,
+  cacheTtlScale,
+  instanceTag,
+  levelPieces,
   priceLabel,
 } from './sim/model'
-import type { Architecture, Kind, Level, Region } from './sim/model'
+import type { ArchNode, Architecture, Kind, Level, Region, Setting } from './sim/model'
 
 // Screens away from the board load when first opened.
 const CareerMap = lazy(() => import('./CareerMap').then((m) => ({ default: m.CareerMap })))
@@ -197,6 +215,8 @@ interface Play {
   /** Pieces in the palette. */
   pieces: Kind[]
   unlock: (kind: Kind) => ReturnType<typeof pieceUnlock>
+  /** Settings the player can change on the pieces here. */
+  settings: Setting[]
   /** Caption of the goals sheet. */
   sheet: string
   /** A design opened from a shared link: shown instead of the saved one, and never saved over it. */
@@ -227,6 +247,7 @@ function careerPlay(stage: Stage, shared?: Play['shared']): Play {
     start: startArchitecture(stage),
     pieces: PALETTE,
     unlock: (kind) => pieceUnlock(kind, stage.companyIndex),
+    settings: settingsAt(stage.level.id),
     sheet: `Folha ${stage.number}/${stage.company.levels.length + 1}`,
   }
 }
@@ -237,6 +258,7 @@ function dailyPlay(daily: Daily): Play {
     start: { nodes: [{ id: 'client', kind: 'client' }], edges: [] },
     pieces: PALETTE.filter((k) => DAILY_PIECES.includes(k)),
     unlock: () => ({ unlocked: true }),
+    settings: [],
     sheet: daily.date.split('-').reverse().join('/'),
     share: (stars, cost, p99Ms) => shareText(daily, stars, cost, p99Ms),
   }
@@ -248,6 +270,7 @@ function freePlay(system: FreeSystem, level: Level, blocked?: string, onDesign: 
     start: startOf(system),
     pieces: [...PALETTE, 'payment'],
     unlock: () => ({ unlocked: true }),
+    settings: ALL_SETTINGS,
     sheet: 'Modo livre',
     free: { design: system.design, onDesign, blocked },
   }
@@ -262,17 +285,30 @@ interface Design {
   fixes?: Record<string, string>
 }
 
+const NODE_SETTINGS = ['region', 'balance', 'ttl', 'weight', 'cacheTtl', 'jitter', 'dlq'] as const
+type NodeSettings = Pick<ArchNode, (typeof NODE_SETTINGS)[number]>
+
+/** What a piece carries besides its kind (region, TTL, weight…), only the ones set. */
+function settingsOf(from: NodeSettings): NodeSettings {
+  const out: Record<string, unknown> = {}
+  for (const key of NODE_SETTINGS) if (from[key] !== undefined && from[key] !== false) out[key] = from[key]
+  return out as NodeSettings
+}
+
 /** The level's starting architecture laid out in columns, pieces of the same kind stacked. */
 function freshDesign(arch: Architecture): Design {
   const nodes = arch.nodes.map((n): ComponentNode => {
     // Kinds that share a column with another (payment above the cache) keep their own row.
     const same = arch.nodes.filter((m) => m.kind === n.kind && regionOf(m) === regionOf(n))
-    const y = (FIRST_ROW[n.kind] ?? 120) + (same.indexOf(n) - (same.length - 1) / 2) * 110 + bandOf(regionOf(n)) * REGION_BAND
+    // Kinds with a row of their own stack downwards from it, so a column of workers stays below the database.
+    const row = FIRST_ROW[n.kind]
+    const offset = row === undefined ? 120 + (same.indexOf(n) - (same.length - 1) / 2) * 110 : row + same.indexOf(n) * 110
+    const y = offset + bandOf(regionOf(n)) * REGION_BAND
     return {
       id: n.id,
       type: 'component',
       position: { x: COLUMN[n.kind], y },
-      data: { kind: n.kind, ...(n.region ? { region: n.region } : {}), ...(n.balance ? { balance: n.balance } : {}), ...(n.ttl ? { ttl: n.ttl } : {}) },
+      data: { kind: n.kind, ...settingsOf(n) },
       // The users and pieces run by another company stay on the drawing.
       ...(n.kind === 'client' || SPECS[n.kind].external ? { deletable: false } : {}),
     }
@@ -326,13 +362,7 @@ const policyOf = (e: Edge): LinkPolicy => (e.data ?? {}) as LinkPolicy
 
 function toArchitecture(nodes: ComponentNode[], edges: Edge[]): Architecture {
   return {
-    nodes: nodes.map((n) => ({
-      id: n.id,
-      kind: n.data.kind,
-      ...(n.data.region ? { region: n.data.region } : {}),
-      ...(n.data.balance ? { balance: n.data.balance } : {}),
-      ...(n.data.ttl ? { ttl: n.data.ttl } : {}),
-    })),
+    nodes: nodes.map((n) => ({ id: n.id, kind: n.data.kind, ...settingsOf(n.data) })),
     edges: edges.map((e) => ({ source: e.source, target: e.target, ...policyOf(e) })),
   }
 }
@@ -396,9 +426,21 @@ function hints(summary: RunSummary, ticks: TickResult[], arch: Architecture, lev
     out.push(
       `${pct(summary.failed.breaker / total)} das requisições falharam na hora num circuit breaker aberto. É o preço de deixar o destino se recuperar; o que não pode é ele cair de novo assim que fecha.`,
     )
+  // A piece of the drawing running a version with a bug, rather than a partner's flaky API.
+  const buggy = level.nodeTweaks?.some((tw) => tw.flaky && arch.nodes.some((n) => n.id === tw.id))
   if (summary.failed.flaky / total > 0.001)
     out.push(
-      `${pct(summary.failed.flaky / total)} das requisições falharam à toa: uma peça de outra empresa erra de vez em quando, sem relação com a carga. Uma tentativa extra resolve a maioria; numa escrita, ligue também a chave de idempotência.`,
+      buggy
+        ? `${pct(summary.failed.flaky / total)} das requisições falharam no servidor com a versão nova: o bug derruba parte do que ele atende, sem relação com a carga. Mande menos tráfego para ele pelo peso no balanceador, ou tire-o da roda.`
+        : `${pct(summary.failed.flaky / total)} das requisições falharam à toa: uma peça de outra empresa erra de vez em quando, sem relação com a carga. Uma tentativa extra resolve a maioria; numa escrita, ligue também a chave de idempotência.`,
+    )
+  const avalanche = arch.nodes.some((n) => {
+    const hits = ticks.map((t) => t.nodes[n.id]?.hitRate).filter((h) => h !== undefined)
+    return hits.length > 0 && Math.min(...hits) < 0.5 * Math.max(...hits)
+  })
+  if (avalanche)
+    out.push(
+      'As chaves do cache venceram todas no mesmo segundo e o acerto despencou: cada leitura foi ao banco de uma vez. Trocar o TTL só muda quando isso acontece; um jitter no TTL espalha as chaves no tempo.',
     )
   if (summary.failed.limited / total > 0.001)
     out.push(
@@ -419,11 +461,27 @@ function hints(summary: RunSummary, ticks: TickResult[], arch: Architecture, lev
     )
   if (!summary.passed.duplicates)
     out.push(
-      `${pct(summary.duplicateRate)} das escritas foram executadas duas vezes: a resposta se perdeu e a tentativa extra repetiu o pedido. Ligue a chave de idempotência na ligação, para o destino reconhecer a repetição.`,
+      level.poison?.afterWrite && arch.nodes.some((n) => n.kind === 'queue')
+        ? `${pct(summary.duplicateRate)} das escritas rodaram duas vezes: a fila entregou de novo mensagens que o worker já tinha gravado antes de travar. Ligue a chave de idempotência entre a fila e o worker, ou entre o worker e o banco, para a repetição ser reconhecida.`
+        : `${pct(summary.duplicateRate)} das escritas foram executadas duas vezes: a resposta se perdeu e a tentativa extra repetiu o pedido. Ligue a chave de idempotência na ligação, para o destino reconhecer a repetição.`,
     )
-  if (summary.backlogAtEnd >= 1)
+  const last = ticks.at(-1)
+  const poisoned = last ? Object.values(last.nodes).reduce((sum, n) => sum + (n.poison ?? 0), 0) : 0
+  const parked = last ? Object.values(last.nodes).reduce((sum, n) => sum + (n.deadLetters ?? 0), 0) : 0
+  if (poisoned >= 1 && parked < 1)
     out.push(
-      `A rodada terminou com ${count(summary.backlogAtEnd)} mensagens esperando na fila. Se o backlog não esvazia, o problema só foi adiado: ponha mais workers.`,
+      `${count(poisoned)} mensagens envenenadas terminaram a rodada voltando para a fila: cada uma falha sempre e prende os workers. Ligue a fila morta na fila, para a mensagem sair do caminho depois de ${MAX_RECEIVES} tentativas.`,
+    )
+  if (parked >= 1)
+    out.push(
+      `${count(parked)} mensagens foram para a fila morta. Saíram do caminho, mas ninguém as processou: fora do jogo, alguém corrige o defeito e as reprocessa.`,
+    )
+  // Poison coming back forever explains the backlog better than too few workers; poison still
+  // on its way to the dead-letter queue is no backlog.
+  const plainBacklog = summary.backlogAtEnd - poisoned
+  if (plainBacklog >= 1 && !(poisoned >= 1 && parked < 1))
+    out.push(
+      `A rodada terminou com ${count(plainBacklog)} mensagens esperando na fila. Se o backlog não esvazia, o problema só foi adiado: ponha mais workers.`,
     )
   if (summary.async.lost >= 1)
     out.push(
@@ -1138,12 +1196,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
         id,
         type: 'component',
         position: { x: node.position.x + 32, y: node.position.y + 32 },
-        data: {
-          kind: node.data.kind,
-          ...(node.data.region ? { region: node.data.region } : {}),
-          ...(node.data.balance ? { balance: node.data.balance } : {}),
-          ...(node.data.ttl ? { ttl: node.data.ttl } : {}),
-        },
+        data: { kind: node.data.kind, ...settingsOf(node.data) },
         selected: true,
       },
     ])
@@ -1248,6 +1301,21 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
   const codeChallenge = level.code?.find((c) => c.id === codeId)
   /** The picked code divides on its own, so the player has no say in it. */
   const forcedBalance = !!level.code?.some((c) => c.options.some((o) => o.balance && o.id === fixes[c.id]))
+  /** Whether the player may change `setting` on this piece here. */
+  const offers = (node: ComponentNode, setting: Setting) => play.settings.includes(setting) && !!SPECS[node.data.kind].settings?.includes(setting)
+  /** The balancing piece that sends to `id`, if any. */
+  const balancerOf = (id: string) => arch.edges.find((e) => e.target === id && SPECS[arch.nodes.find((n) => n.id === e.source)!.kind].balances)?.source
+  /** Share of its balancer's traffic `id` gets from its weight. */
+  const weightShare = (id: string) => {
+    const siblings = arch.edges.filter((e) => e.source === balancerOf(id)).map((e) => arch.nodes.find((n) => n.id === e.target)!)
+    const total = siblings.reduce((sum, n) => sum + (n.weight ?? DEFAULT_WEIGHT), 0)
+    return total > 0 ? (arch.nodes.find((n) => n.id === id)!.weight ?? DEFAULT_WEIGHT) / total : 0
+  }
+  /** Changes some settings of one piece. */
+  const setSetting = (id: string, change: NodeSettings) => {
+    clearRun()
+    setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...change } } : n)))
+  }
   const inspected = listInfo?.kind ?? (selected.length === 1 ? selected[0].data.kind : null)
   // What the selected server runs, written from where its open links go.
   const inspectedCode =
@@ -1366,7 +1434,11 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
       const kept = cardCache.get(n)
       if (kept && kept.stats === stats && kept.level === level) return kept.card
       const capacity = instanceCapacity(level, { id: n.id, kind: n.data.kind })
-      const card = { ...n, data: { ...n.data, ...(capacity !== SPECS[n.data.kind].capacity ? { capacity } : {}), ...(stats ? { stats } : {}) } }
+      const tag = instanceTag(level, n.id)
+      const card = {
+        ...n,
+        data: { ...n.data, ...(capacity !== SPECS[n.data.kind].capacity ? { capacity } : {}), ...(tag ? { tag } : {}), ...(stats ? { stats } : {}) },
+      }
       cardCache.set(n, { stats, level, card })
       return card
     })
@@ -1664,6 +1736,33 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
             onOpenSheet={selected.length === 1 ? (opener) => openInfo(selected[0].data.kind, opener, true) : undefined}
             escapeCloses={!menu}
             capacity={!listInfo && selected.length === 1 ? instanceCapacity(level, { id: selected[0].id, kind: selected[0].data.kind }) : undefined}
+            tag={!listInfo && selected.length === 1 ? instanceTag(level, selected[0].id) : undefined}
+            weight={
+              !listInfo && selected.length === 1 && offers(selected[0], 'weight') && balancerOf(selected[0].id)
+                ? {
+                    value: selected[0].data.weight ?? DEFAULT_WEIGHT,
+                    share: weightShare(selected[0].id),
+                    editable,
+                    onChange: (weight) => setSetting(selected[0].id, { weight }),
+                  }
+                : undefined
+            }
+            cache={
+              !listInfo && selected.length === 1 && offers(selected[0], 'cacheTtl')
+                ? {
+                    ttl: selected[0].data.cacheTtl ?? DEFAULT_CACHE_TTL,
+                    jitter: selected[0].data.jitter ?? false,
+                    hitRate: (levelPieces(level).cache.serves.read ?? 0) * cacheTtlScale(selected[0].data.cacheTtl ?? DEFAULT_CACHE_TTL),
+                    editable,
+                    onChange: (change) => setSetting(selected[0].id, change),
+                  }
+                : undefined
+            }
+            dlq={
+              !listInfo && selected.length === 1 && offers(selected[0], 'dlq')
+                ? { value: selected[0].data.dlq ?? false, editable, onChange: (dlq) => setSetting(selected[0].id, { dlq }) }
+                : undefined
+            }
             links={
               !listInfo && selected.length === 1
                 ? {
@@ -1996,6 +2095,7 @@ function Meter({
 const BOTTLENECK_TEXT: Record<Bottleneck['reason'], (lost: number) => string> = {
   drops: (lost) => `Descartou ${count(lost)} requisições por excesso de carga.`,
   down: (lost) => `Ficou fora do ar sem outra peça para assumir, e ${count(lost)} requisições se perderam.`,
+  flaky: (lost) => `Falhou ${count(lost)} requisições ao acaso, sem relação com a carga: um defeito, não falta de capacidade.`,
   limited: (lost) => `Recusou ${count(lost)} requisições de usuários com 429: o que está atrás dele não aguentava mais.`,
   latency: () => 'Nada se perdeu, mas foi onde as requisições mais esperaram.',
 }

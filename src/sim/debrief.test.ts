@@ -66,6 +66,30 @@ describe('timeline', () => {
     expect(texts.some((t) => t.includes('falta uma ligação'))).toBe(true)
   })
 
+  it('reports a cache whose keys expired together', () => {
+    const c = lbServers(2, ['cache', 'db'])
+    const loaded: Level = { ...spike, failures: [], traffic: [{ from: 0, rps: 300 }], durationS: 12, cacheFilledAt: -50 }
+    const texts = timeline(c, runLevel(c, loaded).ticks).filter((e) => e.t === 10)
+    expect(texts.map((e) => e.text)).toContain('As chaves do cache venceram juntas: o acerto caiu para 0% e as leituras foram ao banco.')
+  })
+
+  it('reports poison coming back to the queue, or going to the dead-letter queue', () => {
+    const q = arch([
+      ['client', 'server'],
+      ['server', 'queue'],
+      ['queue', 'worker'],
+      ['worker', 'db'],
+    ])
+    const poisoned: Level = { ...spike, failures: [], mix: { static: 0, read: 0, write: 1 }, traffic: [{ from: 0, rps: 100 }], poison: { share: 0.1 } }
+    expect(timeline(q, runLevel(q, poisoned).ticks).map((e) => e.text)).toContain(
+      'Uma mensagem envenenada falhou e voltou para a frente da fila de mensagens: sem limite de tentativas, ela volta para sempre.',
+    )
+    const dlq = { ...q, nodes: q.nodes.map((n) => (n.kind === 'queue' ? { ...n, dlq: true } : n)) }
+    expect(timeline(dlq, runLevel(dlq, poisoned).ticks).map((e) => e.text)).toContain(
+      'Fila de mensagens mandou a primeira mensagem envenenada para a fila morta, depois de 3 tentativas.',
+    )
+  })
+
   it('is sorted by second', () => {
     expect(events.map((e) => e.t)).toEqual([...events.map((e) => e.t)].sort((x, y) => x - y))
   })
@@ -121,6 +145,12 @@ describe('nodeName', () => {
 })
 
 describe('alternatives', () => {
+  it('names a version with a bug apart from a piece out of capacity', () => {
+    const a = lbServers(2, ['db'])
+    const buggy: Level = { ...spike, failures: [], traffic: [{ from: 0, rps: 300 }], nodeTweaks: [{ id: 'server#0', flaky: 0.5 }] }
+    expect(bottleneck(a, runLevel(a, buggy).ticks)).toMatchObject({ kind: 'server', reason: 'flaky' })
+  })
+
   it('every level has at least one commented alternative', () => {
     for (const level of LEVELS) expect(ALTERNATIVES[level.id]?.length ?? 0).toBeGreaterThan(0)
   })

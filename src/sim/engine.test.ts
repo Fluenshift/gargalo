@@ -3,8 +3,13 @@ import { BLACK_FRIDAY, ESTREIA_DE_SERIE, LEVELS, STARTUP_LEGACY } from '../level
 import { latencyPercentiles, mulberry32, retryOutcome, runLevel, simulateTick } from './engine'
 import type { TickResult } from './engine'
 import {
+  CACHE_REFILL_S,
+  MAX_RECEIVES,
   PROTOCOLS,
   QUEUE_MAX_BACKLOG,
+  cacheTtlScale,
+  instanceFlaky,
+  instanceTag,
   REGION_RTT_MS,
   REPLICA_BASE_LAG_MS,
   LIMITER_HEADROOM,
@@ -17,7 +22,7 @@ import {
   instanceCapacity,
   protocolRefusal,
 } from './model'
-import type { ArchEdge, Architecture, CodeChallenge, Kind, Level, Protocol, Region, Spec, Ttl } from './model'
+import type { ArchEdge, ArchNode, Architecture, CodeChallenge, Kind, Level, Protocol, Region, Spec, Ttl, Weight } from './model'
 
 /** Builds an architecture from `kind#n` names, e.g. chain('client', 'server#1'). */
 function arch(edges: [string, string][], extra: string[] = []): Architecture {
@@ -1113,6 +1118,17 @@ function premiere(servers: number, indexes: number, fed = true): Architecture {
   return arch(edges)
 }
 
+/** `a` with `patch` applied to the nodes that match. */
+const setNodes = (a: Architecture, match: (n: ArchNode) => boolean, patch: Partial<ArchNode>): Architecture => ({
+  ...a,
+  nodes: a.nodes.map((n) => (match(n) ? { ...n, ...patch } : n)),
+})
+/** `a` with an idempotency key on every link out of the nodes whose id starts with `from`. */
+const idempotentFrom = (a: Architecture, from: string): Architecture => ({
+  ...a,
+  edges: a.edges.map((e) => (e.source.startsWith(from) ? { ...e, idempotent: true } : e)),
+})
+
 describe('levels', () => {
   const cases: [string, boolean, Architecture][] = [
     // A server alone keeps nothing: reads and writes have nowhere to go.
@@ -1269,6 +1285,31 @@ describe('levels', () => {
     ['legendas-automaticas', false, subtitleServers(11)],
     ['legendas-automaticas', false, subtitleFunction('storage')],
     ['legendas-automaticas', true, subtitleFunction('files')],
+    // The catalog loaded at once expires in the middle of the flash sale whatever the TTL; jitter spreads it.
+    ['promocao-relampago', false, byId('promocao-relampago').start!],
+    ['promocao-relampago', false, setNodes(byId('promocao-relampago').start!, (n) => n.kind === 'cache', { cacheTtl: 20 })],
+    ['promocao-relampago', false, setNodes(byId('promocao-relampago').start!, (n) => n.kind === 'cache', { cacheTtl: 5, jitter: true })],
+    ['promocao-relampago', true, setNodes(byId('promocao-relampago').start!, (n) => n.kind === 'cache', { jitter: true })],
+    // The new version with a bug gets a fifth of the traffic; as a canary it gets a sliver, and a rollback none.
+    ['deploy-de-sexta', false, byId('deploy-de-sexta').start!],
+    ['deploy-de-sexta', false, setNodes(byId('deploy-de-sexta').start!, (n) => n.id === 'server-v2', { weight: 5 })],
+    ['deploy-de-sexta', true, setNodes(byId('deploy-de-sexta').start!, (n) => n.id === 'server-v2', { weight: 1 })],
+    ['deploy-de-sexta', true, setNodes(byId('deploy-de-sexta').start!, (n) => n.id === 'server-v2', { weight: 0 })],
+    // Poison retried forever stalls the transfers; more workers only delay it, a dead-letter queue ends it.
+    ['fila-envenenada', false, byId('fila-envenenada').start!],
+    ['fila-envenenada', true, setNodes(byId('fila-envenenada').start!, (n) => n.kind === 'queue', { dlq: true })],
+    // A worker crashing past the write: the dead-letter queue unclogs, the idempotent consumer stops the repeats.
+    ['curtida-em-dobro', false, byId('curtida-em-dobro').start!],
+    ['curtida-em-dobro', false, setNodes(byId('curtida-em-dobro').start!, (n) => n.kind === 'queue', { dlq: true })],
+    ['curtida-em-dobro', false, idempotentFrom(byId('curtida-em-dobro').start!, 'queue')],
+    [
+      'curtida-em-dobro',
+      true,
+      idempotentFrom(
+        setNodes(byId('curtida-em-dobro').start!, (n) => n.kind === 'queue', { dlq: true }),
+        'queue',
+      ),
+    ],
     // The premiere: misses on the servers sink them; storage as origin and three fed indexes hold.
     ['estreia-de-serie', false, STARTUP_LEGACY],
     ['estreia-de-serie', false, premiere(5, 2)],
@@ -1740,6 +1781,197 @@ describe('streaming levels across seeds', () => {
     it(`${id}: ${name} ${passes ? 'passes' : 'fails'} on every seed`, () => {
       const level = id === ESTREIA_DE_SERIE.id ? ESTREIA_DE_SERIE : byId(id)
       for (let seed = 1; seed <= 20; seed++) expect(runLevel(build(), level, seed).summary.passed.all, `seed ${seed}`).toBe(passes)
+    })
+  }
+})
+
+describe('weights on a balancer', () => {
+  const level: Level = { ...steady, traffic: [{ from: 0, rps: 330 }] }
+  /** Two servers behind a load balancer, some of them with their own weight. */
+  const weighted = (weights: Record<string, Weight>): Architecture => {
+    const a = fanOut(2, 'db', [['client', 'lb']])
+    return { ...a, nodes: a.nodes.map((n) => (n.id in weights ? { ...n, weight: weights[n.id] } : n)) }
+  }
+
+  it('splits in proportion to each target weight', () => {
+    const tick = simulateTick(weighted({ 'server#0': 1 }), level, 0, mulberry32(1))
+    expect(tick.nodes['server#0'].load).toBeCloseTo(30)
+    expect(tick.nodes['server#1'].load).toBeCloseTo(300)
+    const even = simulateTick(weighted({ 'server#0': 5, 'server#1': 5 }), level, 0, mulberry32(1))
+    expect(even.nodes['server#0'].load).toBeCloseTo(165)
+  })
+
+  it('weight 0 takes a target out of the rotation; with every target at 0 nothing can go', () => {
+    const out = simulateTick(weighted({ 'server#0': 0 }), level, 0, mulberry32(1))
+    expect(out.nodes['server#0'].load).toBe(0)
+    expect(out.nodes['server#1'].load).toBeCloseTo(330)
+    const none = simulateTick(weighted({ 'server#0': 0, 'server#1': 0 }), level, 0, mulberry32(1))
+    expect(none.failed.noRoute).toBeCloseTo(330)
+  })
+
+  it('a balancer with every target at weight 0 takes nothing, so what is in front of it sees no room', () => {
+    const a = weighted({ 'server#0': 0, 'server#1': 0 })
+    const limited: Architecture = {
+      nodes: [...a.nodes, { id: 'limiter', kind: 'limiter' }],
+      edges: [{ source: 'client', target: 'limiter' }, { source: 'limiter', target: 'lb' }, ...a.edges.filter((e) => e.source !== 'client')],
+    }
+    // 20.000 req/s would make a limiter in front of a live balancer turn the excess away with 429s;
+    // with nothing in rotation there is nothing to protect, and the balancer fails it all for lack of a route.
+    const tick = simulateTick(limited, { ...level, traffic: [{ from: 0, rps: 20_000 }] }, 0, mulberry32(1))
+    expect(tick.failed.limited).toBe(0)
+    expect(tick.failed.noRoute).toBeCloseTo(20_000)
+  })
+
+  it('least connections weighs each target room by its weight', () => {
+    const challenge: CodeChallenge = {
+      id: 'lb',
+      class: 'read',
+      title: '',
+      code: '',
+      bug: [],
+      options: [{ id: 'strategy', label: '', code: '', fixes: true, explanation: '', work: [], settings: ['balance'] }],
+    }
+    const a = weighted({ 'server#0': 1 })
+    const leastConn: Architecture = { ...a, nodes: a.nodes.map((n) => (n.kind === 'lb' ? { ...n, balance: 'least-conn' } : n)), fixes: { lb: 'strategy' } }
+    const tick = simulateTick(leastConn, { ...level, code: [challenge] }, 0, mulberry32(1))
+    expect(tick.nodes['server#0'].load).toBeCloseTo(30)
+  })
+
+  it('a node of the level can fail at random on its own, like a new version with a bug', () => {
+    const buggy: Level = { ...level, nodeTweaks: [{ id: 'server#0', flaky: 0.5, tag: 'versão 2' }] }
+    const tick = simulateTick(fanOut(2, 'db', [['client', 'lb']]), buggy, 0, mulberry32(1))
+    expect(tick.failed.flaky).toBeCloseTo(165 * 0.5)
+    expect(tick.nodes['server#0'].blips).toBeCloseTo(165 * 0.5)
+    expect(tick.nodes['server#1'].blips).toBeUndefined()
+    expect(instanceFlaky(buggy, { id: 'server#1', kind: 'server' })).toBe(0)
+    expect(instanceTag(buggy, 'server#0')).toBe('versão 2')
+    expect(instanceTag(buggy, 'server#1')).toBeUndefined()
+  })
+})
+
+describe('cache TTL and jitter', () => {
+  const reads: Level = { ...steady, durationS: 60 }
+  const cached = (patch: Partial<ArchNode> = {}) =>
+    setNodes(
+      fanOut(3, 'cache', [
+        ['client', 'lb'],
+        ['cache', 'db'],
+      ]),
+      (n) => n.kind === 'cache',
+      patch,
+    )
+  const hits = (a: Architecture, level: Level) => runLevel(a, level).ticks.map((t) => t.nodes.cache.hitRate!)
+
+  it('keeps the usual hit rate with the default TTL, and a shorter TTL leaves more keys missing', () => {
+    expect(hits(cached(), reads).every((h) => Math.abs(h - 0.85) < 1e-9)).toBe(true)
+    expect(cacheTtlScale(60)).toBe(1)
+    expect(hits(cached({ cacheTtl: 20 }), reads)[0]).toBeCloseTo(0.85 * cacheTtlScale(20))
+    expect(cacheTtlScale(5)).toBeLessThan(cacheTtlScale(20))
+    const db = (a: Architecture) => simulateTick(a, reads, 0, mulberry32(1)).nodes.db.load
+    expect(db(cached({ cacheTtl: 5 }))).toBeGreaterThan(db(cached()))
+  })
+
+  it('keys loaded at once expire together: the hits drop to none and ramp back', () => {
+    const loaded: Level = { ...reads, cacheFilledAt: -10 }
+    const h = hits(cached(), loaded)
+    expect(h[49]).toBeCloseTo(0.85)
+    expect(h[50]).toBe(0)
+    expect(h[51]).toBeCloseTo(0.85 / CACHE_REFILL_S)
+    expect(h[50 + CACHE_REFILL_S]).toBeCloseTo(0.85)
+    const { ticks } = runLevel(cached(), loaded)
+    expect(ticks[50].nodes.db.load).toBeCloseTo(800)
+  })
+
+  it('a TTL shorter than the run brings the avalanche back every time', () => {
+    const h = hits(cached({ cacheTtl: 20 }), { ...reads, cacheFilledAt: 0 })
+    expect([h[19], h[20], h[39], h[40]]).toEqual([1 * 0.85, 0, 0.85, 0])
+  })
+
+  it('jitter spreads the expiries: the hits never drop', () => {
+    const h = hits(cached({ jitter: true }), { ...reads, cacheFilledAt: -10 })
+    expect(Math.min(...h)).toBeCloseTo(0.85)
+  })
+})
+
+describe('poison messages and the dead-letter queue', () => {
+  const queued = (workers: number, queue: Partial<ArchNode> = {}): Architecture =>
+    setNodes(
+      arch([
+        ['client', 'lb'],
+        ['lb', 'server#0'],
+        ['lb', 'server#1'],
+        ['server#0', 'queue'],
+        ['server#1', 'queue'],
+        ...Array.from({ length: workers }, (_, i): [string, string][] => [
+          ['queue', `worker#${i}`],
+          [`worker#${i}`, 'db'],
+        ]).flat(),
+      ]),
+      (n) => n.kind === 'queue',
+      queue,
+    )
+  const poisoned = (afterWrite = false): Level => ({
+    ...steady,
+    durationS: 30,
+    mix: { static: 0, read: 0, write: 1 },
+    traffic: [{ from: 0, rps: 300 }],
+    poison: { share: 0.05, afterWrite },
+  })
+
+  it('without a dead-letter queue, poison comes back forever and stalls the plain messages', () => {
+    const { ticks, summary } = runLevel(queued(5), poisoned())
+    // 15 poison messages a second never leave, and each attempt holds a worker like 10 plain ones.
+    expect(ticks[29].nodes.queue.poison).toBeCloseTo(15 * 30)
+    expect(ticks[29].nodes.queue.deadLetters).toBe(0)
+    expect(ticks[29].nodes.queue.waitMs).toBe(Infinity)
+    expect(summary.backlogAtEnd).toBeGreaterThan(285 * 20)
+  })
+
+  it('with one, each poison message leaves after its last attempt and the rest flows', () => {
+    const { ticks, summary } = runLevel(queued(5, { dlq: true }), poisoned())
+    expect(ticks[29].nodes.queue.poison).toBeCloseTo(15 * (MAX_RECEIVES - 1))
+    expect(ticks[29].nodes.queue.deadLetters).toBeCloseTo(15 * (30 - (MAX_RECEIVES - 1)))
+    expect(summary.backlogAtEnd).toBeCloseTo(15 * (MAX_RECEIVES - 1))
+    expect(summary.async.done).toBeCloseTo(285 * 30)
+    expect(summary.duplicateRate).toBe(0)
+  })
+
+  it('a worker crashing past the write writes again on every attempt, unless the consumer is idempotent', () => {
+    const dlq = queued(5, { dlq: true })
+    // The second and third attempts of each poison message are repeats: 30 of the 300 writes a second,
+    // once the first messages have had them (15 in second 1, none in second 0).
+    expect(runLevel(dlq, poisoned(true)).summary.duplicateRate).toBeCloseTo((15 + 30 * 28) / (300 * 30))
+    expect(runLevel(idempotentFrom(dlq, 'queue'), poisoned(true)).summary.duplicateRate).toBe(0)
+    expect(runLevel(idempotentFrom(dlq, 'worker'), poisoned(true)).summary.duplicateRate).toBe(0)
+  })
+
+  it('a queue without poison and without the option reports none of it', () => {
+    const tick = simulateTick(queued(2), { ...poisoned(), poison: undefined }, 0, mulberry32(1))
+    expect(tick.nodes.queue.poison).toBeUndefined()
+    expect(tick.nodes.queue.deadLetters).toBeUndefined()
+  })
+})
+
+describe('new mechanics across seeds', () => {
+  const on = (id: string, match: (n: ArchNode) => boolean, patch: Partial<ArchNode>) => () => setNodes(byId(id).start!, match, patch)
+  const cases: [string, string, () => Architecture, boolean][] = [
+    ['promocao-relampago', 'the drawing as it opens', () => byId('promocao-relampago').start!, false],
+    ['promocao-relampago', 'jitter', on('promocao-relampago', (n) => n.kind === 'cache', { jitter: true }), true],
+    ['deploy-de-sexta', 'the drawing as it opens', () => byId('deploy-de-sexta').start!, false],
+    ['deploy-de-sexta', 'a canary at weight 1', on('deploy-de-sexta', (n) => n.id === 'server-v2', { weight: 1 }), true],
+    ['fila-envenenada', 'the drawing as it opens', () => byId('fila-envenenada').start!, false],
+    ['fila-envenenada', 'the dead-letter queue', on('fila-envenenada', (n) => n.kind === 'queue', { dlq: true }), true],
+    ['curtida-em-dobro', 'the dead-letter queue alone', on('curtida-em-dobro', (n) => n.kind === 'queue', { dlq: true }), false],
+    [
+      'curtida-em-dobro',
+      'the dead-letter queue and an idempotent consumer',
+      () => idempotentFrom(on('curtida-em-dobro', (n) => n.kind === 'queue', { dlq: true })(), 'worker'),
+      true,
+    ],
+  ]
+  for (const [id, name, build, passes] of cases) {
+    it(`${id}: ${name} ${passes ? 'passes' : 'fails'} on every seed`, () => {
+      for (let seed = 1; seed <= 20; seed++) expect(runLevel(build(), byId(id), seed).summary.passed.all, `seed ${seed}`).toBe(passes)
     })
   }
 })

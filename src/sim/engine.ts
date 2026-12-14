@@ -38,7 +38,8 @@
 //
 // A node splits what it forwards evenly among its targets, except among
 // partitions of the data: each gets an equal key range, and the level's hot key
-// lands whole on one of them. A geographic piece (DNS) sends each region's
+// lands whole on one of them. A balancing piece gives each target a share in
+// proportion to its weight (a canary at weight 1 beside servers at 10). A geographic piece (DNS) sends each region's
 // users to the closest live targets instead (users whose answer has not expired
 // yet keep going to a target that fell, for the DNS's TTL), and a fan-out piece (a pub/sub
 // topic) sends every target a copy of everything.
@@ -54,6 +55,7 @@ import {
   PROTOCOLS,
   balanceOf,
   instanceCapacity,
+  instanceFlaky,
   levelWork,
   openEdges,
   REGION_RTT_MS,
@@ -65,6 +67,7 @@ import {
   totalCost,
   userRegions,
   DEFAULT_TTL,
+  DEFAULT_WEIGHT,
   MONTH_S,
 } from './model'
 import type { ArchEdge, Architecture, ArchNode, Balance, ClassLoad, Level, NodeState, Region, RequestClass, Spec, UserClass } from './model'
@@ -83,6 +86,8 @@ export interface NodeStats {
   dropRate: number
   /** Requests lost here this second (dropped, cut at capacity, down or a blip), retries included and bots left out. */
   lost: number
+  /** The part of `lost` that random blips took (a flaky piece), when it has any. */
+  blips?: number
   down: boolean
   /** Mean time a request spends at this node (service + queueing), in ms. 0 while down. */
   latencyMs: number
@@ -98,6 +103,12 @@ export interface NodeStats {
   staleRate?: number
   /** Share of the requests this second that found no warm instance and paid the cold start. */
   coldShare?: number
+  /** Share of the reads answered here this second (a cache's hit rate). */
+  hitRate?: number
+  /** Messages that always fail, waiting in the queue (part of `backlog`). */
+  poison?: number
+  /** Messages parked in the queue's dead-letter queue so far. */
+  deadLetters?: number
 }
 
 /**
@@ -296,6 +307,8 @@ interface Graph {
   extraMs: Map<string, PerClass>
   /** Each scripted failure, resolved to the node it takes out. */
   failures: { id: string | undefined; from: number; to: number }[]
+  /** Share of the calls each node fails at random, whatever the load. */
+  flaky: Map<string, number>
 }
 
 function graphOf(arch: Architecture, level: Level, pieces: Record<string, Spec>): Graph {
@@ -338,6 +351,7 @@ function graphOf(arch: Architecture, level: Level, pieces: Record<string, Spec>)
     weight: new Map(arch.nodes.map((n) => [n.id, perClass((c) => workOf(n, c).reduce((f, w) => f * w.factor, 1))])),
     extraMs: new Map(arch.nodes.map((n) => [n.id, perClass((c) => workOf(n, c).reduce((ms, w) => ms + (w.extraMs ?? 0), 0))])),
     failures: level.failures.map((f) => ({ id: arch.nodes.filter((n) => n.kind === f.kind)[f.index]?.id, from: f.from, to: f.to })),
+    flaky: new Map(arch.nodes.map((n) => [n.id, instanceFlaky(level, n, pieces)])),
   }
 }
 
@@ -399,6 +413,8 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
   }
   /** How often one call to `id` succeeded last second, per class (1 before anything is known). */
   const lastSuccess = (id: string, c: RequestClass) => state.get(`succ:${id}`)?.[c] ?? 1
+  /** A target's weight with the balancing pieces that send to it. */
+  const weightOf = (id: string): number => byId.get(id)!.weight ?? DEFAULT_WEIGHT
   // Routing only depends on which pieces are down, so it is worked out once per second.
   const routeMemo = new Map<string, string[]>()
   const routable = (node: ArchNode, c: RequestClass): string[] => {
@@ -406,7 +422,7 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
     let ids = routeMemo.get(key)
     if (!ids) {
       // A target users still hold the address of looks alive to the route: they go anyway.
-      const targets = (children.get(node.id) ?? []).map((id) => ({ id, kind: byId.get(id)!.kind, down: cached(node, id) === 0 }))
+      const targets = (children.get(node.id) ?? []).map((id) => ({ id, kind: byId.get(id)!.kind, down: cached(node, id) === 0, weight: weightOf(id) }))
       const route = pieces[node.kind].route
       ids = (route ? route(targets, c) : targets).map((target) => target.id)
       routeMemo.set(key, ids)
@@ -433,10 +449,17 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
   const splitAmong = (node: ArchNode, targets: string[], c: RequestClass, from?: Region): number[] => {
     if (pieces[node.kind].fanOut) return targets.map(() => 1)
     const even = 1 / targets.length
+    // A balancing piece weighs each target; equal weights, or any other piece, treat them alike.
+    const weights = pieces[node.kind].balances ? targets.map(weightOf) : []
+    const weighted = weights.some((w) => w !== weights[0])
     if (g.balance.get(node.id) === 'least-conn') {
-      const room = targets.map((id) => effectiveCapacity(id))
+      const room = targets.map((id, i) => effectiveCapacity(id) * (weighted ? weights[i] : 1))
       const total = room.reduce((sum, r) => sum + r, 0)
       if (total > 0 && Number.isFinite(total)) return room.map((r) => r / total)
+    }
+    if (weighted) {
+      const total = weights.reduce((sum, w) => sum + w, 0)
+      if (total > 0) return weights.map((w) => w / total)
     }
     if (pieces[node.kind].geo) {
       const weights = targets.map(() => 0)
@@ -474,7 +497,9 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
   const zero = (): ClassLoad => ({ static: 0, read: 0, write: 0, bot: 0 })
   const weight = (node: ArchNode, c: RequestClass) => g.weight.get(node.id)![c]
   const extraMs = (node: ArchNode, c: RequestClass) => g.extraMs.get(node.id)![c]
-  const servesOf = (node: ArchNode, c: RequestClass) => g.serves.get(node.id)![c]
+  /** Share of its usual serves each piece ends this second, when its step says (a cache whose keys expired). */
+  const serveScale = new Map<string, number>()
+  const servesOf = (node: ArchNode, c: RequestClass) => Math.min(1, g.serves.get(node.id)![c] * (serveScale.get(node.id) ?? 1))
   const capacityOf = (node: ArchNode) => g.capacity.get(node.id)!
 
   // What a target can take: its capacity, or for a piece that ends nothing
@@ -488,10 +513,12 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
     const node = byId.get(id)!
     const spec = pieces[node.kind]
     const capacity = capacityOf(node)
-    const kids = children.get(id) ?? []
+    const linked = children.get(id) ?? []
+    // A balancer sends nothing to a target it took out of the rotation: with all of them out, it takes nothing.
+    const kids = linked.filter((kid) => !spec.balances || weightOf(kid) > 0)
     const endsSomething = Object.values(spec.serves).some((p) => (p ?? 0) > 0)
     const result =
-      endsSomething || kids.length === 0
+      endsSomething || linked.length === 0
         ? capacity
         : Math.min(
             capacity,
@@ -505,6 +532,8 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
   const acked = new Map<string, ClassLoad>(arch.nodes.map((n) => [n.id, zero()]))
   // The part of `arriving` whose outcome a retrying link upstream already settled: load only.
   const ghost = new Map<string, ClassLoad>(arch.nodes.map((n) => [n.id, zero()]))
+  // Writes arriving at each node that repeat one already run (redelivered messages), per second.
+  const repeated = new Map<string, number>()
   /** User calls per class that went through each link with a policy, to judge its breaker. */
   const policyCalls = new Map<string, ClassLoad>()
   if (client) {
@@ -544,8 +573,10 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
     let a = arrived
     let dropped = zero()
     let refused = zero()
-    let extra: Pick<NodeStats, 'backlog' | 'waitMs' | 'lagMs' | 'staleRate' | 'coldShare'> = {}
+    let extra: Pick<NodeStats, 'backlog' | 'waitMs' | 'lagMs' | 'staleRate' | 'coldShare' | 'poison' | 'deadLetters'> = {}
     let staleRate = 0
+    /** Share of the writes here that are repeats of a write already run (a redelivered message). */
+    let repeatShare = arrived.write > 0 ? (repeated.get(node.id) ?? 0) / arrived.write : 0
     // A crashed piece takes nothing in; whatever it holds waits for it to come back.
     const steps = !!spec.step && !isNodeDown
     if (spec.step && steps) {
@@ -553,7 +584,7 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
       const feeders = (parents.get(node.id) ?? []).map((id) => byId.get(id)!)
       const sources = feeders.map((n) => n.kind)
       const sourceRttMs = Math.max(0, ...feeders.filter((n) => !pieces[n.kind].global).map((n) => REGION_RTT_MS[regionOf(n)][regionOf(node)]))
-      const next = spec.step(arrived, state.get(node.id), { downstreamCapacity, sources, sourceRttMs })
+      const next = spec.step(arrived, state.get(node.id), { downstreamCapacity, sources, sourceRttMs, t, node, level })
       a = next.load
       dropped = next.dropped ?? dropped
       refused = next.refused ?? refused
@@ -561,12 +592,15 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
       if (next.backlog !== undefined) extra = { backlog: next.backlog, waitMs: next.waitMs }
       if (next.lagMs !== undefined) extra = { ...extra, lagMs: next.lagMs, staleRate: next.staleRate ?? 0 }
       if (next.coldShare !== undefined) extra = { ...extra, coldShare: next.coldShare }
+      if (next.poison !== undefined) extra = { ...extra, poison: next.poison, deadLetters: next.deadLetters ?? 0 }
+      if (next.serveScale !== undefined) serveScale.set(node.id, next.serveScale)
+      if (next.repeats !== undefined) repeatShare = a.write > 0 ? next.repeats / a.write : 0
       staleRate = next.staleRate ?? 0
     }
     const load = CLASSES.reduce((sum, c) => sum + a[c] * weight(node, c), 0)
     // What capacity lets through, then what survives the random blips of a flaky piece.
     const capPass = isNodeDown ? 0 : load <= capacity ? 1 : capacity / load
-    const blips = spec.flaky ?? 0
+    const blips = g.flaky.get(node.id)!
     const pass = capPass * (1 - blips)
     const totalArrived = CLASSES.reduce((sum, c) => sum + arrived[c], 0)
     const totalDropped = CLASSES.reduce((sum, c) => sum + dropped[c], 0)
@@ -593,6 +627,7 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
       down: isNodeDown,
       latencyMs: isNodeDown ? 0 : spec.baseLatencyMs + queueMeanMs(spec, utilization),
       ...extra,
+      ...(serveScale.has(node.id) ? { hitRate: servesOf(node, 'read') } : {}),
       ...(steps && totalRefused > 0 ? { refused: totalRefused } : {}),
     }
     nodes[node.id] = stats
@@ -624,6 +659,7 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
       lose(c, a[c] * (1 - capPass), outWaiting, outAsync, isNodeDown ? 'down' : 'overload')
       lose(c, a[c] * capPass * blips, outWaiting, outAsync, 'flaky')
       if (counts) stats.lost += dropped[c] + a[c] * (1 - capPass) + a[c] * capPass * blips
+      if (counts && blips > 0) stats.blips = (stats.blips ?? 0) + a[c] * capPass * blips
       const survivors = a[c] * pass
       const endsHere = survivors * servesOf(node, c)
       if (counts) {
@@ -631,6 +667,8 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
         servedByClass[c] += endsHere * outWaiting
         if (c === 'read') stale += endsHere * outWaiting * staleRate
         async.done += endsHere * outAsync
+        // A repeated write that reaches where writes end runs a second time.
+        if (c === 'write') duplicates += endsHere * repeatShare
       }
       // Copies of what ends here (a primary's writes to its replicas): background load nobody waits for.
       if (endsHere > 0 && spec.replicates?.includes(c)) {
@@ -654,6 +692,8 @@ function tick(g: Graph, t: number, rng: Rng, state: Map<string, NodeState>): Tic
         const share = forward * split[i]
         const key = `${node.id}->${target}`
         const policy = policies.get(key)
+        // A write handed over again carries on as a repeat, unless the link's idempotency key gives it away.
+        if (c === 'write' && repeatShare > 0 && !policy?.idempotent) repeated.set(target, (repeated.get(target) ?? 0) + share * repeatShare)
         let sent = share
         if (policy && ((policy.retries ?? 0) > 0 || policy.breaker)) {
           // This link settles its users here; what it sends on is load nobody counts.

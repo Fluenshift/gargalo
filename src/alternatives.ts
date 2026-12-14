@@ -82,4 +82,16 @@ export const ALTERNATIVES: Record<string, string[]> = {
   'estreia-de-serie': [
     'CDN com o armazenamento de objetos como origem, 5 servidores e 3 índices assinando o tópico do armazenamento passam por $560, com o p99 perto de 210 ms e 4% das buscas sem o vídeo novo. Com 4 servidores também passa, por $510, e o p99 sobe para perto de 335 ms. Com 2 índices, cada um fica lotado e 16% das buscas perdem vídeos. Manter o cache e o banco da casa custa $150 a mais e estoura o orçamento.',
   ],
+  'promocao-relampago': [
+    'TTL de 20 s com jitter também passa, com o p99 perto de 340 ms: cada chave vence mais vezes e o acerto cai um pouco, mas nunca todas juntas. Com TTL de 5 s, mesmo com jitter, o acerto cai para perto de 53% e o banco passa do limite no pico. Sem jitter, qualquer um dos três TTLs vence aos 30s, no meio do pico. Duas réplicas seguram a avalanche, mas a conta vai a $755.',
+  ],
+  'deploy-de-sexta': [
+    'Zerar o peso da versão 2, ou apagar o servidor dela, também passa: é o rollback, e quatro servidores dão conta das 1.500 req/s. Com peso 1, a versão 2 recebe perto de 2% do que o balanceador divide e a fintech perde só 0,5%; com peso 5 ela recebe 11% e a perda passa de 2%. Com peso igual, a versão 2 derruba 4% das requisições.',
+  ],
+  'fila-envenenada': [
+    'Mais workers sem fila morta só adiam o problema: com 10, a fila ainda enche antes do fim, perto de 9% das requisições falham e a conta vai a $825. Com a fila morta, cada transferência envenenada gasta 3 tentativas e sai do caminho; mas tirar 2 dos 6 workers aí já não dá conta das outras.',
+  ],
+  'curtida-em-dobro': [
+    'A chave de idempotência pode ir na ligação da fila ao worker ou na do worker ao banco: nos dois lugares a curtida repetida é reconhecida e não conta de novo. Só a fila morta ainda deixa 2 tentativas a mais por curtida envenenada, e perto de 4% das curtidas contam duas vezes; só a chave deixa a fila entupir, e perto de 5% das requisições falham.',
+  ],
 }

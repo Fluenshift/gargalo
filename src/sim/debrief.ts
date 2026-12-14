@@ -2,7 +2,7 @@
 // derived from the ticks the engine produced.
 
 import type { TickResult } from './engine'
-import { SPECS } from './model'
+import { MAX_RECEIVES, SPECS } from './model'
 import type { Architecture, Kind } from './model'
 
 export interface DebriefEvent {
@@ -15,10 +15,11 @@ export interface DebriefEvent {
 export interface Bottleneck {
   kind: Kind
   /**
-   * drops: refused load above capacity. down: was offline with nothing to take over.
+   * drops: refused load above capacity. down: was offline with nothing to take over. flaky: failed
+   * calls at random, whatever the load (a partner's blips, a version with a bug).
    * limited: lost nothing, but turned users away with 429s. latency: nothing lost, but slowest.
    */
-  reason: 'drops' | 'down' | 'limited' | 'latency'
+  reason: 'drops' | 'down' | 'flaky' | 'limited' | 'latency'
   /** Requests lost or refused there over the run, retries included (0 for latency). */
   lost: number
 }
@@ -102,6 +103,32 @@ export function timeline(arch: Architecture, ticks: TickResult[]): DebriefEvent[
     }
   }
 
+  // Caches whose keys expired together, and queues where poison messages keep coming back.
+  for (const node of arch.nodes) {
+    const hit = (i: number) => ticks[i].nodes[node.id]?.hitRate
+    const drop = ticks.findIndex((_, i) => i > 0 && (hit(i) ?? 1) < 0.5 * (hit(i - 1) ?? 0))
+    if (drop > 0)
+      events.push({
+        t: ticks[drop].t,
+        text: `As chaves do ${nodeName(arch, node.id)} venceram juntas: o acerto caiu para ${Math.round((hit(drop) ?? 0) * 100)}% e as leituras foram ao banco.`,
+        tone: 'bad',
+      })
+    const dead = ticks.find((tick) => (tick.nodes[node.id]?.deadLetters ?? 0) >= 1)
+    const poison = ticks.find((tick) => (tick.nodes[node.id]?.poison ?? 0) >= 1)
+    if (dead)
+      events.push({
+        t: dead.t,
+        text: `${capitalize(nodeName(arch, node.id))} mandou a primeira mensagem envenenada para a fila morta, depois de ${MAX_RECEIVES} tentativas.`,
+        tone: 'info',
+      })
+    else if (poison)
+      events.push({
+        t: poison.t,
+        text: `Uma mensagem envenenada falhou e voltou para a frente da ${nodeName(arch, node.id)}: sem limite de tentativas, ela volta para sempre.`,
+        tone: 'warn',
+      })
+  }
+
   const noRoute = ticks.find((tick) => tick.failed.noRoute > 0)
   if (noRoute) {
     events.push({
@@ -162,13 +189,14 @@ export function timeline(arch: Architecture, ticks: TickResult[]): DebriefEvent[
 
 /** The kind of piece that hurt the run most: where requests were lost, or else where they waited longest. */
 export function bottleneck(arch: Architecture, ticks: TickResult[]): Bottleneck | undefined {
-  const lost = new Map<Kind, { drops: number; down: number }>()
+  const lost = new Map<Kind, { drops: number; down: number; flaky: number }>()
   let slowest: { kind: Kind; latencyMs: number } | undefined
   for (const tick of ticks) {
     for (const [id, stats] of Object.entries(tick.nodes)) {
       const kind = arch.nodes.find((n) => n.id === id)!.kind
-      const entry = lost.get(kind) ?? { drops: 0, down: 0 }
-      entry[stats.down ? 'down' : 'drops'] += stats.lost
+      const entry = lost.get(kind) ?? { drops: 0, down: 0, flaky: 0 }
+      entry[stats.down ? 'down' : 'drops'] += stats.lost - (stats.blips ?? 0)
+      entry.flaky += stats.blips ?? 0
       lost.set(kind, entry)
       if (!stats.down && stats.load > 0 && stats.latencyMs > (slowest?.latencyMs ?? 0)) {
         slowest = { kind, latencyMs: stats.latencyMs }
@@ -176,9 +204,9 @@ export function bottleneck(arch: Architecture, ticks: TickResult[]): Bottleneck 
     }
   }
   let worst: Bottleneck | undefined
-  for (const [kind, { drops, down }] of lost) {
-    const reason = down > drops ? 'down' : 'drops'
-    const amount = Math.max(drops, down)
+  for (const [kind, { drops, down, flaky }] of lost) {
+    const reason = flaky > Math.max(drops, down) ? 'flaky' : down > drops ? 'down' : 'drops'
+    const amount = Math.max(drops, down, flaky)
     if (amount >= 1 && amount > (worst?.lost ?? 0)) worst = { kind, reason, lost: amount }
   }
   if (worst) return worst

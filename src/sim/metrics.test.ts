@@ -69,6 +69,13 @@ describe('mostSaturated', () => {
 })
 
 describe('nodeSeries', () => {
+  it('lists the hit rate of a cache and the poison of a queue when they have them', () => {
+    const ticks = [tick({ cache: stats(100, 0.1, { hitRate: 0.85 }), queue: stats(50, 0.1, { backlog: 30, waitMs: 0, poison: 30, deadLetters: 0 }) })]
+    expect(nodeSeries(ticks, 'cache').hitRate).toEqual([0.85])
+    expect(nodeSeries(ticks, 'queue')).toMatchObject({ poison: [30], deadLetters: [0] })
+    expect(nodeSeries(ticks, 'cache').poison).toBeUndefined()
+  })
+
   it('lists one piece per second and treats missing seconds as idle', () => {
     const ticks = [tick({ server: stats(200, 0.5, { latencyMs: 60 }) }), tick({ server: stats(600, 1.5, { dropRate: 1 / 3, latencyMs: 600 }) }), tick({})]
     expect(nodeSeries(ticks, 'server')).toEqual({

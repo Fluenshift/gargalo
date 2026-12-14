@@ -1,7 +1,7 @@
 // The code a server runs, written from the drawing: what it calls for each route and how.
 // It uses the engine's own routing, so the code says what the simulation does.
 
-import { SPECS } from './sim/model'
+import { DEFAULT_WEIGHT, SPECS } from './sim/model'
 import type { ArchEdge, Kind, RequestClass } from './sim/model'
 
 export interface OutLink {
@@ -53,7 +53,7 @@ function handler(route: string, cls: 'read' | 'write', out: OutLink[]): string {
   const lines: string[] = []
   // Same choice the engine makes for this class.
   const targets = SPECS.server.route!(
-    out.map((o, i) => ({ id: String(i), kind: o.kind, down: false })),
+    out.map((o, i) => ({ id: String(i), kind: o.kind, down: false, weight: DEFAULT_WEIGHT })),
     cls as RequestClass,
   ).map((t) => out[Number(t.id)])
   const kinds = [...new Set(targets.map((t) => t.kind))]

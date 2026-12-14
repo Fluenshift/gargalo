@@ -97,6 +97,34 @@ export function NodeRunStats({ ticks, nodeId, kind, shown }: Props) {
     )
   }
 
+  if (series.hitRate) {
+    rows.push({
+      name: 'Acerto',
+      value: now ? pct(series.hitRate[i]) : '—',
+      bad: now && series.hitRate[i] < 0.5 * Math.max(...series.hitRate),
+      values: series.hitRate,
+      max: 1,
+    })
+  }
+  if (series.poison && series.deadLetters) {
+    rows.push(
+      {
+        name: 'Envenenadas na fila',
+        value: now ? `${fmt(series.poison[i])} msgs` : '—',
+        bad: now && series.poison[i] >= 1 && i === ticks.length - 1,
+        values: series.poison,
+        max: peak(series.poison),
+      },
+      {
+        name: 'Na fila morta',
+        value: now ? `${fmt(series.deadLetters[i])} msgs` : '—',
+        bad: false,
+        values: series.deadLetters,
+        max: peak(series.deadLetters),
+      },
+    )
+  }
+
   return (
     <section className="noderun" aria-label="Esta peça na rodada">
       <p className="noderun__at">
