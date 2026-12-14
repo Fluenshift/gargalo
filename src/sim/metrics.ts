@@ -50,6 +50,11 @@ export interface NodeSeries {
   /** Only for copies of the data (replicas); undefined for the others. */
   lagMs?: number[]
   staleRate?: number[]
+  /** Only for pieces whose hits vary (caches); undefined for the others. */
+  hitRate?: number[]
+  /** Only for queues with poison messages or a dead-letter queue; undefined for the others. */
+  poison?: number[]
+  deadLetters?: number[]
 }
 
 /** One piece's numbers per second of the run. Seconds where it did not exist count as idle. */
@@ -70,6 +75,11 @@ export function nodeSeries(ticks: TickResult[], nodeId: string): NodeSeries {
   if (ticks.some((t) => t.nodes[nodeId]?.lagMs !== undefined)) {
     series.lagMs = ticks.map((t) => t.nodes[nodeId]?.lagMs ?? 0)
     series.staleRate = ticks.map((t) => t.nodes[nodeId]?.staleRate ?? 0)
+  }
+  if (ticks.some((t) => t.nodes[nodeId]?.hitRate !== undefined)) series.hitRate = ticks.map((t) => t.nodes[nodeId]?.hitRate ?? 0)
+  if (ticks.some((t) => t.nodes[nodeId]?.poison !== undefined)) {
+    series.poison = ticks.map((t) => t.nodes[nodeId]?.poison ?? 0)
+    series.deadLetters = ticks.map((t) => t.nodes[nodeId]?.deadLetters ?? 0)
   }
   return series
 }

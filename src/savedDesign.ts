@@ -1,8 +1,21 @@
 // A design saved in localStorage is untrusted: an older version of the game,
 // another tab or a hand edit may have left something the board cannot draw.
 
-import { DEFAULT_TTL, MAX_RETRIES, PROTOCOLS, REGIONS, SPECS, TTLS, canConnect, protocolRefusal } from './sim/model'
-import type { Architecture, Balance, Kind, Level, Protocol, Region, Ttl } from './sim/model'
+import {
+  CACHE_TTLS,
+  DEFAULT_CACHE_TTL,
+  DEFAULT_TTL,
+  DEFAULT_WEIGHT,
+  MAX_RETRIES,
+  PROTOCOLS,
+  REGIONS,
+  SPECS,
+  TTLS,
+  WEIGHTS,
+  canConnect,
+  protocolRefusal,
+} from './sim/model'
+import type { Architecture, Balance, CacheTtl, Kind, Level, Protocol, Region, Setting, Ttl, Weight } from './sim/model'
 
 /** Most pieces and links one drawing may have. */
 export const MAX_NODES = 300
@@ -12,7 +25,7 @@ export interface SavedNode {
   id: string
   type: 'component'
   position: { x: number; y: number }
-  data: { kind: Kind; region?: Region; balance?: Balance; ttl?: Ttl }
+  data: { kind: Kind; region?: Region; balance?: Balance; ttl?: Ttl; weight?: Weight; cacheTtl?: CacheTtl; jitter?: boolean; dlq?: boolean }
   deletable?: boolean
 }
 
@@ -34,6 +47,13 @@ const isBalance = (v: unknown): v is Balance => v === 'round-robin' || v === 'le
 const isTtl = (v: unknown): v is Ttl => TTLS.includes(v as Ttl)
 
 const isKind = (v: unknown): v is Kind => typeof v === 'string' && Object.hasOwn(SPECS, v)
+
+const isWeight = (v: unknown): v is Weight => WEIGHTS.includes(v as Weight)
+
+const isCacheTtl = (v: unknown): v is CacheTtl => CACHE_TTLS.includes(v as CacheTtl)
+
+/** Whether pieces of this kind take the setting. */
+const takes = (kind: Kind, setting: Setting) => SPECS[kind].settings?.includes(setting) ?? false
 
 /**
  * Keeps the picks that name a string option. With the level at hand, only known
@@ -78,6 +98,11 @@ export function parseDesign(raw: string, level?: Level): { nodes: SavedNode[]; e
         ...(isBalance(n.data.balance) && n.data.balance !== 'round-robin' && SPECS[kind].balances ? { balance: n.data.balance } : {}),
         // Only pieces with a TTL keep one, and the default is not stored.
         ...(isTtl(n.data.ttl) && n.data.ttl !== DEFAULT_TTL && SPECS[kind].ttlCost ? { ttl: n.data.ttl } : {}),
+        // Weights, a cache's TTL and jitter and a queue's dead-letter queue stay only on the kinds that take them.
+        ...(isWeight(n.data.weight) && n.data.weight !== DEFAULT_WEIGHT && takes(kind, 'weight') ? { weight: n.data.weight } : {}),
+        ...(isCacheTtl(n.data.cacheTtl) && n.data.cacheTtl !== DEFAULT_CACHE_TTL && takes(kind, 'cacheTtl') ? { cacheTtl: n.data.cacheTtl } : {}),
+        ...(n.data.jitter === true && takes(kind, 'cacheTtl') ? { jitter: true } : {}),
+        ...(n.data.dlq === true && takes(kind, 'dlq') ? { dlq: true } : {}),
       },
       ...(kind === 'client' || SPECS[kind].external ? { deletable: false } : {}),
     })

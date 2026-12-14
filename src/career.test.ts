@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ALL_SETTINGS,
+  settingsAt,
   COMPANIES,
   CURRENT_KEY,
   PASSED_KEY,
@@ -41,7 +43,7 @@ describe('career data', () => {
     expect(COMPANIES[0].boss.id).toBe('materia-na-tv')
   })
 
-  it('the E-commerce has five levels and Black Friday as its boss', () => {
+  it('the E-commerce has eight levels and Black Friday as its boss', () => {
     expect(COMPANIES[1].name).toBe('E-commerce')
     expect(COMPANIES[1].levels.map((l) => l.id)).toEqual([
       'checkout-travando',
@@ -49,6 +51,7 @@ describe('career data', () => {
       'replica-parada',
       'catalogo-sem-paginacao',
       'bot-de-precos',
+      'promocao-relampago',
       'pagamento-instavel',
       'servidor-velho',
     ])
@@ -73,6 +76,17 @@ describe('career data', () => {
     const ids = stages().map((s) => s.level.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect([...ids].sort()).toEqual(LEVELS.map((l) => l.id).sort())
+  })
+
+  it('shows each setting in the level that teaches it and keeps it after', () => {
+    expect(settingsAt('colocar-no-ar')).toEqual([])
+    expect(settingsAt('bot-de-precos')).toEqual([])
+    expect(settingsAt('promocao-relampago')).toEqual(['cacheTtl'])
+    expect(settingsAt('transferencia-duplicada')).toEqual(['cacheTtl'])
+    expect(settingsAt('deploy-de-sexta')).toEqual(['cacheTtl', 'weight'])
+    expect(settingsAt('fila-envenenada')).toEqual(['cacheTtl', 'weight', 'dlq'])
+    expect([...settingsAt('estreia-de-serie')].sort()).toEqual([...ALL_SETTINGS].sort())
+    expect(settingsAt('nao-existe')).toEqual([])
   })
 
   it('the five current pieces are unlocked in the first company', () => {

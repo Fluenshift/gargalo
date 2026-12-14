@@ -1,7 +1,7 @@
 // Career mode: companies are chapters, each with levels, a boss and the pieces it unlocks.
 
 import { LEVELS, STARTUP_LEGACY } from './levels'
-import type { Architecture, Kind, Level } from './sim/model'
+import type { Architecture, Kind, Level, Setting } from './sim/model'
 
 export interface Company {
   id: string
@@ -50,6 +50,7 @@ export const COMPANIES: Company[] = [
       level('replica-parada'),
       level('catalogo-sem-paginacao'),
       level('bot-de-precos'),
+      level('promocao-relampago'),
       level('pagamento-instavel'),
       level('servidor-velho'),
     ],
@@ -62,7 +63,15 @@ export const COMPANIES: Company[] = [
     id: 'fintech',
     name: 'Fintech global',
     budget: 'Uma fintech com clientes em três continentes. Dinheiro não pode sumir nem sair duas vezes, e a conta de nuvem já é grande.',
-    levels: [level('transferencia-duplicada'), level('livro-razao'), level('sql-espalhado'), level('extrato-lento'), level('clientes-na-europa')],
+    levels: [
+      level('transferencia-duplicada'),
+      level('deploy-de-sexta'),
+      level('livro-razao'),
+      level('sql-espalhado'),
+      level('fila-envenenada'),
+      level('extrato-lento'),
+      level('clientes-na-europa'),
+    ],
     boss: level('fechamento-do-mes'),
     unlocks: ['shard', 'dns'],
     // A team that grew from a startup like yours.
@@ -72,7 +81,13 @@ export const COMPANIES: Company[] = [
     id: 'streaming',
     name: 'Streaming de vídeo',
     budget: 'Uma plataforma de vídeo com milhões de assinantes. Vídeo é arquivo pesado, e uma estreia põe o país inteiro no mesmo episódio.',
-    levels: [level('upload-trava-servidor'), level('um-upload-cinco-tarefas'), level('busca-nao-acha'), level('legendas-automaticas')],
+    levels: [
+      level('upload-trava-servidor'),
+      level('um-upload-cinco-tarefas'),
+      level('curtida-em-dobro'),
+      level('busca-nao-acha'),
+      level('legendas-automaticas'),
+    ],
     boss: level('estreia-de-serie'),
     unlocks: ['storage', 'topic', 'search', 'files', 'function'],
     // A video site that started as a plain web app.
@@ -162,6 +177,19 @@ export function piecePhases(kind: Kind, companies: Company[] = COMPANIES): { sta
     const uses = !!level.start?.nodes.some((n) => n.kind === kind) || level.failures.some((f) => f.kind === kind) || !!level.tweaks?.[kind]
     return unlocks || uses ? [{ stage, unlocks }] : []
   })
+}
+
+/** Every setting a piece can have; free mode offers them all. */
+export const ALL_SETTINGS: Setting[] = ['weight', 'cacheTtl', 'dlq']
+
+/**
+ * Settings the player can change in this level: the ones it shows (`Level.unlocks`) and
+ * the ones every level before it in the career showed.
+ */
+export function settingsAt(levelId: string, companies: Company[] = COMPANIES): Setting[] {
+  const all = stages(companies)
+  const at = all.findIndex((s) => s.level.id === levelId)
+  return [...new Set(all.slice(0, at + 1).flatMap((s) => s.level.unlocks ?? []))]
 }
 
 /** What is on the drawing when a level opens with no saved design. Always has the users. */

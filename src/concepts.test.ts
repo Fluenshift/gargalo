@@ -105,6 +105,10 @@ const LEVEL_CONCEPTS: Record<string, string[]> = {
   'busca-nao-acha': ['search', 'consistencia-eventual'],
   'legendas-automaticas': ['function', 'files', 'partida-a-frio', 'armazenamento-de-objetos'],
   'estreia-de-serie': ['origem', 'storage', 'search'],
+  'promocao-relampago': ['avalanche-de-cache', 'jitter', 'ttl', 'cache'],
+  'deploy-de-sexta': ['canario', 'rollback', 'lb'],
+  'fila-envenenada': ['mensagem-envenenada', 'fila-morta', 'queue'],
+  'curtida-em-dobro': ['consumidor-idempotente', 'fila-morta', 'idempotencia'],
 }
 
 describe('level concepts', () => {

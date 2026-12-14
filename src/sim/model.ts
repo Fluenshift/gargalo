@@ -50,7 +50,15 @@ export interface RouteTarget {
   id: string
   kind: Kind
   down: boolean
+  /** Its weight with a balancing piece: 0 takes it out of the rotation. */
+  weight: number
 }
+
+/**
+ * Settings the player meets in some level and keeps from then on: the weight of each
+ * target behind a balancer, a cache's TTL and jitter, a queue's dead-letter queue.
+ */
+export type Setting = 'weight' | 'cacheTtl' | 'dlq'
 
 export interface Spec {
   label: string
@@ -141,6 +149,8 @@ export interface Spec {
   costPerMillion?: number
   /** What a request pays when it lands on an instance that was not warm (a function's cold start), in ms. */
   coldStartMs?: number
+  /** Settings of `Setting` this piece takes, once the career has shown them. */
+  settings?: Setting[]
 }
 
 /** How long resolvers keep a DNS answer, in seconds. */
@@ -148,7 +158,46 @@ export type Ttl = 300 | 60 | 5
 export const TTLS: Ttl[] = [300, 60, 5]
 export const DEFAULT_TTL: Ttl = 60
 
+/**
+ * How much of a balancer's traffic a target gets against its siblings, like the `weight` of
+ * NGINX or HAProxy: 1 beside targets at 10 is a canary (one share in eleven per sibling),
+ * 5 the half step of a gradual rollout, 0 takes the target out of the rotation without removing it.
+ */
+export type Weight = 10 | 5 | 1 | 0
+export const WEIGHTS: Weight[] = [10, 5, 1, 0]
+export const DEFAULT_WEIGHT: Weight = 10
+
+/**
+ * How long a cache keeps a key, in seconds: short enough for keys to expire during a run.
+ * 60 is the game's usual cache, with the hit rate each spec and level states.
+ */
+export type CacheTtl = 60 | 20 | 5
+export const CACHE_TTLS: CacheTtl[] = [60, 20, 5]
+export const DEFAULT_CACHE_TTL: CacheTtl = 60
+/** Seconds a key takes to come back once it expires: popular keys refill on the next read, the rest over the following seconds. */
+export const CACHE_REFILL_S = 4
+
+/**
+ * Share of a cache's usual hits it keeps with this TTL, its keys expiring at scattered times:
+ * each key misses for half the refill after it expires, so a shorter TTL leaves more missing.
+ */
+export function cacheTtlScale(ttl: CacheTtl): number {
+  const kept = (s: number) => 1 - CACHE_REFILL_S / 2 / s
+  return kept(ttl) / kept(DEFAULT_CACHE_TTL)
+}
+
+/** Attempts a queue gives a message before its dead-letter queue takes it, like the maxReceiveCount of Amazon SQS. */
+export const MAX_RECEIVES = 3
+/** A poison message holds its worker until the attempt times out: each attempt takes as long as this many plain messages. */
+export const POISON_HOLD = 10
+
 export interface StepContext {
+  /** The second being simulated. */
+  t: number
+  /** The piece itself, with the settings the player picked. */
+  node: ArchNode
+  /** The level being played: what a piece's behaviour depends on (keys loaded at once, poison messages). */
+  level: Level
   /**
    * Requests per second the live targets of this node can take, summed. A target
    * that ends nothing itself (a load balancer) counts what is behind it, capped
@@ -178,6 +227,18 @@ export interface StepResult {
   staleRate?: number
   /** Share of the requests handled this second that found no warm instance and paid the cold start. */
   coldShare?: number
+  /** Share of its usual `serves` the piece ends this second: a cache whose keys just expired ends none. */
+  serveScale?: number
+  /**
+   * Writes in `load` handed over once more after an attempt that already ran them (a message
+   * redelivered after its worker crashed past the write). Unless the link carries an idempotency
+   * key, each one runs twice.
+   */
+  repeats?: number
+  /** Messages that always fail still waiting in the node: part of `backlog`. */
+  poison?: number
+  /** Messages moved to the dead-letter queue so far. */
+  deadLetters?: number
 }
 
 /** Requests per second one client may send before a per-client limit refuses the rest. */
@@ -196,6 +257,71 @@ function perClientLimit(arriving: ClassLoad): { load: ClassLoad; refused: ClassL
 const QUEUE_CAPACITY = 10_000
 /** Messages a queue holds before it starts refusing new ones. */
 export const QUEUE_MAX_BACKLOG = 20_000
+
+/**
+ * A queue hands its workers what they can take, oldest first. A share of the messages may be
+ * poison (the level's `poison`): every attempt fails and holds the worker as long as `POISON_HOLD`
+ * plain messages. A blind retry puts the message right back at the front, so poison takes its
+ * attempts before anything else: without a dead-letter queue it comes back forever, piles up and
+ * stalls the plain messages behind it; with one, it leaves after `MAX_RECEIVES` attempts. When the
+ * worker crashes past the write, each attempt writes again: from the second attempt on, a repeat.
+ */
+const queueStep: Spec['step'] = (arriving, state, { downstreamCapacity, node, level }) => {
+  const drain = Math.min(downstreamCapacity, QUEUE_CAPACITY)
+  const poisonShare = level.poison?.share ?? 0
+  const plain = (state?.backlog ?? 0) + arriving.write * (1 - poisonShare)
+  // Poison messages by the attempts they already failed: tries[k] failed k times.
+  const tries = Array.from({ length: MAX_RECEIVES }, (_, k) => state?.[`try${k}`] ?? 0)
+  tries[0] += arriving.write * poisonShare
+  const poisonWaiting = tries.reduce((sum, n) => sum + n, 0)
+  // Poison goes first; when the workers cannot try it all, each message gets its turn in proportion.
+  const turn = poisonWaiting === 0 ? 1 : Math.min(1, drain / (POISON_HOLD * poisonWaiting))
+  const tried = tries.map((n) => n * turn)
+  const attempts = tried.reduce((sum, n) => sum + n, 0)
+  // Whatever the poison leaves; none at all once it takes every turn.
+  const spare = turn < 1 ? 0 : Math.max(0, drain - POISON_HOLD * attempts)
+  const out = Math.min(plain, spare)
+  let deadLetters = state?.deadLetters ?? 0
+  const back = tries.map((n, k) => n - tried[k])
+  for (const [k, n] of tried.entries()) {
+    if (k + 1 < MAX_RECEIVES) back[k + 1] += n
+    else if (node.dlq) deadLetters += n
+    else back[k] += n
+  }
+  const plainLeft = plain - out
+  const poisonLeft = back.reduce((sum, n) => sum + n, 0)
+  const waiting = plainLeft + poisonLeft
+  const dropped = Math.max(0, waiting - QUEUE_MAX_BACKLOG)
+  // A full queue refuses new messages, plain and poison alike: each kind loses its share.
+  const left = poisonLeft === 0 ? plainLeft - dropped : plainLeft - (dropped * plainLeft) / waiting
+  const poison = poisonLeft === 0 ? back : back.map((n) => n - (dropped * n) / waiting)
+  const backlog = left + poison.reduce((sum, n) => sum + n, 0)
+  const pastWrite = level.poison?.afterWrite ?? false
+  return {
+    load: { ...arriving, write: out + (pastWrite ? attempts : 0) },
+    state: { backlog: left, deadLetters, ...Object.fromEntries(poison.map((n, k) => [`try${k}`, n])) },
+    dropped: { ...zeroLoad(), write: dropped },
+    backlog,
+    waitMs: backlog === 0 ? 0 : spare > 0 ? (backlog / spare) * 1000 : Infinity,
+    ...(level.poison || node.dlq ? { poison: poison.reduce((sum, n) => sum + n, 0), deadLetters, repeats: pastWrite ? attempts - tried[0] : 0 } : {}),
+  }
+}
+
+/**
+ * A cache's keys expire after its TTL and come back over `CACHE_REFILL_S` seconds, as reads
+ * refill them. Keys cached at scattered times expire a few at a time (`cacheTtlScale`). When the
+ * level loaded them all at once (`cacheFilledAt`), they also expire in one same second: the hits
+ * drop to none and ramp back, and every miss goes on to the database. Jitter spreads each key's
+ * TTL, so they expire at scattered times again.
+ */
+const cacheStep: Spec['step'] = (arriving, _state, { t, node, level }) => {
+  const ttl = node.cacheTtl ?? DEFAULT_CACHE_TTL
+  const age = level.cacheFilledAt === undefined ? -1 : t - level.cacheFilledAt
+  if (age < 0 || node.jitter) return { load: arriving, state: {}, serveScale: cacheTtlScale(ttl) }
+  // Every key went in together: all of them hit until the TTL, then they expire together, again and again.
+  if (age < ttl) return { load: arriving, state: {}, serveScale: 1 }
+  return { load: arriving, state: {}, serveScale: Math.min(1, (age % ttl) / CACHE_REFILL_S) }
+}
 
 const REPLICA_CAPACITY = 1000
 /** Replication delay of an idle replica: shipping the change over the network. */
@@ -376,7 +502,7 @@ export const SPECS: Record<Kind, Spec> = {
     targets: ['server', 'function'],
     maxOut: 16,
     description: 'Porta única da API: autentica, aplica limite por cliente e divide entre servidores saudáveis.',
-    route: (targets) => targets.filter((t) => !t.down),
+    route: (targets) => targets.filter((t) => !t.down && t.weight > 0),
     step: (arriving) => ({ ...perClientLimit(arriving), state: {} }),
   },
   lb: {
@@ -389,8 +515,8 @@ export const SPECS: Record<Kind, Spec> = {
     serves: {},
     targets: ['server', 'function'],
     maxOut: 16,
-    description: 'Divide o tráfego igualmente entre servidores saudáveis (health check).',
-    route: (targets) => targets.filter((t) => !t.down),
+    description: 'Divide o tráfego entre servidores saudáveis (health check): igual para todos, ou pelo peso de cada um.',
+    route: (targets) => targets.filter((t) => !t.down && t.weight > 0),
   },
   server: {
     label: 'Servidor',
@@ -403,6 +529,7 @@ export const SPECS: Record<Kind, Spec> = {
     maxOut: 5,
     description: 'Roda a aplicação. Responde estáticos; leituras e escritas vão adiante.',
     route: filesFirst,
+    settings: ['weight'],
   },
   cache: {
     label: 'Cache',
@@ -412,8 +539,10 @@ export const SPECS: Record<Kind, Spec> = {
     serves: { read: 0.85, bot: 0.85 },
     targets: ['db', 'shard', 'replica'],
     maxOut: 4,
-    description: '85% das leituras acertam o cache. Escritas e misses vão ao banco.',
+    description: '85% das leituras acertam o cache. Escritas e misses vão ao banco. Cada chave vence pelo TTL e volta na próxima leitura.',
     route: splitByClass,
+    step: cacheStep,
+    settings: ['cacheTtl'],
   },
   db: {
     label: 'Banco de dados',
@@ -440,20 +569,8 @@ export const SPECS: Record<Kind, Spec> = {
     acknowledges: ['write'],
     // Consumers pull: a crashed worker simply stops taking messages.
     route: (targets) => targets.filter((t) => !t.down),
-    step: (arriving, state, { downstreamCapacity }) => {
-      const drain = Math.min(downstreamCapacity, QUEUE_CAPACITY)
-      const total = (state?.backlog ?? 0) + arriving.write
-      const out = Math.min(total, drain)
-      const dropped = Math.max(0, total - out - QUEUE_MAX_BACKLOG)
-      const backlog = total - out - dropped
-      return {
-        load: { ...arriving, write: out },
-        state: { backlog },
-        dropped: { ...zeroLoad(), write: dropped },
-        backlog,
-        waitMs: backlog === 0 ? 0 : drain > 0 ? (backlog / drain) * 1000 : Infinity,
-      }
-    },
+    step: queueStep,
+    settings: ['dlq'],
   },
   worker: {
     label: 'Worker',
@@ -562,6 +679,7 @@ export const SPECS: Record<Kind, Spec> = {
       'Roda o código por requisição (como o Lambda): sobe cópias sozinha até 10.000 req/s e cobra só o que roda, $0,15 por milhão. Quem chega num pico paga a partida a frio, 300 ms, e nada fica no disco dela entre uma chamada e outra.',
     route: filesFirst,
     step: coldStart,
+    settings: ['weight'],
   },
 }
 
@@ -577,6 +695,14 @@ export interface ArchNode {
   balance?: Balance
   /** How long resolvers keep this piece's answers, for a piece with a TTL; the default when absent. */
   ttl?: Ttl
+  /** Its share of a balancer's traffic against the other targets; `DEFAULT_WEIGHT` when absent. */
+  weight?: Weight
+  /** How long a cache keeps each key; `DEFAULT_CACHE_TTL` when absent. */
+  cacheTtl?: CacheTtl
+  /** A cache adds a random spread to each key's TTL, so keys loaded together do not expire together. */
+  jitter?: boolean
+  /** A queue moves a message that failed `MAX_RECEIVES` times to a dead-letter queue instead of retrying it forever. */
+  dlq?: boolean
 }
 
 export interface ArchEdge {
@@ -695,9 +821,22 @@ export interface Level {
   tweaks?: Partial<Record<Kind, Partial<Pick<Spec, 'serves' | 'capacity' | 'flaky'>>>>
   /**
    * Pieces of the starting drawing that differ from their kind, by id: an old server that
-   * takes half. By id, not by order, so deleting it takes the difference away with it.
+   * takes half, a server running a new version with a bug. By id, not by order, so deleting
+   * it takes the difference away with it. `tag` names the difference on the piece.
    */
-  nodeTweaks?: { id: string; capacity: number }[]
+  nodeTweaks?: { id: string; capacity?: number; flaky?: number; tag?: string }[]
+  /**
+   * Second at which every key of the caches was loaded at once (negative: before the run starts).
+   * They then expire together, unless jitter spreads them. Without it, keys were cached at scattered times.
+   */
+  cacheFilledAt?: number
+  /**
+   * Share of the messages put in a queue that always fail at the worker (a malformed order).
+   * `afterWrite`: the worker crashes after writing, so every new attempt writes again.
+   */
+  poison?: { share: number; afterWrite?: boolean }
+  /** Settings this level shows the player, kept from here on in the career. */
+  unlocks?: Setting[]
   failures: Failure[]
   /** A whole region going dark: every piece running there is down. */
   regionOutages?: { region: Region; from: number; to: number }[]
@@ -924,6 +1063,14 @@ export function balanceOf(node: ArchNode, level: Pick<Level, 'code'> | undefined
 export function instanceCapacity(level: Pick<Level, 'nodeTweaks'>, node: ArchNode, pieces: Record<string, Spec> = SPECS): number {
   return level.nodeTweaks?.find((tw) => tw.id === node.id)?.capacity ?? pieces[node.kind].capacity
 }
+
+/** Share of the calls one instance fails at random: its kind's, unless the level says this one differs (a new version with a bug). */
+export function instanceFlaky(level: Pick<Level, 'nodeTweaks'>, node: ArchNode, pieces: Record<string, Spec> = SPECS): number {
+  return level.nodeTweaks?.find((tw) => tw.id === node.id)?.flaky ?? pieces[node.kind].flaky ?? 0
+}
+
+/** What the level says sets this piece apart from its kind ("versão nova"), if anything. */
+export const instanceTag = (level: Pick<Level, 'nodeTweaks'>, nodeId: string): string | undefined => level.nodeTweaks?.find((tw) => tw.id === nodeId)?.tag
 
 /** The links of a design that its code does not forbid. */
 export function openEdges(arch: Architecture, level: Pick<Level, 'code'> | undefined): ArchEdge[] {

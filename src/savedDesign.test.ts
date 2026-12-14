@@ -37,6 +37,21 @@ describe('parseDesign', () => {
     expect(read(dns(5, 'lb'))).toBeUndefined()
   })
 
+  it('keeps weights, cache TTL, jitter and the dead-letter queue only on the kinds that take them', () => {
+    const piece = (kind: string, data: object) => ({ ...node('p', kind), data: { kind, ...data } })
+    const read = (n: unknown) => parseDesign(JSON.stringify({ ...valid, nodes: [...valid.nodes, n] }))?.nodes[2].data
+    expect(read(piece('server', { weight: 1 }))).toEqual({ kind: 'server', weight: 1 })
+    expect(read(piece('function', { weight: 0 }))).toEqual({ kind: 'function', weight: 0 })
+    expect(read(piece('server', { weight: 10 }))).toEqual({ kind: 'server' })
+    expect(read(piece('server', { weight: 3 }))).toEqual({ kind: 'server' })
+    expect(read(piece('cache', { weight: 1 }))).toEqual({ kind: 'cache' })
+    expect(read(piece('cache', { cacheTtl: 5, jitter: true }))).toEqual({ kind: 'cache', cacheTtl: 5, jitter: true })
+    expect(read(piece('cache', { cacheTtl: 60, jitter: 'yes' }))).toEqual({ kind: 'cache' })
+    expect(read(piece('db', { cacheTtl: 5, jitter: true }))).toEqual({ kind: 'db' })
+    expect(read(piece('queue', { dlq: true }))).toEqual({ kind: 'queue', dlq: true })
+    expect(read(piece('worker', { dlq: true }))).toEqual({ kind: 'worker' })
+  })
+
   it('keeps a link policy and drops values out of range', () => {
     const edges = [
       { id: 'a', source: 'client', target: 'server', data: { retries: 2, backoff: true, breaker: true, idempotent: true } },

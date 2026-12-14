@@ -149,6 +149,23 @@ function withPayment(link: Omit<ArchEdge, 'source' | 'target'>): Architecture {
   }
 }
 
+/** The legacy drawing with every server writing to a queue that `workers` workers drain into the database. */
+function withQueue(workers: number): Architecture {
+  const servers = STARTUP_LEGACY.nodes.filter((n) => n.kind === 'server')
+  const ids = Array.from({ length: workers }, (_, i) => `worker-${i + 1}`)
+  return {
+    nodes: [...STARTUP_LEGACY.nodes, { id: 'queue', kind: 'queue' }, ...ids.map((id) => ({ id, kind: 'worker' as const }))],
+    edges: [
+      ...STARTUP_LEGACY.edges,
+      ...servers.map((n) => ({ source: n.id, target: 'queue' })),
+      ...ids.flatMap((id) => [
+        { source: 'queue', target: id },
+        { source: id, target: 'db' },
+      ]),
+    ],
+  }
+}
+
 /** A catalog so large that few products are looked at twice: the cache rarely hits. */
 const LONG_TAIL_CATALOG: Level['tweaks'] = { cache: { serves: { read: 0.3, bot: 0.3 } } }
 
@@ -245,6 +262,42 @@ export const ECOMMERCE_LEVELS: Level[] = [
     goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 450 },
   },
   {
+    id: 'promocao-relampago',
+    title: 'Promoção relâmpago',
+    briefing:
+      'À meia-noite começa a promoção relâmpago: aos 20s o tráfego triplica para 3.000 req/s, 70% leituras do catálogo, e volta aos 50s. O catálogo inteiro foi carregado no cache de uma vez, 30 s antes de a rodada começar, com o TTL padrão de 60 s. O banco aguenta 1.000 req/s e cai com mais que o dobro. A partir desta fase, o cache deixa escolher o TTL e ligar o jitter. A loja paga até $650 por mês.',
+    durationS: 60,
+    mix: { static: 0.2, read: 0.7, write: 0.1 },
+    traffic: [
+      { from: 0, rps: 1000 },
+      { from: 20, rps: 3000 },
+      { from: 50, rps: 1000 },
+    ],
+    failures: [],
+    cacheFilledAt: -30,
+    unlocks: ['cacheTtl'],
+    goals: { minAvailability: 0.99, maxP99Ms: 400, maxCost: 650 },
+    start: {
+      nodes: [
+        { id: 'client', kind: 'client' },
+        { id: 'cdn', kind: 'cdn' },
+        { id: 'lb', kind: 'lb' },
+        ...EIGHT_SERVERS.map((id) => ({ id, kind: 'server' as const })),
+        { id: 'cache', kind: 'cache' },
+        { id: 'db', kind: 'db' },
+      ],
+      edges: [
+        { source: 'client', target: 'cdn' },
+        { source: 'cdn', target: 'lb' },
+        ...EIGHT_SERVERS.flatMap((s) => [
+          { source: 'lb', target: s },
+          { source: s, target: 'cache' },
+        ]),
+        { source: 'cache', target: 'db' },
+      ],
+    },
+  },
+  {
     id: 'pagamento-instavel',
     title: 'Pagamento instável',
     briefing:
@@ -334,6 +387,24 @@ export const FINTECH_LEVELS: Level[] = [
     start: withPayment({ retries: 2 }),
   },
   {
+    id: 'deploy-de-sexta',
+    title: 'Deploy de sexta',
+    briefing:
+      'Sexta, 17h. A versão 2 do app passou nos testes e já roda num servidor novo, ao lado dos quatro da versão atual, e o load balancer divide igual entre os cinco. A partir desta fase, cada servidor tem um peso, que decide a parte dele no balanceador. São 1.500 req/s, e a fintech aceita perder no máximo 1% delas. Orçamento de $500.',
+    durationS: 60,
+    mix: { static: 0.3, read: 0.5, write: 0.2 },
+    traffic: [{ from: 0, rps: 1500 }],
+    failures: [],
+    nodeTweaks: [{ id: 'server-v2', flaky: 0.3, tag: 'versão 2' }],
+    unlocks: ['weight'],
+    endpoints: { static: 'GET /comprovantes/:id', read: 'GET /contas/:id/saldo', write: 'POST /transferencias' },
+    goals: { minAvailability: 0.99, maxP99Ms: 400, maxCost: 500 },
+    start: {
+      nodes: [...STARTUP_LEGACY.nodes, { id: 'server-v2', kind: 'server' }],
+      edges: [...STARTUP_LEGACY.edges, { source: 'lb', target: 'server-v2' }, { source: 'server-v2', target: 'cache' }],
+    },
+  },
+  {
     id: 'livro-razao',
     title: 'Livro-razão',
     briefing:
@@ -358,6 +429,21 @@ export const FINTECH_LEVELS: Level[] = [
     failures: [],
     code: [SCATTERED_SQL],
     goals: { minAvailability: 0.99, maxP99Ms: 600, maxCost: 750 },
+  },
+  {
+    id: 'fila-envenenada',
+    title: 'Fila envenenada',
+    briefing:
+      'Toda transferência entra numa fila, e 6 workers gravam no livro-razão, 200 por segundo cada. Desde o deploy de ontem, 2% das transferências travam o worker: ele falha, devolve a mensagem para a frente da fila e tenta de novo, sem fim, e cada tentativa o segura como 10 mensagens comuns. São 1.500 req/s, 40% transferências, e a fila guarda até 20.000 mensagens. A partir desta fase, a fila tem a opção de fila morta. Orçamento de $700.',
+    durationS: 60,
+    mix: { static: 0.2, read: 0.4, write: 0.4 },
+    traffic: [{ from: 0, rps: 1500 }],
+    failures: [],
+    poison: { share: 0.02 },
+    unlocks: ['dlq'],
+    endpoints: { static: 'GET /comprovantes/:id', read: 'GET /contas/:id/saldo', write: 'POST /transferencias' },
+    goals: { minAvailability: 0.99, maxP99Ms: 500, maxCost: 700 },
+    start: withQueue(6),
   },
   {
     id: 'extrato-lento',
@@ -447,6 +533,20 @@ export const STREAMING_LEVELS: Level[] = [
     code: [CHAINED_CALLS],
     endpoints: { ...STREAMING_ROUTES, read: 'GET /videos/:id', write: 'POST /videos/:id/publicar' },
     goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 650 },
+  },
+  {
+    id: 'curtida-em-dobro',
+    title: 'Curtida em dobro',
+    briefing:
+      'Cada curtida entra numa fila, e 5 workers gravam a curtida e avisam o dono do vídeo, 200 por segundo cada. 2% das curtidas são de vídeos apagados: o worker grava a curtida, trava ao avisar o dono e devolve a mensagem para a frente da fila, e cada nova tentativa conta a curtida de novo. Cada tentativa segura o worker como 10 mensagens comuns. Nenhuma curtida pode contar duas vezes. São 2.000 req/s, 25% curtidas. Orçamento de $650.',
+    durationS: 60,
+    mix: { static: 0.5, read: 0.25, write: 0.25 },
+    traffic: [{ from: 0, rps: 2000 }],
+    failures: [],
+    poison: { share: 0.02, afterWrite: true },
+    endpoints: { ...STREAMING_ROUTES, read: 'GET /videos/:id', write: 'POST /videos/:id/curtidas' },
+    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 650, maxDuplicates: 0 },
+    start: withQueue(5),
   },
   {
     id: 'busca-nao-acha',

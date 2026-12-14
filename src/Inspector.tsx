@@ -7,10 +7,11 @@ import { KindIcon } from './KindIcon'
 import { LockIcon } from './LockIcon'
 import { levelStatus, piecePhases } from './career'
 import type { Passed } from './career'
-import { REGIONS, SPECS, TTLS, endpointsOf, priceLabel } from './sim/model'
-import type { Balance, Kind, Level, Region, Ttl } from './sim/model'
+import { CACHE_TTLS, MAX_RECEIVES, REGIONS, SPECS, TTLS, WEIGHTS, endpointsOf, priceLabel } from './sim/model'
+import type { Balance, CacheTtl, Kind, Level, Region, Ttl, Weight } from './sim/model'
 
 const fmt = (n: number) => n.toLocaleString('pt-BR')
+const pct = (n: number) => `${(Math.round(n * 1000) / 10).toLocaleString('pt-BR')}%`
 
 const BALANCES: { id: Balance; label: string; hint: string }[] = [
   { id: 'round-robin', label: 'Round robin', hint: 'Um de cada vez, na ordem: todos recebem a mesma parte.' },
@@ -34,6 +35,10 @@ export function Inspector({
   onOpenCode,
   balance,
   ttl,
+  weight,
+  cache,
+  dlq,
+  tag,
   capacity,
   code,
   links,
@@ -57,6 +62,20 @@ export function Inspector({
   balance?: { value: Balance; forced: boolean; editable: boolean; onChange: (b: Balance) => void }
   /** How long resolvers keep this DNS's answers: shorter fails over sooner and costs more. */
   ttl?: { value: Ttl; editable: boolean; onChange: (ttl: Ttl) => void }
+  /** This server's weight with its balancer, and the share of the traffic that gives it. */
+  weight?: { value: Weight; share: number; editable: boolean; onChange: (w: Weight) => void }
+  /** This cache's TTL and jitter, and the share of reads that hit with that TTL. */
+  cache?: {
+    ttl: CacheTtl
+    jitter: boolean
+    hitRate: number
+    editable: boolean
+    onChange: (change: { cacheTtl?: CacheTtl; jitter?: boolean }) => void
+  }
+  /** Whether this queue moves a message that keeps failing to a dead-letter queue. */
+  dlq?: { value: boolean; editable: boolean; onChange: (on: boolean) => void }
+  /** What the level says sets this very piece apart ("versão 2"). */
+  tag?: string
   /** What this very piece handles, when the level makes it differ from its kind. */
   capacity?: number
   /** The code this server runs, written from its links. */
@@ -139,7 +158,7 @@ export function Inspector({
               ? 'Origem do tráfego'
               : spec.external
                 ? `${fmt(shownCapacity)} req/s, ${spec.baseLatencyMs} ms, de outra empresa`
-                : `${fmt(shownCapacity)} req/s, ${spec.baseLatencyMs} ms, ${priceLabel(spec, ttl ? spec.ttlCost?.[ttl.value] : spec.cost)}${shownCapacity !== spec.capacity ? ' · máquina antiga' : ''}`}
+                : `${fmt(shownCapacity)} req/s, ${spec.baseLatencyMs} ms, ${priceLabel(spec, ttl ? spec.ttlCost?.[ttl.value] : spec.cost)}${shownCapacity !== spec.capacity ? ' · máquina antiga' : ''}${tag ? ` · ${tag}` : ''}`}
           </p>
           {/* Stays mounted, hidden, while the ficha shows: closing it gives the focus back to this very button. */}
           {onOpenSheet && (
@@ -201,6 +220,62 @@ export function Inspector({
               <p className="inspector__note">{BALANCES.find((b) => b.id === balance.value)?.hint}</p>
             </>
           )}
+        </section>
+      )}
+
+      {weight && (
+        <section>
+          <h3 id={`${titleId}-weight`}>Peso no balanceador</h3>
+          <div className="segmented" role="group" aria-labelledby={`${titleId}-weight`}>
+            {WEIGHTS.map((w) => (
+              <button key={w} type="button" aria-pressed={weight.value === w} disabled={!weight.editable} onClick={() => weight.onChange(w)}>
+                {w}
+              </button>
+            ))}
+          </div>
+          <p className="inspector__note">
+            {rich(
+              `Recebe ${pct(weight.share)} do que o balanceador divide. Peso 1 ao lado de servidores com 10 é um canário: uma fatia pequena do tráfego. Peso 0 tira o servidor da roda sem apagá-lo, como num rollback.`,
+            )}
+          </p>
+        </section>
+      )}
+
+      {cache && (
+        <section>
+          <h3 id={`${titleId}-cache-ttl`}>TTL das chaves</h3>
+          <div className="segmented" role="group" aria-labelledby={`${titleId}-cache-ttl`}>
+            {CACHE_TTLS.map((t) => (
+              <button key={t} type="button" aria-pressed={cache.ttl === t} disabled={!cache.editable} onClick={() => cache.onChange({ cacheTtl: t })}>
+                {t} s
+              </button>
+            ))}
+          </div>
+          <p className="inspector__note">
+            {rich(
+              `Cada chave vence ${cache.ttl} s depois de entrar e volta na próxima leitura. TTL curto deixa mais leituras sem acerto: com este, o cache acerta perto de ${pct(cache.hitRate)}.`,
+            )}
+          </p>
+          <label className="toggle">
+            <input type="checkbox" checked={cache.jitter} disabled={!cache.editable} onChange={(e) => cache.onChange({ jitter: e.target.checked })} />
+            <span>
+              <strong>Jitter no TTL</strong>
+              Sorteia um TTL um pouco diferente para cada chave, para as que entraram juntas não vencerem no mesmo segundo.
+            </span>
+          </label>
+        </section>
+      )}
+
+      {dlq && (
+        <section>
+          <h3>Mensagens que falham</h3>
+          <label className="toggle">
+            <input type="checkbox" checked={dlq.value} disabled={!dlq.editable} onChange={(e) => dlq.onChange(e.target.checked)} />
+            <span>
+              <strong>Fila morta</strong>
+              Depois de {MAX_RECEIVES} tentativas que falharam, a mensagem sai da fila e fica guardada à parte, em vez de voltar para sempre.
+            </span>
+          </label>
         </section>
       )}
 
