@@ -1,6 +1,7 @@
 // "Baixar projeto": the player's project as a Bun project that runs outside the browser (bun install, bun run test, bun start).
 // Pure: files in, files out. The zip is zip.ts; the download is the page's.
 
+import { dependencies as GAME } from '../../../package.json'
 import type { Results } from '../../score'
 import LOJA from './receptor.ts?raw'
 import { BANCO, COMPOSE, conferir, ENV_EXAMPLE, GITIGNORE, MIGRAR, SERVIDOR, SUPORTE, TSCONFIG, TSCONFIG_BUN, TSCONFIG_SRC } from './exportarFontes'
@@ -23,8 +24,9 @@ export interface ExportContext {
 /** Where the generated runtime lives; under `src/infra/` so it can't collide with the player's `src/db/` folder. */
 const INFRA = 'src/infra'
 
-/** Versions of what the stages' code imports; the game pins these same ones. */
-const VERSIONS: Record<string, string> = { hono: '4.13.19', zod: '4.6.7' }
+/** Versions of the kit's database and of what the stages' code imports: the game's own, read from its package.json, so the kit's
+ *  tests run the code the game checks with. */
+const VERSIONS: Record<string, string> = { '@electric-sql/pglite': GAME['@electric-sql/pglite'], hono: GAME.hono, zod: GAME.zod }
 
 /** Packages the player's files import (not relative, not node:). */
 export function importedPackages(files: Record<string, string>): string[] {
@@ -49,7 +51,7 @@ export const slugOf = (name: string) =>
 const sorted = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
 
 function packageJson(project: Project, slug: string): string {
-  const dependencies: Record<string, string> = { '@electric-sql/pglite': '0.5.17', hono: VERSIONS.hono, pg: '^8.23.1' }
+  const dependencies: Record<string, string> = { '@electric-sql/pglite': VERSIONS['@electric-sql/pglite'], hono: VERSIONS.hono, pg: '^8.23.1' }
   for (const p of importedPackages(project.files)) dependencies[p] ??= VERSIONS[p] ?? 'latest'
   const pkg = {
     name: slug,

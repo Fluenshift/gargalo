@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { dependencies as GAME } from '../../../package.json'
 import type { Results } from '../../score'
 import { cursoPedidos } from './cursoPedidos'
 import { cursoWebhooks } from './cursoWebhooks'
@@ -86,6 +87,8 @@ describe('exportFiles on the e-commerce reference project', () => {
     const pkg = JSON.parse(files['package.json']) as Record<string, Record<string, string>> & { name: string }
     expect(pkg.name).toBe('minha-api-de-pedidos')
     expect(Object.keys(pkg.dependencies).sort()).toEqual(['@electric-sql/pglite', 'hono', 'pg', 'zod'])
+    // The kit's tests run the same Postgres, Hono and zod the game checks with.
+    expect(pkg.dependencies).toMatchObject({ '@electric-sql/pglite': GAME['@electric-sql/pglite'], hono: GAME.hono, zod: GAME.zod })
     expect(Object.keys(pkg.devDependencies).sort()).toEqual(['@types/bun', '@types/pg', 'typescript'])
     expect(pkg.scripts).toMatchObject({ start: 'bun src/infra/servidor.ts', migrar: 'bun src/infra/migrar.ts', test: 'bun test --timeout 60000 tests/etapa' })
     expect(Object.keys(files).filter((p) => p.startsWith('vitest'))).toEqual([])
