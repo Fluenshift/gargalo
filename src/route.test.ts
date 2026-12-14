@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PATHS, followLink, navigate, oficinaPlace, pathOf, screenOf } from './route'
+import { PATHS, followLink, incidentPlace, navigate, oficinaPlace, pathOf, screenOf } from './route'
 import type { Screen } from './route'
 
 describe('followLink', () => {
@@ -43,9 +43,18 @@ describe('oficinaPlace', () => {
   })
 })
 
+describe('incidentPlace', () => {
+  it('opens the list or one incident', () => {
+    expect(screenOf('/incidentes/incidente-metade-fora', '')).toBe('incidentes')
+    expect(incidentPlace('/incidentes')).toBeUndefined()
+    expect(incidentPlace('/incidentes/')).toBeUndefined()
+    expect(incidentPlace('/incidentes/a%20b')).toBe('a b')
+  })
+})
+
 describe('screenOf', () => {
   it('maps each path to its screen and back', () => {
-    for (const s of ['fase', 'carreira', 'perfil', 'livre', 'desafio', 'oficina', 'design'] as Screen[]) expect(screenOf(pathOf(s), '')).toBe(s)
+    for (const s of ['fase', 'carreira', 'perfil', 'livre', 'desafio', 'incidentes', 'oficina', 'design'] as Screen[]) expect(screenOf(pathOf(s), '')).toBe(s)
   })
 
   it('ignores a trailing slash', () => {
@@ -109,5 +118,6 @@ describe('vercel.json', () => {
     const sources = rewrites.filter((r) => r.destination === '/index.html').map((r) => r.source)
     for (const path of Object.values(PATHS)) if (path !== '/') expect(sources, path).toContain(path)
     expect(sources, 'the projects under /oficina').toContain('/oficina/(.*)')
+    expect(sources, 'each incident under /incidentes').toContain('/incidentes/(.*)')
   })
 })

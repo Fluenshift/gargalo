@@ -93,6 +93,8 @@ export function loadResults(raw: string | null, passed: Passed): Results {
 export const OFICINA_PREFIX = 'oficina:'
 /** Results of project stages (`projeto:<course>:<stage>`) are kept the same way and count like exercises. */
 export const PROJETO_PREFIX = 'projeto:'
+/** Results of incidents (#227) are kept the same way and count like a level. */
+export const INCIDENTE_PREFIX = 'incidente:'
 
 /** XP from every level and Oficina exercise passed: a base per level (more for a boss) and a bonus per star. */
 export function totalXp(results: Results, companies: Company[] = COMPANIES): number {
@@ -100,7 +102,12 @@ export function totalXp(results: Results, companies: Company[] = COMPANIES): num
     const r = results[s.level.id]
     return r ? sum + (s.isBoss ? XP_PER_BOSS : XP_PER_LEVEL) + XP_PER_STAR * r.stars : sum
   }, 0)
-  return career + oficinaXp(results)
+  return career + oficinaXp(results) + incidentXp(results)
+}
+
+/** XP from the incidents solved: a base per incident and a bonus per star, like a level. */
+export function incidentXp(results: Results): number {
+  return Object.entries(results).reduce((sum, [id, r]) => (id.startsWith(INCIDENTE_PREFIX) ? sum + XP_PER_LEVEL + XP_PER_STAR * r.stars : sum), 0)
 }
 
 /** XP from the Oficina exercises and project stages alone: a base per exercise or stage and a bonus per star, like a level. */

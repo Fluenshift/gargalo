@@ -15,7 +15,7 @@ import type {
 import '@xyflow/react/dist/style.css'
 import './App.css'
 import { TopBar } from './TopBar'
-import { navigate, pathOf, screenOf } from './route'
+import { incidentPlace, navigate, pathOf, screenOf } from './route'
 import type { Screen } from './route'
 import { LockIcon } from './LockIcon'
 import { ContextMenu } from './ContextMenu'
@@ -28,6 +28,7 @@ import type { Editor } from './editorContext'
 import { CodePanel } from './CodePanel'
 import { serverCode } from './serverCode'
 import { Inspector } from './Inspector'
+import { IncidentPanel } from './IncidentPanel'
 import { ALTERNATIVES } from './alternatives'
 import { KindIcon } from './KindIcon'
 import {
@@ -66,7 +67,9 @@ import {
 import type { FreeSystem, SavedDesign } from './freeMode'
 import { Stars } from './Stars'
 import { GoalRow } from './GoalRow'
-import { FAST_SHARE, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, xpGain } from './score'
+import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, xpGain } from './score'
+import { FRESH_INCIDENT, HINTS, findIncident, diagnoses, incidentStars, incidentStateKey, loadIncidentState } from './incidents'
+import type { IncidentLevel, IncidentState } from './incidents'
 import type { LevelResult, Results } from './score'
 import { NodeCard } from './NodeCard'
 import { RegionArea } from './RegionArea'
@@ -80,7 +83,7 @@ import { LinkPanel } from './LinkPanel'
 import type { LinkPolicy } from './LinkPanel'
 import { RemovableEdge } from './RemovableEdge'
 import { Sparkline } from './Sparkline'
-import { isDown } from './sim/engine'
+import { isDown, runLevel } from './sim/engine'
 import type { FailureReason, NodeStats, RunSummary, TickResult } from './sim/engine'
 import { runInBackground } from './sim/runner'
 import { bottleneck, nodeName, timeline } from './sim/debrief'
@@ -111,12 +114,13 @@ import {
   levelPieces,
   priceLabel,
 } from './sim/model'
-import type { ArchNode, Architecture, Kind, Level, Region, Setting } from './sim/model'
+import type { ArchNode, Architecture, Incident, Kind, Level, Region, Setting } from './sim/model'
 
 // Screens away from the board load when first opened.
 const CareerMap = lazy(() => import('./CareerMap').then((m) => ({ default: m.CareerMap })))
 const FreeSystems = lazy(() => import('./FreeSystems').then((m) => ({ default: m.FreeSystems })))
 const Profile = lazy(() => import('./Profile').then((m) => ({ default: m.Profile })))
+const Incidents = lazy(() => import('./Incidents').then((m) => ({ default: m.Incidents })))
 
 const nodeTypes = { component: NodeCard, region: RegionArea }
 const DELETE_KEYS = ['Backspace', 'Delete']
@@ -227,6 +231,8 @@ interface Play {
   company?: string
   /** Makes a result worth sharing; the Result then offers to copy it. */
   share?: (stars: number, cost: number, p99Ms: number) => string
+  /** An incident (#227): the drawing is read-only until the diagnosis is right, and every run uses its seed. */
+  incident?: Incident
   /** A free-mode system: no goals to pass, nothing recorded, the drawing lives on the system. */
   free?: {
     design: SavedDesign | null
@@ -261,6 +267,18 @@ function dailyPlay(daily: Daily): Play {
     settings: [],
     sheet: daily.date.split('-').reverse().join('/'),
     share: (stars, cost, p99Ms) => shareText(daily, stars, cost, p99Ms),
+  }
+}
+
+function incidentPlay(level: IncidentLevel): Play {
+  return {
+    level,
+    start: level.start!,
+    pieces: PALETTE,
+    unlock: () => ({ unlocked: true }),
+    settings: ALL_SETTINGS,
+    sheet: 'Incidente',
+    incident: level.incident,
   }
 }
 
@@ -521,6 +539,8 @@ export default function App() {
   })
   const [dailyRecord, setDailyRecord] = useState<DailyRecord>(() => loadDaily(readStorage(DAILY_KEY)))
   const dailyRef = useRef(dailyRecord)
+  /** The incident on screen (/incidentes/<id>); undefined for the list or another screen. */
+  const [incidentId, setIncidentId] = useState(() => (screen === 'incidentes' ? incidentPlace(location.pathname) : undefined))
   /** The daily challenge being played, or null while on the career. */
   const [daily, setDaily] = useState<Daily | null>(() => (screen === 'desafio' ? dailyLevel(localDate(new Date())) : null))
   const [today, setToday] = useState(() => localDate(new Date()))
@@ -530,6 +550,7 @@ export default function App() {
       const next = screenOf(location.pathname, location.search)
       setScreen(next)
       setDaily(next === 'desafio' ? dailyLevel(today) : null)
+      setIncidentId(next === 'incidentes' ? incidentPlace(location.pathname) : undefined)
       // Back to /livre keeps the system that was open.
       setFree((f) => (next === 'livre' ? (f ?? { id: null }) : null))
       if (next === 'livre') setSystems(store.list)
@@ -617,6 +638,19 @@ export default function App() {
     return gain
   }, [])
 
+  /** Saves a solved incident's best result under its own prefix and returns the XP it added. */
+  const markIncident = useCallback((id: string, result: LevelResult) => {
+    const key = `${INCIDENTE_PREFIX}${id}`
+    const gain = xpGain(resultsRef.current, key, result)
+    const next = record(resultsRef.current, key, result)
+    if (next !== resultsRef.current) {
+      resultsRef.current = next
+      setResults(next)
+      save(RESULTS_KEY, next)
+    }
+    return gain
+  }, [])
+
   /** Saves a finished daily run, keeping the best stars of the date, and returns the XP it added. */
   const markDaily = useCallback((date: string, result: LevelResult) => {
     const before = dailyRef.current
@@ -695,6 +729,42 @@ export default function App() {
         {profile}
       </>
     )
+
+  if (screen === 'incidentes') {
+    const incident = incidentId ? findIncident(incidentId) : undefined
+    if (!incident)
+      return (
+        <>
+          {top}
+          <Suspense fallback={null}>
+            <Incidents results={results} onOpen={(id) => navigate(`${pathOf('incidentes')}/${encodeURIComponent(id)}`)} />
+          </Suspense>
+          {profile}
+        </>
+      )
+    return (
+      <div className="shell">
+        {top}
+        <ReactFlowProvider key={incident.id}>
+          {profile}
+          <Board
+            play={incidentPlay(incident)}
+            onPassed={markIncident}
+            passed={passed}
+            onPlayLevel={play}
+            where="Incidente"
+            links={
+              <span className="levels__links">
+                <button type="button" className="levels__map" onClick={() => navigate(pathOf('incidentes'))}>
+                  Todos os incidentes
+                </button>
+              </span>
+            }
+          />
+        </ReactFlowProvider>
+      </div>
+    )
+  }
 
   // The other screens are in the top bar; the title block keeps only the way back.
   const backLink = (
@@ -891,6 +961,20 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
 
   const finished = run !== null && !running
   const tick = run && shown > 0 ? run.ticks[shown - 1] : undefined
+  const { incident } = play
+  // The outage as the alert saw it: the drawing the incident opens with, at the incident's seed.
+  const outage = useMemo(() => (incident ? runLevel(play.start, level, incident.seed).ticks : null), [incident, play.start, level])
+  const [incidentState, setIncidentState] = useState<IncidentState>(() =>
+    incident ? loadIncidentState(readStorage(incidentStateKey(level.id))) : FRESH_INCIDENT,
+  )
+  const updateIncident = (next: IncidentState) => {
+    setIncidentState(next)
+    save(incidentStateKey(level.id), next)
+  }
+  /** Until the diagnosis is right, an incident's drawing is only there to be read. */
+  const diagnosed = !incident || incidentState.diagnosed
+  /** Before any run, the first hint shows each piece as the outage left it in its last second. */
+  const shownTick = tick ?? (incident && !diagnosed && incidentState.hints >= 1 ? outage?.at(-1) : undefined)
   // The design as the engine sees it. Moving or selecting pieces leaves it as it was, so it keeps its
   // identity and nothing that reads it is redone on every frame of a drag.
   const designJson = JSON.stringify({ ...toArchitecture(nodes, edges), ...(Object.keys(fixes).length ? { fixes } : {}) })
@@ -939,13 +1023,16 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
 
   const recorded = useRef<typeof run>(null)
   const [gain, setGain] = useState(0)
+  /** An incident's stars come from its hints and diagnosis, not from budget and speed. */
+  const incidentResult = incident ? incidentStars(true, incidentState) : undefined
   useEffect(() => {
     if (play.free || !finished || !run.summary.passed.all || recorded.current === run) return
     recorded.current = run
-    setGain(onPassed(level.id, resultOf(run.summary, level)))
-  }, [finished, run, onPassed, level, play.free])
+    const result = resultOf(run.summary, level)
+    setGain(onPassed(level.id, incidentResult === undefined ? result : { ...result, stars: incidentResult }))
+  }, [finished, run, onPassed, level, play.free, incidentResult])
 
-  const editable = !running && !computing
+  const editable = !running && !computing && diagnosed
   const clearRun = useCallback(() => {
     runId.current++
     setComputing(false)
@@ -1391,7 +1478,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
   }
 
   const start = () => {
-    if (play.free?.blocked || computing) return
+    if (play.free?.blocked || computing || !diagnosed) return
     setMenu(null)
     setGain(0)
     // The run takes the stage: the brief folds away and the goals open to follow it, focus staying on Rodar.
@@ -1408,7 +1495,8 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
     }
     const id = ++runId.current
     setComputing(true)
-    void runInBackground(arch, level, Date.now() & 0xffff).then((result) => {
+    // An incident judges the fix on the very traffic of the outage.
+    void runInBackground(arch, level, incident ? incident.seed : Date.now() & 0xffff).then((result) => {
       if (runId.current !== id) return
       setComputing(false)
       setRun(result)
@@ -1430,7 +1518,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
   const [cardCache] = useState(() => new WeakMap<ComponentNode, { stats?: NodeStats; level: Level; card: ComponentNode }>())
   const displayNodes = useMemo((): (ComponentNode | RegionAreaNode)[] => {
     const cards = nodes.map((n) => {
-      const stats = tick?.nodes[n.id]
+      const stats = shownTick?.nodes[n.id]
       const kept = cardCache.get(n)
       if (kept && kept.stats === stats && kept.level === level) return kept.card
       const capacity = instanceCapacity(level, { id: n.id, kind: n.data.kind })
@@ -1451,7 +1539,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
       const top = Math.min(...inside.map((n) => n.position.y)) - PAD - 12
       const right = Math.max(...inside.map((n) => n.position.x + (n.measured?.width ?? 184))) + PAD
       const bottom = Math.max(...inside.map((n) => n.position.y + (n.measured?.height ?? 90))) + PAD
-      const down = !!tick && !!level.regionOutages?.some((o) => o.region === region && tick.t >= o.from && tick.t < o.to)
+      const down = !!shownTick && !!level.regionOutages?.some((o) => o.region === region && shownTick.t >= o.from && shownTick.t < o.to)
       return [
         {
           id: `region-${region}`,
@@ -1470,7 +1558,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
       ]
     })
     return [...areas, ...cards]
-  }, [nodes, tick, multiRegion, regionChoices, level, cardCache])
+  }, [nodes, shownTick, multiRegion, regionChoices, level, cardCache])
   // The links only need each piece's name, which a drag does not change.
   const labels = useMemo(() => new Map(arch.nodes.map((n) => [n.id, SPECS[n.kind].label])), [arch])
   const displayEdges = useMemo(() => {
@@ -1481,11 +1569,11 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
       ariaLabel: `Ligação de ${labelOf(e.source)} para ${labelOf(e.target)}`,
       label: policyLabel(policyOf(e)),
     }))
-    if (!tick) return base
-    const peak = Math.max(1, ...Object.values(tick.edges))
+    if (!shownTick) return base
+    const peak = Math.max(1, ...Object.values(shownTick.edges))
     return base.map((e) => {
-      const rps = tick.edges[`${e.source}->${e.target}`] ?? 0
-      const breaker = tick.breakers[`${e.source}->${e.target}`]
+      const rps = shownTick.edges[`${e.source}->${e.target}`] ?? 0
+      const breaker = shownTick.breakers[`${e.source}->${e.target}`]
       // The dotted line already shows an open breaker; its words go to screen readers, so labels don't pile up.
       const state = breaker === 'open' ? ', circuit breaker aberto' : breaker === 'half-open' ? ', circuit breaker testando' : ''
       return {
@@ -1497,7 +1585,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
         style: { strokeWidth: 1.5 + 6 * (rps / peak), opacity: rps > 0 || breaker ? 1 : 0.35 },
       }
     })
-  }, [labels, edges, tick])
+  }, [labels, edges, shownTick])
 
   const visible = run ? run.ticks.slice(0, shown) : []
   const g = level.goals
@@ -1581,8 +1669,25 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
             </button>
             {links}
           </div>
-          <section id="brief" className="brief" aria-label="Briefing" hidden={!briefOpen}>
-            <p>{level.briefing}</p>
+          <section id="brief" className="brief" aria-label={incident ? 'Incidente' : 'Briefing'} hidden={!briefOpen}>
+            {incident && outage ? (
+              <IncidentPanel
+                incident={incident}
+                level={level}
+                start={play.start}
+                outage={outage}
+                state={incidentState}
+                selected={selected.length === 1 ? { id: selected[0].id, name: capitalize(nodeName(arch, selected[0].id)) } : undefined}
+                onHint={() => updateIncident({ ...incidentState, hints: Math.min(HINTS, incidentState.hints + 1) })}
+                onDiagnose={(pieceId, causeId) => {
+                  const right = diagnoses(incident, pieceId, causeId)
+                  updateIncident(right ? { ...incidentState, diagnosed: true } : { ...incidentState, missed: true })
+                  return right
+                }}
+              />
+            ) : (
+              <p>{level.briefing}</p>
+            )}
             <details className="help">
               <summary>Como montar</summary>
               <p>
@@ -1858,6 +1963,7 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
                     sheet={play.linkable ? play.sheet : undefined}
                     shareQuery={() => encodeShare(level.id, { nodes, edges, fixes })}
                     xpGained={gain}
+                    stars={incidentResult}
                     onSeek={(t) => {
                       setPlaying(false)
                       setShown(t + 1)
@@ -2031,10 +2137,16 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
         )}
         <div className="dock__actions">
           {/* Apart from the primary action: it wipes the design (Desfazer brings it back). */}
-          <button className="btn btn--ghost btn--small dock__reset" onClick={reset} disabled={running || computing}>
+          <button className="btn btn--ghost btn--small dock__reset" onClick={reset} disabled={running || computing || !diagnosed}>
             {play.free ? 'Recomeçar desenho' : 'Recomeçar fase'}
           </button>
-          <button className="btn btn--primary run" onClick={start} disabled={running || computing || !!play.free?.blocked} aria-busy={running || computing}>
+          <button
+            className="btn btn--primary run"
+            onClick={start}
+            disabled={running || computing || !!play.free?.blocked || !diagnosed}
+            aria-busy={running || computing}
+            title={diagnosed ? undefined : 'Faça o diagnóstico antes de mexer no desenho.'}
+          >
             {computing ? 'Simulando…' : running ? `Simulando ${shown}s de ${level.durationS}s` : run ? 'Rodar de novo' : 'Rodar simulação'}
           </button>
         </div>
@@ -2116,6 +2228,7 @@ function Result({
   sheet,
   shareQuery,
   xpGained,
+  stars: starsOverride,
   onSeek,
   onConcept,
   next,
@@ -2134,6 +2247,8 @@ function Result({
   shareQuery: () => string
   /** XP this run added to the saved result. */
   xpGained: number
+  /** Stars of a passing run when something else decides them (an incident's hints and diagnosis). */
+  stars?: number
   /** Shows the given second on the canvas. */
   onSeek: (t: number) => void
   onConcept: (kind: Kind, opener: HTMLElement) => void
@@ -2146,11 +2261,11 @@ function Result({
   const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
   const [shareNote, setShareNote] = useState<string | null>(null)
   const won = summary.passed.all && !free
-  const stars = won ? resultOf(summary, level).stars : 0
+  const stars = won ? (starsOverride ?? resultOf(summary, level).stars) : 0
   const gaps = starGaps(summary, level)
   return (
     <section className={`result ${free ? 'result--free' : won ? 'result--pass' : 'result--fail'}`}>
-      <h2>{verdictOf(free, won)}</h2>
+      <h2>{starsOverride !== undefined && won ? 'Incidente resolvido. A correção cumpre todas as metas.' : verdictOf(free, won)}</h2>
       {won && (
         <div className="stars-line">
           <Stars count={stars} />
@@ -2228,12 +2343,12 @@ function Result({
             </p>
           )}
           {copied === 'fail' && <p className="hint">Não deu para copiar. Seu navegador bloqueou a área de transferência.</p>}
-          {!gaps.thrifty.earned && (
+          {starsOverride === undefined && !gaps.thrifty.earned && (
             <p className="hint">
               Gaste até {THRIFTY_PCT}% do orçamento ({money(gaps.thrifty.limit)}) para ganhar mais uma estrela.
             </p>
           )}
-          {!gaps.fast.earned && (
+          {starsOverride === undefined && !gaps.fast.earned && (
             <p className="hint">
               Deixe o p99 até {FAST_PCT}% da meta ({ms(gaps.fast.limit)}) para ganhar mais uma estrela.
             </p>

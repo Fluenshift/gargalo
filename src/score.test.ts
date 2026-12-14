@@ -6,6 +6,7 @@ import {
   XP_PER_LEVEL,
   XP_PER_STAR,
   achievements,
+  incidentXp,
   loadResults,
   oficinaXp,
   rankFor,
@@ -120,5 +121,13 @@ describe('starGaps and xpGain', () => {
     expect(xpGain({}, id, result(2))).toBe(XP_PER_LEVEL + 2 * XP_PER_STAR)
     expect(xpGain({ [id]: result(2) }, id, result(3))).toBe(XP_PER_STAR)
     expect(xpGain({ [id]: result(3) }, id, result(1))).toBe(0)
+  })
+})
+
+describe('incident XP', () => {
+  it('counts each solved incident like a level, apart from the career and the Oficina', () => {
+    const results = { 'incidente:a': result(2), 'incidente:b': result(1), 'oficina:x': result(3) }
+    expect(incidentXp(results)).toBe(2 * XP_PER_LEVEL + 3 * XP_PER_STAR)
+    expect(totalXp(results)).toBe(oficinaXp(results) + incidentXp(results))
   })
 })

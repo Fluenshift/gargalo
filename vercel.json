@@ -17,7 +17,9 @@
     { "source": "/carreira", "destination": "/index.html" },
     { "source": "/perfil", "destination": "/index.html" },
     { "source": "/livre", "destination": "/index.html" },
-    { "source": "/desafio", "destination": "/index.html" }
+    { "source": "/desafio", "destination": "/index.html" },
+    { "source": "/incidentes", "destination": "/index.html" },
+    { "source": "/incidentes/(.*)", "destination": "/index.html" }
   ],
   "headers": [
     {

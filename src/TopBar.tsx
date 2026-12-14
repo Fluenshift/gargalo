@@ -33,6 +33,7 @@ export function TopBar({ screen }: { screen: Screen }) {
     ['carreira', 'Carreira'],
     ['livre', 'Modo livre'],
     ['desafio', `Desafio do dia #${dayNumber(today)}`],
+    ['incidentes', 'Incidentes'],
     ['oficina', 'Oficina'],
     ['perfil', 'Perfil'],
   ]

@@ -1785,6 +1785,21 @@ describe('streaming levels across seeds', () => {
   }
 })
 
+describe('failures by id', () => {
+  it('take out that very piece, and deleting it takes the failure away', () => {
+    const level: Level = { ...steady, failures: [{ kind: 'server', index: 0, id: 'server#1', from: 0, to: 10 }] }
+    const a = fanOut(3, 'db', [['client', 'lb']])
+    const tick = simulateTick(a, level, 0, mulberry32(1))
+    expect(tick.nodes['server#1'].down).toBe(true)
+    expect(tick.nodes['server#0'].down).toBe(false)
+    const without: Architecture = {
+      nodes: a.nodes.filter((n) => n.id !== 'server#1'),
+      edges: a.edges.filter((e) => e.source !== 'server#1' && e.target !== 'server#1'),
+    }
+    expect(Object.values(simulateTick(without, level, 0, mulberry32(1)).nodes).some((n) => n.down)).toBe(false)
+  })
+})
+
 describe('weights on a balancer', () => {
   const level: Level = { ...steady, traffic: [{ from: 0, rps: 330 }] }
   /** Two servers behind a load balancer, some of them with their own weight. */

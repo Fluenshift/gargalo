@@ -211,6 +211,7 @@ export function isDown(arch: Architecture, level: Level, node: ArchNode, t: numb
   if (regional && level.regionOutages?.some((o) => o.region === region && t >= o.from && t < o.to)) return true
   return level.failures.some((f) => {
     if (f.kind !== node.kind || t < f.from || t >= f.to) return false
+    if (f.id !== undefined) return f.id === node.id
     const sameKind = arch.nodes.filter((n) => n.kind === f.kind)
     return sameKind[f.index]?.id === node.id
   })
@@ -350,7 +351,7 @@ function graphOf(arch: Architecture, level: Level, pieces: Record<string, Spec>)
     serves: new Map(arch.nodes.map((n) => [n.id, perClass((c) => servesOf(n, c))])),
     weight: new Map(arch.nodes.map((n) => [n.id, perClass((c) => workOf(n, c).reduce((f, w) => f * w.factor, 1))])),
     extraMs: new Map(arch.nodes.map((n) => [n.id, perClass((c) => workOf(n, c).reduce((ms, w) => ms + (w.extraMs ?? 0), 0))])),
-    failures: level.failures.map((f) => ({ id: arch.nodes.filter((n) => n.kind === f.kind)[f.index]?.id, from: f.from, to: f.to })),
+    failures: level.failures.map((f) => ({ id: f.id ?? arch.nodes.filter((n) => n.kind === f.kind)[f.index]?.id, from: f.from, to: f.to })),
     flaky: new Map(arch.nodes.map((n) => [n.id, instanceFlaky(level, n, pieces)])),
   }
 }

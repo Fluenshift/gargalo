@@ -5218,3 +5218,83 @@ textarea::placeholder {
 .projetos__new #projetos-name {
   width: min(100%, 22rem);
 }
+
+/* Incident mode (#227): the alert, its charts, the hints and the diagnosis fill the brief card. */
+.incident__alert {
+  margin: 0 0 var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  border-left: 3px solid var(--hot);
+  border-radius: var(--radius-card);
+  background: var(--hot-wash);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.incident__charts {
+  display: grid;
+  gap: var(--space-12);
+  margin: var(--space-16) 0;
+}
+
+.incident__chart {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.incident__caption {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.incident h3 {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  margin: var(--space-16) 0 var(--space-6);
+}
+
+.incident section {
+  border-top: 1px solid var(--line);
+}
+
+.incident fieldset {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-12);
+  padding: 0;
+  border: 0;
+}
+
+.incident legend {
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.incident__cause {
+  display: flex;
+  gap: var(--space-8);
+  align-items: baseline;
+}
+
+.incident__log {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-12);
+  padding-left: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.incident__at {
+  font-family: var(--mono);
+  color: var(--ink-soft);
+}
+
+.incident__stars {
+  margin-top: var(--space-12);
+  font-size: var(--text-sm);
+}

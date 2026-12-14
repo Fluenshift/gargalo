@@ -4,7 +4,7 @@
 import { chromium, type Page } from 'playwright-core'
 import { preview } from 'vite'
 
-const SCREENS = ['/', '/carreira', '/livre', '/desafio', '/perfil', '/design', '/oficina']
+const SCREENS = ['/', '/carreira', '/livre', '/desafio', '/incidentes', '/perfil', '/design', '/oficina']
 const PORT = 5194
 const WAIT = { timeout: 30_000 }
 
