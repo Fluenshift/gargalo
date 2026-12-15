@@ -426,7 +426,15 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'p99',
     term: 'p99',
-    definition: '99% das requisições respondem em até esse tempo. Mostra o pior caso comum, que a média esconde.',
+    definition:
+      '99% das requisições respondem em até esse tempo. Mostra o pior caso comum, que a média esconde. Os medidores mostram o p99 de um segundo; a folha de metas, o da rodada inteira.',
+  },
+  {
+    id: 'percentil',
+    term: 'percentil',
+    forms: ['percentis', 'p50', 'p95'],
+    definition:
+      'Ordene os tempos de resposta do mais rápido ao mais lento: o p50 é o do meio (metade responde mais rápido), o p95 deixa 5% mais lentos acima dele. A média esconde a cauda; o p99 mostra os poucos lentos, que são quem desiste.',
   },
   {
     id: 'disponibilidade',
