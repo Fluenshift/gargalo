@@ -83,6 +83,8 @@ import { LinkPanel } from './LinkPanel'
 import type { LinkPolicy } from './LinkPanel'
 import { RemovableEdge } from './RemovableEdge'
 import { Sparkline } from './Sparkline'
+import { YardStrip } from './YardStrip'
+import type { YardInput } from './yard'
 import { isDown, runLevel } from './sim/engine'
 import type { FailureReason, NodeStats, RunSummary, TickResult } from './sim/engine'
 import { runInBackground } from './sim/runner'
@@ -868,6 +870,7 @@ export default function App() {
           where={`Empresa ${stage.companyIndex + 1} · ${company.name}`}
           note={streakNote}
           next={nextStage && levelStatus(nextStage.level.id, passed) !== 'locked' ? () => play(nextStage.level.id) : undefined}
+          yard={!nextStage ? 'none' : levelStatus(nextStage.level.id, passed) === 'locked' ? 'locked' : 'open'}
           focusPhases={() => {
             // Asked once, when the new board mounts: a level picked from the list gives focus back to Fases.
             const picked = focusLevel.current === stage.level.id
@@ -933,6 +936,8 @@ type BoardProps = {
   traffic?: ReactNode
   /** Opens the next phase, when there is one and it is open. */
   next?: () => void
+  /** A career phase: the yard strip of its steps, with where the next phase stands. */
+  yard?: YardInput['next']
   /** Asked on mount: whether the Fases button takes the focus (a phase was just picked from the list). */
   focusPhases?: () => boolean
   onPassed: (id: string, result: LevelResult) => number
@@ -943,7 +948,7 @@ type BoardProps = {
 }
 
 /** One level's editor and simulation. Remounted per level so each starts from its saved design. */
-function Board({ play, where, note, links, phases, traffic, next, focusPhases, onPassed, passed, onPlayLevel }: BoardProps) {
+function Board({ play, where, note, links, phases, traffic, next, yard, focusPhases, onPassed, passed, onPlayLevel }: BoardProps) {
   const { level } = play
   const { fitView } = useReactFlow()
   /** Id of a just-added node to bring into view once React Flow has measured it. */
@@ -1071,6 +1076,10 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
   const [notice, setNotice] = useState<string | null>(null)
   // Over the canvas: the brief card, the phases popover and the right panel (goals and result, or traffic).
   const [briefOpen, setBriefOpen] = useState(true)
+  // The brief counts as read once it is put away or the drawing changes, and stays read.
+  const [openedDesign] = useState(designJson)
+  const [briefRead, setBriefRead] = useState(false)
+  if (!briefRead && (!briefOpen || designJson !== openedDesign)) setBriefRead(true)
   const [firstFitOptions] = useState(firstFit)
   const [phasesOpen, setPhasesOpen] = useState(false)
   const [side, setSide] = useState<Side | null>(null)
@@ -1621,6 +1630,14 @@ function Board({ play, where, note, links, phases, traffic, next, focusPhases, o
 
   return (
     <div className="app" data-company={play.company}>
+      {yard && (
+        <YardStrip
+          input={{ briefRead, run: computing || running ? 'running' : finished ? (run.summary.passed.all ? 'passed' : 'failed') : 'none', next: yard }}
+          goals={level.goals}
+          passed={measured?.passed}
+          onNext={next}
+        />
+      )}
       <main className={`stage${sideShown || codeChallenge || inspected || selectedLink ? ' has-side' : ''}`}>
         <div className="hud">
           <div className="phase">

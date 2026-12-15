@@ -576,6 +576,203 @@ ul {
   background: var(--company);
 }
 
+/* The yard strip (#183): the phase's steps as boxes on a belt, between the top bar and the canvas.
+   Career phases only. A step's state is its badge (✓, ✗, lock) and its words for screen readers,
+   never its colour alone; yellow is the step the player is on. */
+.yard {
+  --yard-box: 40px;
+  --yard-belt: 10px;
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--space-12) var(--space-28) var(--space-8);
+  list-style: none;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.yard__step {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+}
+
+.yard__step:first-child {
+  flex: none;
+}
+
+/* The belt that brings the work to this step; still while the step is ahead. */
+.yard__step + .yard__step::before {
+  content: '';
+  flex: 1;
+  min-width: var(--space-8);
+  height: var(--yard-belt);
+  margin: calc((var(--yard-box) - var(--yard-belt)) / 2) var(--space-6) 0;
+  background: repeating-linear-gradient(90deg, var(--ink-soft) 0 1.5px, var(--line) 1.5px 8.5px);
+}
+
+.yard__step.is-todo::before,
+.yard__step.is-lock::before {
+  opacity: 0.4;
+}
+
+/* The jam: what left Rodar piles up before the goals it failed. */
+.yard__step.is-fail + .yard__step.is-fail::before {
+  background: repeating-linear-gradient(90deg, var(--hot) 0 1.5px, var(--hot-wash) 1.5px 8.5px);
+}
+
+.yard__item {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.yard__go {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.yard__go:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.yard__box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: var(--yard-box);
+  padding: 0 var(--space-6);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.yard__label {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: var(--text-label);
+  line-height: 1;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+.yard__step.is-now .yard__box {
+  background: var(--accent);
+  border-color: var(--on-accent);
+  color: var(--on-accent);
+}
+
+.yard__go:hover .yard__box {
+  background: var(--accent-hover);
+}
+
+.yard__step.is-now .yard__label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.yard__step.is-fail .yard__box {
+  border-color: var(--hot);
+  color: var(--hot);
+}
+
+.yard__step.is-fail .yard__label {
+  color: var(--hot);
+}
+
+.yard__step.is-lock .yard__box {
+  border-style: dashed;
+  border-color: var(--ink-soft);
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.yard__badge {
+  position: absolute;
+  top: calc(-1 * var(--space-9));
+  right: calc(-1 * var(--space-9));
+  display: grid;
+  place-items: center;
+  width: var(--space-18);
+  height: var(--space-18);
+  border: 2px solid var(--paper);
+  border-radius: var(--radius-round);
+  font-size: var(--text-label);
+  line-height: 1;
+  color: var(--on-ink);
+  background: var(--ok);
+}
+
+.yard__step.is-fail .yard__badge {
+  background: var(--hot);
+}
+
+.yard__step.is-lock .yard__badge {
+  background: var(--ink-soft);
+}
+
+.yard__badge .lock {
+  width: 10px;
+  height: 10px;
+  color: inherit;
+}
+
+/* After a run the Metas box shows each goal as a ✓ or ✗ square. */
+.yard__marks {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.yard__marks > span {
+  display: grid;
+  place-items: center;
+  width: var(--space-14);
+  height: var(--space-14);
+  border-radius: var(--radius-field-sm);
+  font-size: var(--text-label);
+  line-height: 1;
+  color: var(--on-ink);
+  background: var(--ok);
+}
+
+.yard__marks > .is-bad {
+  background: var(--hot);
+}
+
+@media (max-width: 640px) {
+  .yard {
+    --yard-box: 32px;
+    padding: var(--space-10) var(--space-12) var(--space-6);
+  }
+
+  .yard__box {
+    min-width: 34px;
+    padding: 0 var(--space-4);
+  }
+
+  .yard__box > svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .yard__step + .yard__step::before {
+    margin-inline: var(--space-3);
+  }
+}
+
 .phase__title {
   margin-top: var(--space-4);
   font-family: var(--display);
