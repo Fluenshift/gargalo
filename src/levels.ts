@@ -18,7 +18,7 @@ export const STARTUP_LEVELS: Level[] = [
     id: 'primeiro-deploy',
     title: 'Saiu no jornal',
     briefing:
-      'Seu app saiu no jornal da faculdade. São 900 requisições por segundo, e um servidor sozinho aguenta 400. Coloque o app no ar sem estourar o orçamento.',
+      'Seu app saiu no jornal da faculdade. São 900 requisições por segundo, e um servidor sozinho aguenta 400. Um servidor no limite engasga e o p99 estoura: deixe cerca de 30% de folga, ou seja, conte cada servidor como 280 req/s. Coloque o app no ar sem estourar o orçamento.',
     durationS: 30,
     mix: { static: 0.3, read: 0.5, write: 0.2 },
     traffic: [{ from: 0, rps: 900 }],
@@ -29,7 +29,7 @@ export const STARTUP_LEVELS: Level[] = [
     id: 'banco-nao-aguenta',
     title: 'O banco não aguenta',
     briefing:
-      'O tráfego subiu para 1.800 req/s e quase tudo é leitura. O banco aguenta 1.000 req/s e custa caro. Encontre outro jeito de responder as leituras.',
+      'O tráfego subiu para 1.800 req/s e quase tudo é leitura. O banco aguenta 1.000 req/s e custa caro, e as mesmas leituras se repetem o tempo todo: não precisa perguntar de novo ao banco o que ele já respondeu. Guarde essas respostas numa peça na frente dele, e conte os servidores com cerca de 30% de folga (400 req/s cada, 280 de uso).',
     durationS: 30,
     mix: { static: 0.1, read: 0.8, write: 0.1 },
     traffic: [{ from: 0, rps: 1800 }],
