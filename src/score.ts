@@ -164,3 +164,20 @@ export function starGaps(summary: RunSummary, level: Level): { thrifty: { earned
 export function xpGain(results: Results, levelId: string, result: LevelResult, companies: Company[] = COMPANIES): number {
   return totalXp(record(results, levelId, result), companies) - totalXp(results, companies)
 }
+
+const GOAL_NAMES: [keyof Omit<RunSummary['passed'], 'all'>, string][] = [
+  ['availability', 'disponibilidade'],
+  ['p99', 'latência p99'],
+  ['cost', 'custo mensal'],
+  ['stale', 'leituras desatualizadas'],
+  ['duplicates', 'transferências duplicadas'],
+]
+
+/** What the run's result says first: the verdict, also read out by screen readers. Names the goals that failed, since the sheet may be out of view. */
+export function verdictOf(free: boolean, passed: RunSummary['passed']): string {
+  if (free) return 'Rodada concluída. A folha, abaixo, mostra o que foi medido.'
+  if (passed.all) return 'Fase concluída. Todas as metas foram cumpridas.'
+  const failed = GOAL_NAMES.filter(([key]) => !passed[key]).map(([, name]) => name)
+  const list = failed.length > 1 ? `${failed.slice(0, -1).join(', ')} e ${failed.at(-1)}` : failed[0]
+  return `Ainda não. ${failed.length > 1 ? 'Faltaram as metas de' : 'Faltou a meta de'} ${list}: a folha de metas, abaixo, mostra o medido.`
+}

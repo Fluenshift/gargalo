@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent, ReactNode } from 'react'
 import { Background, BackgroundVariant, Controls, ReactFlow, ReactFlowProvider, addEdge, useEdgesState, useNodesState, useReactFlow } from '@xyflow/react'
 import type {
@@ -67,7 +67,7 @@ import {
 import type { FreeSystem, SavedDesign } from './freeMode'
 import { Stars } from './Stars'
 import { GoalRow } from './GoalRow'
-import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, xpGain } from './score'
+import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, verdictOf, xpGain } from './score'
 import { FRESH_INCIDENT, HINTS, findIncident, diagnoses, incidentStars, incidentStateKey, loadIncidentState } from './incidents'
 import type { IncidentLevel, IncidentState } from './incidents'
 import type { LevelResult, Results } from './score'
@@ -91,6 +91,8 @@ import { runInBackground } from './sim/runner'
 import { bottleneck, nodeName, timeline } from './sim/debrief'
 import type { Bottleneck } from './sim/debrief'
 import { costPerMillion, mostSaturated } from './sim/metrics'
+import { splitTerms } from './concepts'
+import type { GlossaryEntry } from './concepts'
 import {
   HOME_REGION,
   PROTOCOLS,
@@ -1616,17 +1618,41 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   const selectNode = (id: string) => setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })))
   const goalsTitle = finished ? 'Resultado' : free ? 'Medidas' : 'Metas'
   const sideShown = !!side && !codeChallenge && !inspected && !selectedLink
+  // The glossary term open on the goals sheet, shown pinned to its bottom like on a piece's panel.
+  const [sideTerm, setSideTerm] = useState<GlossaryEntry | null>(null)
+  const sideTermId = useId()
+  const sheetTerms = new Set<string>()
+  const goalTerms = new Set<string>()
+  // Each glossary term is linked once per `seen` set, in reading order: once in the result, the meters and the goals sheet.
+  const rich = (text: string, seen: Set<string>): ReactNode[] =>
+    splitTerms(text, seen).map((s, i) =>
+      typeof s === 'string' ? (
+        s
+      ) : (
+        <button
+          key={i}
+          type="button"
+          className={`term${sideTerm?.id === s.entry.id ? ' is-open' : ''}`}
+          aria-expanded={sideTerm?.id === s.entry.id}
+          aria-controls={sideTermId}
+          onClick={() => setSideTerm((t) => (t?.id === s.entry.id ? null : s.entry))}
+        >
+          {s.text}
+        </button>
+      ),
+    )
   // Escape closes the right panel when it is the top layer (no menu, popover or other panel above it).
   useEffect(() => {
     if (!sideShown || menu) return
     const onKey = (e: KeyboardEvent) => {
       if (!escapeFor(e, sideRef.current)) return
       e.preventDefault()
-      closeSide()
+      if (sideTerm) setSideTerm(null)
+      else closeSide()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [sideShown, menu, closeSide])
+  }, [sideShown, menu, closeSide, sideTerm])
 
   return (
     <div className="app" data-company={play.company}>
@@ -1996,10 +2022,12 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                       setShown(t + 1)
                     }}
                     onConcept={openInfo}
+                    rich={rich}
                     next={next}
                   />
                 )}
 
+                {tick && <p className="meters__when">{finished ? `No segundo ${shown - 1} de ${run.ticks.length}` : `Agora, segundo ${shown - 1}`}</p>}
                 <div className="meters">
                   <Meter
                     name="Tráfego"
@@ -2013,7 +2041,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                     )}
                   </Meter>
                   <Meter
-                    name="Disponibilidade"
+                    name={rich('Disponibilidade', sheetTerms)}
                     value={tick ? pct(tick.rps ? tick.served / tick.rps : 1) : '—'}
                     bad={!!tick && tick.rps > 0 && tick.served / tick.rps < g.minAvailability}
                     sub={tick && lostByReason(tick.failed, '/s') && `Perdendo ${lostByReason(tick.failed, '/s')}`}
@@ -2028,10 +2056,10 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                     />
                   </Meter>
                   <Meter
-                    name="Latência p99"
+                    name={rich('Latência p99', sheetTerms)}
                     value={tick ? ms(tick.p99Ms) : '—'}
                     bad={!!tick && tick.p99Ms > g.maxP99Ms}
-                    sub={tick && `p50 ${ms(tick.p50Ms)}, p95 ${ms(tick.p95Ms)}`}
+                    sub={tick && rich(`p50 ${ms(tick.p50Ms)}, p95 ${ms(tick.p95Ms)}`, sheetTerms)}
                   >
                     <Sparkline label="p99 por segundo" values={visible.map((t) => t.p99Ms)} length={level.durationS} goal={g.maxP99Ms} max={g.maxP99Ms * 2} />
                   </Meter>
@@ -2064,18 +2092,18 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                     <tr>
                       <th scope="col">Meta</th>
                       {!free && <th scope="col">Exigido</th>}
-                      <th scope="col">Medido</th>
+                      <th scope="col">{finished ? 'Na rodada inteira' : 'Medido'}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <GoalRow
-                      name="Disponibilidade"
+                      name={rich('Disponibilidade', goalTerms)}
                       required={free ? undefined : `≥ ${pct(g.minAvailability)}`}
                       value={measured && pct(measured.availability)}
                       ok={free ? undefined : measured?.passed.availability}
                     />
                     <GoalRow
-                      name="Latência p99"
+                      name={rich('Latência p99', goalTerms)}
                       required={free ? undefined : `≤ ${ms(g.maxP99Ms)}`}
                       value={measured && ms(measured.p99Ms)}
                       ok={free ? undefined : measured?.passed.p99}
@@ -2104,6 +2132,20 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                     </tr>
                   </tbody>
                 </table>
+                <div id={sideTermId} className="definition" role="region" aria-live="polite" aria-label="Definição">
+                  {sideTerm && (
+                    <>
+                      <p>
+                        <dfn>{sideTerm.term}</dfn> {sideTerm.definition}
+                      </p>
+                      <button type="button" className="definition__close" onClick={() => setSideTerm(null)} aria-label="Fechar definição">
+                        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden>
+                          <path d="M3 3l10 10M13 3L3 13" />
+                        </svg>
+                      </button>
+                    </>
+                  )}
+                </div>
               </>
             )}
           </aside>
@@ -2111,7 +2153,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
 
         {/* Always on the page, so screen readers announce the verdict when it arrives. */}
         <p className="sr-only" role="status" aria-live="polite">
-          {finished ? verdictOf(free, run.summary.passed.all && !free) : ''}
+          {finished ? verdictOf(free, run.summary.passed) : ''}
         </p>
       </main>
 
@@ -2214,7 +2256,7 @@ function Meter({
   sub,
   children,
 }: {
-  name: string
+  name: ReactNode
   value: string
   bad?: boolean
   /** A smaller line under the value. */
@@ -2231,18 +2273,13 @@ function Meter({
   )
 }
 
-const BOTTLENECK_TEXT: Record<Bottleneck['reason'], (lost: number) => string> = {
-  drops: (lost) => `Descartou ${count(lost)} requisições por excesso de carga.`,
-  down: (lost) => `Ficou fora do ar sem outra peça para assumir, e ${count(lost)} requisições se perderam.`,
-  flaky: (lost) => `Falhou ${count(lost)} requisições ao acaso, sem relação com a carga: um defeito, não falta de capacidade.`,
-  limited: (lost) => `Recusou ${count(lost)} requisições de usuários com 429: o que está atrás dele não aguentava mais.`,
-  latency: () => 'Nada se perdeu, mas foi onde as requisições mais esperaram.',
-}
-
-/** What the run's result says first: the verdict, also read out by screen readers. */
-function verdictOf(free: boolean, won: boolean): string {
-  if (free) return 'Rodada concluída. O selo da folha mostra o que foi medido.'
-  return won ? 'Fase concluída. Todas as metas foram cumpridas.' : 'Ainda não. Veja no selo da folha qual meta falhou.'
+const BOTTLENECK_TEXT: Record<Bottleneck['reason'], (neck: Bottleneck) => string> = {
+  drops: ({ lost }) => `Descartou ${count(lost)} requisições por excesso de carga.`,
+  down: ({ lost }) => `Ficou fora do ar sem outra peça para assumir, e ${count(lost)} requisições se perderam.`,
+  flaky: ({ lost }) => `Falhou ${count(lost)} requisições ao acaso, sem relação com a carga: um defeito, não falta de capacidade.`,
+  limited: ({ lost }) => `Recusou ${count(lost)} requisições de usuários com 429: o que está atrás dele não aguentava mais.`,
+  busiest: ({ peak = 0 }) =>
+    `Nada se perdeu. Foi a peça mais perto do limite, com ${Math.round(peak * 100)}% de utilização no pico: se o tráfego subir, é ela que começa a descartar.`,
 }
 
 function Result({
@@ -2258,6 +2295,7 @@ function Result({
   stars: starsOverride,
   onSeek,
   onConcept,
+  rich,
   next,
 }: {
   summary: RunSummary
@@ -2279,6 +2317,8 @@ function Result({
   /** Shows the given second on the canvas. */
   onSeek: (t: number) => void
   onConcept: (kind: Kind, opener: HTMLElement) => void
+  /** Links the glossary terms in a text to their definitions on the sheet. */
+  rich: (text: string, seen: Set<string>) => ReactNode[]
   /** Opens the next phase, offered once this one is won. */
   next?: () => void
 }) {
@@ -2290,9 +2330,10 @@ function Result({
   const won = summary.passed.all && !free
   const stars = won ? (starsOverride ?? resultOf(summary, level).stars) : 0
   const gaps = starGaps(summary, level)
+  const seen = new Set<string>()
   return (
     <section className={`result ${free ? 'result--free' : won ? 'result--pass' : 'result--fail'}`}>
-      <h2>{starsOverride !== undefined && won ? 'Incidente resolvido. A correção cumpre todas as metas.' : verdictOf(free, won)}</h2>
+      <h2>{starsOverride !== undefined && won ? 'Incidente resolvido. A correção cumpre todas as metas.' : verdictOf(free, summary.passed)}</h2>
       {won && (
         <div className="stars-line">
           <Stars count={stars} />
@@ -2376,15 +2417,13 @@ function Result({
             </p>
           )}
           {starsOverride === undefined && !gaps.fast.earned && (
-            <p className="hint">
-              Deixe o p99 até {FAST_PCT}% da meta ({ms(gaps.fast.limit)}) para ganhar mais uma estrela.
-            </p>
+            <p className="hint">{rich(`Deixe o p99 até ${FAST_PCT}% da meta (${ms(gaps.fast.limit)}) para ganhar mais uma estrela.`, seen)}</p>
           )}
         </div>
       )}
       {neck && (
         <p className="debrief__neck">
-          Gargalo principal: <strong>{SPECS[neck.kind].label}</strong>. {BOTTLENECK_TEXT[neck.reason](neck.lost)}{' '}
+          Gargalo principal: <strong>{SPECS[neck.kind].label}</strong>. {rich(BOTTLENECK_TEXT[neck.reason](neck), seen)}{' '}
           <button className="meter__link" onClick={(e) => onConcept(neck.kind, e.currentTarget)} aria-label={`Como funciona: ${SPECS[neck.kind].label}`}>
             Como funciona
           </button>
@@ -2393,7 +2432,7 @@ function Result({
       {lostByReason(summary.failed)?.includes(', ') && <p className="hint">Requisições perdidas na rodada: {lostByReason(summary.failed)}.</p>}
       {tips.map((h) => (
         <p key={h} className="hint">
-          {h}
+          {rich(h, seen)}
         </p>
       ))}
       {won &&
