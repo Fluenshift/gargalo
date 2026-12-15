@@ -743,7 +743,7 @@ export default function App() {
 
   if (screen === 'incidentes') {
     const incident = incidentId ? findIncident(incidentId) : undefined
-    if (!incident || !incidentUnlock(incident, passed).unlocked)
+    if (!incident || (!results[`${INCIDENTE_PREFIX}${incident.id}`] && !incidentUnlock(incident, passed).unlocked))
       return (
         <>
           {top}
@@ -2250,7 +2250,9 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
               )
             })}
           {play.pieces.some((k) => !play.unlock(k).unlocked) && (
-            <li className="dock__later">+{play.pieces.filter((k) => !play.unlock(k).unlocked).length} peças chegam nas próximas empresas</li>
+            <li className="dock__later">
+              {((n) => `+${n} ${n === 1 ? 'peça chega' : 'peças chegam'} nas próximas empresas`)(play.pieces.filter((k) => !play.unlock(k).unlocked).length)}
+            </li>
           )}
         </ul>
         {play.free?.blocked && (

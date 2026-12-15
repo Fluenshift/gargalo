@@ -351,7 +351,8 @@ button {
 }
 
 /* States shared by every control: disabled dims, focus draws the accent ring. */
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: var(--disabled-opacity);
 }
@@ -394,7 +395,7 @@ button:disabled {
   border: var(--border-heavy) solid var(--ink);
 }
 
-.btn--ghost:hover:not(:disabled) {
+.btn--ghost:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--sunk);
 }
 

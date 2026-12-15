@@ -25,16 +25,28 @@ export function Incidents({ results, passed, onOpen }: { results: Results; passe
         <h2 id="incidents-open">Alertas</h2>
         <ul className="free__list">
           {INCIDENTS.map((l) => {
-            const lock = incidentUnlock(l, passed)
             const best = results[`${INCIDENTE_PREFIX}${l.id}`]
+            // An incident already solved stays open, even if the career has not reached its pieces.
+            const lock = best ? ({ unlocked: true } as const) : incidentUnlock(l, passed)
+            const why = `incidente-trancado-${l.id}`
             return (
               <li key={l.id} className="free__card">
                 <h3>{l.title}</h3>
                 <p className="free__meta">{l.incident.alert}</p>
                 {best ? <Stars count={best.stars} /> : <p className="hint">Ainda sem solução.</p>}
-                {!lock.unlocked && <p className="hint">Trancado: usa peças que a Carreira apresenta em {lock.by.name}.</p>}
+                {!lock.unlocked && (
+                  <p className="hint" id={why}>
+                    Trancado: usa peças que a Carreira apresenta em {lock.by.name}.
+                  </p>
+                )}
                 <div className="free__actions">
-                  <button type="button" className="btn btn--ghost" disabled={!lock.unlocked} onClick={() => onOpen(l.id)}>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    aria-disabled={!lock.unlocked}
+                    aria-describedby={lock.unlocked ? undefined : why}
+                    onClick={() => lock.unlocked && onOpen(l.id)}
+                  >
                     {best ? 'Atender de novo' : 'Atender'}
                   </button>
                 </div>
