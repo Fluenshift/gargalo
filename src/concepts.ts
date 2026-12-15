@@ -53,7 +53,10 @@ export const CONCEPTS: Record<Kind, Concept> = {
     whenToUse: 'Está sempre no desenho. Você só escolhe para onde o DNS aponta: uma única peça recebe todo o tráfego.',
     gains: ['Nada a ganhar aqui: é a demanda que o resto precisa aguentar.'],
     costs: ['Não custa nada, mas não perdoa: requisição perdida conta contra a disponibilidade.'],
-    mistakes: ['Apontar direto para um servidor: ele vira ponto único de falha.', 'Dimensionar pelo tráfego médio e esquecer o pico.'],
+    mistakes: [
+      'Ficar com um único servidor quando o tráfego cresce: sem outro ao lado, ele vira ponto único de falha.',
+      'Dimensionar pelo tráfego médio e esquecer o pico.',
+    ],
     howItWorks:
       'Cada pessoa abre o app e dispara requisições: arquivos estáticos, leituras e escritas. O total por segundo muda ao longo da fase, e um pico pode chegar de uma vez. Para treinar isso fora do jogo, ferramentas de teste de carga fazem o papel dos usuários.',
     realWorld: [
@@ -634,6 +637,12 @@ export const GLOSSARY: GlossaryEntry[] = [
     forms: ['time to live'],
     definition:
       'Quanto tempo uma cópia guardada vale. A resposta do DNS fica no celular de quem perguntou, a chave fica no cache; enquanto não vence, ninguém pergunta de novo, mesmo que o endereço tenha caído ou o dado tenha mudado.',
+  },
+  {
+    id: 'lru',
+    term: 'LRU',
+    forms: ['least recently used'],
+    definition: 'Least recently used, a menos usada recentemente: quando a memória do cache enche, ele apaga a chave lida há mais tempo para caber a nova.',
   },
   {
     id: 'serverless',
