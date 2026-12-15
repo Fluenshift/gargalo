@@ -122,7 +122,7 @@ import type { ArchNode, Architecture, Incident, Kind, Level, Region, Setting } f
 const CareerMap = lazy(() => import('./CareerMap').then((m) => ({ default: m.CareerMap })))
 const FreeSystems = lazy(() => import('./FreeSystems').then((m) => ({ default: m.FreeSystems })))
 const Profile = lazy(() => import('./Profile').then((m) => ({ default: m.Profile })))
-const Incidents = lazy(() => import('./Incidents').then((m) => ({ default: m.Incidents })))
+const Incidents = lazy(() => import('./IncidentsPage').then((m) => ({ default: m.Incidents })))
 
 const nodeTypes = { component: NodeCard, region: RegionArea }
 const DELETE_KEYS = ['Backspace', 'Delete']

@@ -12,6 +12,10 @@ updates:
       # Types must match engines.node in package.json (24), not the newest Node.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # pglite 0.6 brings PostgreSQL 19, which can't open the project databases the Oficina saved in IndexedDB with 0.5
+      # (PostgreSQL 18). On 0.x a minor release can be a new Postgres: it waits for a path for saved databases (#253).
+      - dependency-name: '@electric-sql/pglite'
+        update-types: ['version-update:semver-minor']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
