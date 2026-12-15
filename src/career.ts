@@ -165,6 +165,17 @@ export function pieceUnlock(kind: Kind, companyIndex: number, companies: Company
 }
 
 /**
+ * An incident opens once the career has introduced every piece on its drawing (the player
+ * reached the companies that unlock them); until then, the company that introduces the last one.
+ */
+export function incidentUnlock(level: Level, passed: Passed, companies: Company[] = COMPANIES): { unlocked: true } | { unlocked: false; by: Company } {
+  const by = [...new Set(level.start?.nodes.map((n) => n.kind))]
+    .map((kind) => companies.findIndex((c) => c.unlocks.includes(kind)))
+    .filter((i) => i !== -1 && !companyOpen(i, passed, companies))
+  return by.length ? { unlocked: false, by: companies[Math.max(...by)] } : { unlocked: true }
+}
+
+/**
  * The levels a piece's ficha lists: the first level of the company that unlocks it,
  * and every level that puts it on its own starting drawing, breaks it or changes it.
  * The users are in every level, so they list none.

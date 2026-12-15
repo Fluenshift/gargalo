@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
+import { incidentUnlock } from './career'
+import type { Passed } from './career'
 import { INCIDENTS } from './incidents'
 import { INCIDENTE_PREFIX } from './score'
 import type { Results } from './score'
 import { Stars } from './Stars'
 
 /** The incident list (/incidentes): systems that used to work and arrive broken, each with its alert. */
-export function Incidents({ results, onOpen }: { results: Results; onOpen: (id: string) => void }) {
+export function Incidents({ results, passed, onOpen }: { results: Results; passed: Passed; onOpen: (id: string) => void }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
   return (
@@ -23,14 +25,16 @@ export function Incidents({ results, onOpen }: { results: Results; onOpen: (id: 
         <h2 id="incidents-open">Alertas</h2>
         <ul className="free__list">
           {INCIDENTS.map((l) => {
+            const lock = incidentUnlock(l, passed)
             const best = results[`${INCIDENTE_PREFIX}${l.id}`]
             return (
               <li key={l.id} className="free__card">
                 <h3>{l.title}</h3>
                 <p className="free__meta">{l.incident.alert}</p>
                 {best ? <Stars count={best.stars} /> : <p className="hint">Ainda sem solução.</p>}
+                {!lock.unlocked && <p className="hint">Trancado: usa peças que a Carreira apresenta em {lock.by.name}.</p>}
                 <div className="free__actions">
-                  <button type="button" className="btn btn--ghost" onClick={() => onOpen(l.id)}>
+                  <button type="button" className="btn btn--ghost" disabled={!lock.unlocked} onClick={() => onOpen(l.id)}>
                     {best ? 'Atender de novo' : 'Atender'}
                   </button>
                 </div>
