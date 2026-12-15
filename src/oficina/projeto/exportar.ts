@@ -4,11 +4,11 @@
 import { dependencies as GAME } from '../../../package.json'
 import type { Results } from '../../score'
 import LOJA from './receptor.ts?raw'
-import { BANCO, COMPOSE, conferir, ENV_EXAMPLE, GITIGNORE, MIGRAR, SERVIDOR, SUPORTE, TSCONFIG, TSCONFIG_BUN, TSCONFIG_SRC } from './exportarFontes'
+import { BANCO, COMPOSE, conferir, ENV_EXAMPLE, GITIGNORE, MIGRAR, servidor, suporte, TSCONFIG, TSCONFIG_BUN, TSCONFIG_SRC } from './exportarFontes'
 import { PACKAGES } from './modules'
 import { stringify, type OpenApiDoc } from './openapi'
 import type { Project } from './project'
-import { resumeStage, stagePassed, stageResultId, type ProjectCourse, type Stage } from './stage'
+import { resumeStage, stagePassed, stageResultId, toolsAt, type ProjectCourse, type Stage } from './stage'
 
 export interface ExportContext {
   /** The project's name in the list. */
@@ -50,7 +50,17 @@ export const slugOf = (name: string) =>
 
 const sorted = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
 
-function packageJson(project: Project, slug: string): string {
+/** What a kit carries beyond the essentials (#271): a beginner's first kit has no SQL, no webhooks and no OpenAPI tab yet, so it skips them. */
+interface Extras {
+  /** The project has SQL: the optional Docker Postgres (docker-compose.yml, .env.example, bun run banco). */
+  docker: boolean
+  /** The webhook course's test store (src/infra/loja.ts), which its env.fetch reaches. */
+  loja: boolean
+  /** The stage shows the OpenAPI tab: openapi.json and the routes in the README. */
+  openapi: boolean
+}
+
+function packageJson(project: Project, slug: string, extras: Extras): string {
   const dependencies: Record<string, string> = { '@electric-sql/pglite': VERSIONS['@electric-sql/pglite'], hono: VERSIONS.hono, pg: '^8.23.1' }
   for (const p of importedPackages(project.files)) dependencies[p] ??= VERSIONS[p] ?? 'latest'
   const pkg = {
@@ -63,7 +73,7 @@ function packageJson(project: Project, slug: string): string {
       start: 'bun src/infra/servidor.ts',
       dev: 'bun --watch src/infra/servidor.ts',
       migrar: 'bun src/infra/migrar.ts',
-      banco: 'docker compose up -d',
+      ...(extras.docker && { banco: 'docker compose up -d' }),
       conferir: 'bun src/infra/conferir.ts',
       pretest: 'bun src/infra/conferir.ts',
       test: 'bun test --timeout 60000 tests/etapa',
@@ -103,47 +113,61 @@ describe(${JSON.stringify(`Etapa ${index + 1}: ${stage.title}`)}, () => {
   ]
 }
 
-function readme(project: Project, ctx: ExportContext, done: Stage[], current: Stage): string {
+function readme(project: Project, ctx: ExportContext, done: Stage[], current: Stage, extras: Extras): string {
   const operations = Object.entries(ctx.openapi.paths).flatMap(([path, methods]) => Object.keys(methods).map((m) => `- \`${m.toUpperCase()} ${path}\``))
   const stars = (s: Stage) => ctx.results[stageResultId(ctx.course.id, s.id)]?.stars ?? 0
+  // A beginner reads this first (#271): no Docker, WASM or shell-specific `export`; Docker is an optional extra once there is SQL.
   return [
     `# ${ctx.name}`,
     '',
     `Projeto do curso "${ctx.course.title}" do [Gargalo](https://github.com/Fluenshift/gargalo), escrito em ${project.framework === 'hono' ? 'Hono' : 'fetch puro'} com Postgres.`,
     '',
-    '## O que a API faz',
-    '',
-    ...(operations.length ? operations : ['_Nenhuma rota registrada no openapi.json ainda._']),
-    '',
-    'O contrato completo está em `openapi.json`.',
-    '',
+    ...(extras.openapi
+      ? [
+          '## O que a API faz',
+          '',
+          ...(operations.length ? operations : ['_Nenhuma rota registrada no openapi.json ainda._']),
+          '',
+          'O contrato completo está em `openapi.json`.',
+          '',
+        ]
+      : []),
     '## Etapas concluídas',
     '',
     ...(done.length ? done.map((s) => `- ${s.title} (${stars(s)} de 3 estrelas)`) : ['_Nenhuma etapa concluída ainda._']),
     '',
     '## Como rodar',
     '',
-    'Precisa do [Bun](https://bun.sh/docs/installation) 1.2 ou mais novo. Depois de `bun install`, são dois jeitos.',
-    '',
-    'Com Docker (Postgres de verdade):',
+    'Precisa do [Bun](https://bun.sh/docs/installation) 1.2 ou mais novo. Abra um terminal nesta pasta (no Windows, o PowerShell; no macOS e no Linux, o Terminal) e rode:',
     '',
     '```sh',
-    'bun run banco',
-    'export DATABASE_URL=postgres://gargalo:gargalo@localhost:5432/gargalo',
+    'bun install',
     'bun start',
     '```',
     '',
-    'Sem Docker (PGlite, Postgres em WASM, gravado em `./.dados`):',
+    '`bun install` baixa os pacotes do `package.json`, uma vez por projeto. `bun start` sobe a API em http://localhost:3000; Ctrl+C no terminal para ela.',
     '',
-    '```sh',
-    'bun start',
-    '```',
+    `O banco de dados roda dentro do próprio projeto e guarda os dados na pasta \`.dados\`: não precisa instalar nada além do Bun.${extras.docker ? ' As migrações em `migrations/` rodam sozinhas ao iniciar; `bun run migrar` roda só elas.' : ''}`,
     '',
-    'As migrações em `migrations/` rodam sozinhas ao iniciar; `bun run migrar` roda só elas. A API fica em http://localhost:3000. As variáveis estão em `.env.example`.',
-    '',
+    ...(extras.docker
+      ? [
+          '### Com o Postgres do Docker (opcional)',
+          '',
+          'Se você usa o [Docker](https://docs.docker.com/get-docker/), dá para trocar o banco da pasta `.dados` por um Postgres num contêiner:',
+          '',
+          '```sh',
+          'bun run banco',
+          'cp .env.example .env',
+          'bun start',
+          '```',
+          '',
+          '`bun run banco` sobe o Postgres. O arquivo `.env` diz ao projeto onde ele está, e o Bun lê esse arquivo sozinho ([docs](https://bun.sh/docs/runtime/environment-variables)). Os comandos são os mesmos no PowerShell e no bash. Para voltar ao banco da pasta `.dados`, apague o `.env`.',
+          '',
+        ]
+      : []),
     '## Testes',
     '',
-    `Os testes de aceitação da etapa atual, "${current.title}", ficam em \`tests/\` e rodam num Postgres em memória (PGlite), sem Docker. Eles falham até a etapa estar pronta; quando passarem, envie a pasta no Gargalo, que confere de novo:`,
+    `Os testes da etapa atual, "${current.title}", ficam em \`tests/\`. Cada teste começa com um banco novo, só dele. Eles falham até a etapa estar pronta: leia o que cada um esperava e o que veio. Quando passarem, envie a pasta no Gargalo, que confere de novo.`,
     '',
     '```sh',
     'bun run test',
@@ -151,8 +175,12 @@ function readme(project: Project, ctx: ExportContext, done: Stage[], current: St
     '',
     'Antes dos testes, `bun run conferir` aponta, com arquivo e linha, todo import que o Gargalo não aceita.',
     '',
-    'Os das etapas concluídas ficam em `tests/historico/` (`bun run test:historico`). Etapas novas podem mudar o que as antigas testavam (a autenticação, por exemplo, fecha rotas que antes eram abertas), então alguns deles podem falhar por isso, não por defeito.',
-    '',
+    ...(done.length
+      ? [
+          'Os das etapas concluídas ficam em `tests/historico/` (`bun run test:historico`). Etapas novas podem mudar o que as antigas testavam (a autenticação, por exemplo, fecha rotas que antes eram abertas), então alguns deles podem falhar por isso, não por defeito.',
+          '',
+        ]
+      : []),
     '## Publicar no GitHub',
     '',
     'O Gargalo não mexe na sua conta do GitHub: você cria o repositório e sobe o código pelo terminal, dentro desta pasta.',
@@ -193,24 +221,30 @@ export function exportFiles(project: Project, ctx: ExportContext): Record<string
   const slug = slugOf(ctx.name)
   const done = ctx.course.stages.filter((s) => stagePassed(ctx.results, ctx.course.id, s.id))
   const current = ctx.course.stages[ctx.stage ?? resumeStage(ctx.course, ctx.results)]
+  const index = ctx.course.stages.indexOf(current)
   const tests = Object.fromEntries(ctx.course.stages.flatMap((s, i) => (s === current || done.includes(s) ? [stageTest(i, s, s === current)] : [])))
+  const extras: Extras = {
+    docker: Object.keys(project.files).some((p) => p.startsWith('migrations/')),
+    loja: project.files['src/env.ts']?.includes('WEBHOOK_SEGREDO') ?? false,
+    openapi: toolsAt(ctx.course, index).includes('openapi'),
+  }
   return {
     ...project.files,
     [`${INFRA}/banco.ts`]: BANCO,
     [`${INFRA}/conferir.ts`]: conferir(Object.keys(PACKAGES)),
-    [`${INFRA}/loja.ts`]: LOJA,
+    ...(extras.loja && { [`${INFRA}/loja.ts`]: LOJA }),
     [`${INFRA}/migrar.ts`]: MIGRAR,
-    [`${INFRA}/servidor.ts`]: SERVIDOR,
-    'package.json': packageJson(project, slug),
+    [`${INFRA}/servidor.ts`]: servidor(extras.loja),
+    'package.json': packageJson(project, slug, extras),
+    // The three tsconfigs stay: they keep Bun's types out of src/, so the IDE flags what the judge's browser worker lacks.
     'tsconfig.json': TSCONFIG,
     'tsconfig.src.json': TSCONFIG_SRC,
     'tsconfig.bun.json': TSCONFIG_BUN,
-    'docker-compose.yml': COMPOSE,
-    '.env.example': ENV_EXAMPLE,
+    ...(extras.docker && { 'docker-compose.yml': COMPOSE, '.env.example': ENV_EXAMPLE }),
     '.gitignore': GITIGNORE,
-    'tests/suporte.ts': SUPORTE,
+    'tests/suporte.ts': suporte(extras.loja),
     ...tests,
-    'openapi.json': stringify(ctx.openapi) + '\n',
-    'README.md': readme(project, ctx, done, current),
+    ...(extras.openapi && { 'openapi.json': stringify(ctx.openapi) + '\n' }),
+    'README.md': readme(project, ctx, done, current, extras),
   }
 }

@@ -58,5 +58,13 @@ describe('steps point to official docs only', () => {
       )
       expect(missing).toEqual([])
     })
+
+    // #271: a rule links its new term the same way, and the contract's Endpoint header links to 'endpoint'.
+    it(`${framework}: every rule link and the contract header have a url`, () => {
+      const url = new Map(docsFor(framework).flatMap((s) => s.entries.map((e) => [e.id, e.url])))
+      const ids = ALL_COURSES.flatMap((c) => c.stages.flatMap((st) => (st.rules ?? []).flatMap((r) => [...r.matchAll(/\]\(([\w-]+)\)/g)].map((m) => m[1]))))
+      expect(ids).toContain('status-200')
+      expect([...ids, 'endpoint'].filter((id) => !url.get(id))).toEqual([])
+    })
   }
 })

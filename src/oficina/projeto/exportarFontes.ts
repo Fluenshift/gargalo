@@ -151,12 +151,14 @@ if (import.meta.main) {
 }
 `
 
-export const SERVIDOR = String.raw`// bun start: migrates, then serves the app from src/index.ts. Hono and fetch puro are both { fetch(req, env) }.
+/** loja: the webhook course's test store ships too (src/infra/loja.ts); other courses' env has only db. */
+export const servidor = (
+  loja: boolean,
+) => String.raw`// bun start: migrates, then serves the app from src/index.ts. Hono and fetch puro are both { fetch(req, env) }.
 import type { Env } from '../env'
 import app from '../index'
 import { abrirBanco } from './banco'
-import { WEBHOOK_SEGREDO, receptor } from './loja'
-import { migrar } from './migrar'
+${loja ? "import { WEBHOOK_SEGREDO, receptor } from './loja'\n" : ''}import { migrar } from './migrar'
 
 const banco = await abrirBanco()
 const aplicadas = await migrar(banco)
@@ -164,7 +166,7 @@ if (aplicadas.length) console.log('Migrações aplicadas: ' + aplicadas.join(', 
 
 const porta = Number(process.env.PORT ?? 3000)
 // Not a literal: a course whose Env has only db must still compile. The test store logs each delivery here, as in the game's Console.
-const fora = { db: banco, fetch: receptor((nivel, texto) => console[nivel](texto)), WEBHOOK_SEGREDO }
+const fora = { db: banco${loja ? ', fetch: receptor((nivel, texto) => console[nivel](texto)), WEBHOOK_SEGREDO' : ''} }
 const env: Env = fora
 const servidor = Bun.serve({ fetch: (req: Request) => (app as { fetch(req: Request, env: Env): Response | Promise<Response> }).fetch(req, env), port: porta })
 console.log('Ouvindo em http://localhost:' + porta)
@@ -177,13 +179,14 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
 }
 `
 
-export const SUPORTE = String.raw`// Runs the acceptance cases of the stages (from the Gargalo) against src/index.ts and an in-memory Postgres (PGlite).
+export const suporte = (
+  loja: boolean,
+) => String.raw`// Runs the acceptance cases of the stages (from the Gargalo) against src/index.ts and an in-memory Postgres (PGlite).
 import { PGlite } from '@electric-sql/pglite'
 import type { Env } from '../src/env'
 import app from '../src/index'
 import { pgliteBanco, type Banco, type Db } from '../src/infra/banco'
-import { WEBHOOK_SEGREDO, receptor } from '../src/infra/loja'
-import { migrar } from '../src/infra/migrar'
+${loja ? "import { WEBHOOK_SEGREDO, receptor } from '../src/infra/loja'\n" : ''}import { migrar } from '../src/infra/migrar'
 
 export interface Pedido {
   method?: string
@@ -290,7 +293,7 @@ async function chamar(banco: Banco, pedido: Pedido, avisos: unknown[]): Promise<
   if (pedido.body !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/json')
   const req = new Request(new URL(pedido.path, 'http://localhost'), { method: pedido.method ?? 'GET', headers, body: pedido.body === undefined ? undefined : JSON.stringify(pedido.body) })
   const conta = { consultas: 0 }
-  const fora = { db: contando(banco, conta), fetch: receptor(undefined, undefined, avisos), WEBHOOK_SEGREDO }
+  const fora = { db: contando(banco, conta)${loja ? ', fetch: receptor(undefined, undefined, avisos), WEBHOOK_SEGREDO' : ''} }
   const env: Env = fora
   const res = await (app as { fetch(req: Request, env: Env): Response | Promise<Response> }).fetch(req, env)
   const texto = await res.text()
@@ -424,7 +427,7 @@ volumes:
   dados:
 `
 
-export const ENV_EXAMPLE = `# Sem DATABASE_URL o projeto usa PGlite em ./.dados, sem precisar de Docker.
+export const ENV_EXAMPLE = `# Copie para .env para usar o Postgres do Docker (bun run banco); o Bun lê o .env sozinho. Sem ele, o banco fica na pasta .dados.
 DATABASE_URL=postgres://gargalo:gargalo@localhost:5432/gargalo
 PORT=3000
 `

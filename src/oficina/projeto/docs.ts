@@ -1030,6 +1030,18 @@ const FUNDAMENTOS_DOCS: DocSection = {
       text: 'O cabeçalho que diz o formato do corpo. Com application/json, o app lê o corpo como um objeto; sem ele, recebe um texto.',
     },
     {
+      id: 'endpoint',
+      url: 'https://learn.openapis.org/specification/paths.html',
+      title: 'Endpoint',
+      text: 'Um endpoint é um método mais um caminho, como GET /status: o endereço de uma operação da API. O contrato lista os endpoints da entrega.',
+    },
+    {
+      id: 'status-200',
+      url: 'https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Reference/Status/200',
+      title: '200 OK',
+      text: 'O pedido deu certo, e o corpo traz a resposta. É o status que um GET bem-sucedido devolve.',
+    },
+    {
       id: 'status-400',
       url: 'https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Reference/Status/400',
       title: '400 Bad Request',
