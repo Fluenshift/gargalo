@@ -72,6 +72,10 @@ describe('GLOSSARY', () => {
       'consistência eventual',
       'atraso de replicação',
       'leitura desatualizada',
+      // The cache's card uses them before the phase that teaches them, so each opens its definition there.
+      'TTL',
+      'LRU',
+      'jitter',
     ]) {
       expect(names).toContain(t)
     }
