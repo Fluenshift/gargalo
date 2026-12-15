@@ -109,7 +109,16 @@ export async function abrirBanco(url = process.env.DATABASE_URL, pasta = process
     return pgBanco(new pg.Pool({ connectionString: url }) as unknown as PgPool)
   }
   const { PGlite } = await import('@electric-sql/pglite')
-  return pgliteBanco(await PGlite.create(pasta))
+  try {
+    return pgliteBanco(await PGlite.create(pasta))
+  } catch (err) {
+    // Postgres only opens the files its own major version made, and a newer kit can bring a newer one (PGlite 0.6 is PostgreSQL 19).
+    throw new Error(
+      'Não deu para abrir o banco em ' + pasta + '. Se a pasta veio de um kit anterior, com outra versão do Postgres, apague-a e rode de novo: ' +
+        'as migrações criam as tabelas outra vez, vazias.',
+      { cause: err },
+    )
+  }
 }
 `
 
