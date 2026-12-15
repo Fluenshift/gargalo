@@ -476,7 +476,8 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'folga',
     term: 'folga',
     forms: ['folga de capacidade'],
-    definition: 'Capacidade além da carga esperada. Cobre o pico e a queda de uma peça: com N servidores no limite, quando um cai os outros transbordam.',
+    definition:
+      'Capacidade além da carga esperada: um bom ponto de partida é deixar cerca de 30% livre, ou seja, contar cada servidor com 70% da capacidade (400 req/s viram 280). Cobre o pico e a queda de uma peça: com N servidores no limite, quando um cai os outros transbordam.',
   },
   {
     id: 'health-check',

@@ -1322,6 +1322,28 @@ describe('levels', () => {
   })
 })
 
+describe('the math the briefing teaches (#269)', () => {
+  // Headroom of 30%: servers = ceil(load / (400 * 0.7)).
+  const taught = (rps: number) => Math.ceil(rps / (400 * 0.7))
+  it('primeiro-deploy: 900 / 280 gives 4 servers, which pass; the bare 900 / 400 gives 3, which fail', () => {
+    expect(taught(900)).toBe(4)
+    const front: [string, string][] = [['client', 'lb']]
+    expect(runLevel(fanOut(taught(900), 'db', front), byId('primeiro-deploy')).summary.passed.all).toBe(true)
+    expect(runLevel(fanOut(Math.ceil(900 / 400), 'db', front), byId('primeiro-deploy')).summary.passed.all).toBe(false)
+  })
+  it('banco-nao-aguenta: 1800 / 280 gives 7 servers behind a cache, which pass; no count passes without it', () => {
+    expect(taught(1800)).toBe(7)
+    const cached = fanOut(taught(1800), 'cache', [
+      ['client', 'lb'],
+      ['cache', 'db'],
+    ])
+    expect(runLevel(cached, byId('banco-nao-aguenta')).summary.passed.all).toBe(true)
+    for (const n of [7, 9]) {
+      expect(runLevel(fanOut(n, 'db', [['client', 'lb']]), byId('banco-nao-aguenta')).summary.passed.all).toBe(false)
+    }
+  })
+})
+
 describe('code challenges', () => {
   it('a bug multiplies the load a request puts on a piece and adds its time there', () => {
     const level: Level = {
