@@ -1425,6 +1425,8 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
     setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...change } } : n)))
   }
   const inspected = listInfo?.kind ?? (selected.length === 1 ? selected[0].data.kind : null)
+  // The goals or the traffic stay chosen under a piece, a link or code opened over them, but only show once those close.
+  const sideShown = !!side && !codeChallenge && !inspected && !selectedLink
   // What the selected server runs, written from where its open links go.
   const inspectedCode =
     !listInfo && selected.length === 1 && selected[0].data.kind === 'server'
@@ -1472,7 +1474,8 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
     const back = sideOpener.current
     ;(back?.isConnected && !(back as HTMLButtonElement).disabled ? back : goalsButton.current)?.focus()
   }, [])
-  const toggleSide = (mode: Side, opener: HTMLElement) => (side === mode ? closeSide() : openSide(mode, opener))
+  // A panel hidden under a piece, a link or code comes back to the front; only the one in view closes.
+  const toggleSide = (mode: Side, opener: HTMLElement) => (side === mode && sideShown ? closeSide() : openSide(mode, opener))
   useEffect(() => {
     if (!side || !focusSide.current) return
     focusSide.current = false
@@ -1617,7 +1620,8 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   const perMillion = costPerMillion(cost, level)
   const selectNode = (id: string) => setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })))
   const goalsTitle = finished ? 'Resultado' : free ? 'Medidas' : 'Metas'
-  const sideShown = !!side && !codeChallenge && !inspected && !selectedLink
+  // Once the phase is won, going on is the one primary action (the yellow "Próxima fase"); running again steps back.
+  const advance = finished && run.summary.passed.all && !free && !!next
   // The glossary term open on the goals sheet, shown pinned to its bottom like on a piece's panel.
   const [sideTerm, setSideTerm] = useState<GlossaryEntry | null>(null)
   const sideTermId = useId()
@@ -1703,7 +1707,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
               <button
                 type="button"
                 className="btn btn--ghost btn--small"
-                aria-expanded={side === 'traffic'}
+                aria-expanded={sideShown && side === 'traffic'}
                 aria-controls="side"
                 onClick={(e) => toggleSide('traffic', e.currentTarget)}
               >
@@ -1714,7 +1718,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
               ref={goalsButton}
               type="button"
               className="btn btn--ghost btn--small"
-              aria-expanded={side === 'goals'}
+              aria-expanded={sideShown && side === 'goals'}
               aria-controls="side"
               onClick={(e) => toggleSide('goals', e.currentTarget)}
             >
@@ -2210,7 +2214,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
             {play.free ? 'Recomeçar desenho' : 'Recomeçar fase'}
           </button>
           <button
-            className="btn btn--primary run"
+            className={`btn ${advance ? 'btn--ghost' : 'btn--primary'} run`}
             onClick={start}
             disabled={running || computing || !!play.free?.blocked || !diagnosed}
             aria-busy={running || computing}
@@ -2339,7 +2343,7 @@ function Result({
           <Stars count={stars} />
           {xpGained > 0 && <span className="stars-line__xp">+{xpGained} XP</span>}
           {next && (
-            <button type="button" className="btn btn--ghost btn--small" onClick={next}>
+            <button type="button" className="btn btn--primary btn--small" onClick={next}>
               Próxima fase
             </button>
           )}
