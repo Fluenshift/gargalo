@@ -249,10 +249,24 @@ describe('migrations', () => {
     expect(await answer({ op: 'migrate', project: broken }, dbs)).toEqual({ failed: expect.stringContaining('A migração migrations/002_b.sql falhou:') })
     expect(await call({ op: 'rows', project, table: 'a', limit: 1 })).toEqual({ columns: ['id'], rows: [] })
     expect(await call({ op: 'rows', project, table: '_migrations', limit: 5 })).toMatchObject({ rows: [{ name: '001_a.sql' }] })
-    // Every call flushes the dev database to IndexedDB before answering.
+    // Every call flushes the dev database to IndexedDB before answering (PGlite's own queries flush too: none here, no migrations).
     const sync = vi.spyOn(devPg, 'syncToFs')
-    expect(await call({ op: 'open', project })).toEqual({ remade: false })
+    expect(await call({ op: 'open', project: { ...project, files: { 'src/index.ts': project.files['src/index.ts'] } } })).toEqual({ remade: false })
     expect(sync).toHaveBeenCalledOnce()
+  })
+
+  it('applies the pending migrations when the dev database opens, as bun start does, so requests find the tables', async () => {
+    await call({ op: 'reset', project })
+    const reads = withFiles(project, {
+      'src/index.ts': `export default { async fetch(_req: Request, env: { db: { query(sql: string): Promise<unknown[]> } }) {\n  return Response.json(await env.db.query('SELECT * FROM a'))\n} }`,
+    })
+    expect(await call({ op: 'open', project: reads })).toEqual({ remade: false })
+    expect(await call({ op: 'rows', project, table: '_migrations', limit: 5 })).toMatchObject({
+      rows: [{ name: '001_a.sql' }, { name: '002_b.sql' }, { name: '010_c.sql' }],
+    })
+    expect((await send(reads, '/')).response).toMatchObject({ status: 200, body: '[]' })
+    const broken = withFiles(project, { 'migrations/011_d.sql': 'ALTER TABLE nada ADD COLUMN x int;' })
+    expect(await answer({ op: 'open', project: broken }, dbs)).toEqual({ failed: expect.stringContaining('A migração migrations/011_d.sql falhou:') })
   })
 
   it('tells, once, that the dev database was made again', async () => {
