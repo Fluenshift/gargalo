@@ -592,6 +592,23 @@ ul {
   border-bottom: 1px solid var(--line);
 }
 
+.yard__next {
+  flex: none;
+  margin: 0;
+  padding: var(--space-6) var(--space-28);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  font-size: var(--text-sm);
+  color: var(--hot);
+}
+
+.dock__later {
+  flex: none;
+  align-self: center;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
 .yard__step {
   flex: 1;
   display: flex;
