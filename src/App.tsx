@@ -2231,12 +2231,13 @@ function Meter({
   )
 }
 
-const BOTTLENECK_TEXT: Record<Bottleneck['reason'], (lost: number) => string> = {
-  drops: (lost) => `Descartou ${count(lost)} requisições por excesso de carga.`,
-  down: (lost) => `Ficou fora do ar sem outra peça para assumir, e ${count(lost)} requisições se perderam.`,
-  flaky: (lost) => `Falhou ${count(lost)} requisições ao acaso, sem relação com a carga: um defeito, não falta de capacidade.`,
-  limited: (lost) => `Recusou ${count(lost)} requisições de usuários com 429: o que está atrás dele não aguentava mais.`,
-  latency: () => 'Nada se perdeu, mas foi onde as requisições mais esperaram.',
+const BOTTLENECK_TEXT: Record<Bottleneck['reason'], (neck: Bottleneck) => string> = {
+  drops: ({ lost }) => `Descartou ${count(lost)} requisições por excesso de carga.`,
+  down: ({ lost }) => `Ficou fora do ar sem outra peça para assumir, e ${count(lost)} requisições se perderam.`,
+  flaky: ({ lost }) => `Falhou ${count(lost)} requisições ao acaso, sem relação com a carga: um defeito, não falta de capacidade.`,
+  limited: ({ lost }) => `Recusou ${count(lost)} requisições de usuários com 429: o que está atrás dele não aguentava mais.`,
+  busiest: ({ peak = 0 }) =>
+    `Nada se perdeu. Foi a peça mais perto do limite, com ${Math.round(peak * 100)}% de utilização no pico: se o tráfego subir, é ela que começa a descartar.`,
 }
 
 /** What the run's result says first: the verdict, also read out by screen readers. */
@@ -2384,7 +2385,7 @@ function Result({
       )}
       {neck && (
         <p className="debrief__neck">
-          Gargalo principal: <strong>{SPECS[neck.kind].label}</strong>. {BOTTLENECK_TEXT[neck.reason](neck.lost)}{' '}
+          Gargalo principal: <strong>{SPECS[neck.kind].label}</strong>. {BOTTLENECK_TEXT[neck.reason](neck)}{' '}
           <button className="meter__link" onClick={(e) => onConcept(neck.kind, e.currentTarget)} aria-label={`Como funciona: ${SPECS[neck.kind].label}`}>
             Como funciona
           </button>

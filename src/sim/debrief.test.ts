@@ -3,6 +3,7 @@ import { LEVELS } from '../levels'
 import { ALTERNATIVES } from '../alternatives'
 import { bottleneck, nodeName, timeline } from './debrief'
 import { runLevel } from './engine'
+import { mostSaturated } from './metrics'
 import type { Architecture, Kind, Level } from './model'
 
 function arch(edges: [string, string][]): Architecture {
@@ -129,10 +130,24 @@ describe('bottleneck', () => {
     expect(neck.lost).toBeLessThan(ticks.reduce((s, t) => s + t.rps, 0))
   })
 
-  it('falls back to the slowest piece when nothing was lost', () => {
+  it('falls back to the piece closest to its limit when nothing was lost, the one the console calls most loaded', () => {
+    // Saiu no jornal with four servers: each server is slower than the bank, but the bank is busier.
+    const level = LEVELS.find((l) => l.id === 'primeiro-deploy')!
     const a = lbServers(4, ['db'])
-    const result = bottleneck(a, runLevel(a, { ...spike, traffic: [{ from: 0, rps: 300 }], failures: [] }).ticks)
-    expect(result).toMatchObject({ kind: 'server', reason: 'latency', lost: 0 })
+    const { ticks } = runLevel(a, level)
+    const result = bottleneck(a, ticks)
+    expect(result).toMatchObject({ kind: 'db', reason: 'busiest', lost: 0 })
+    expect(a.nodes.find((n) => n.id === mostSaturated(ticks.at(-1)!))!.kind).toBe('db')
+    expect(result!.peak).toBeCloseTo(0.63, 2)
+  })
+
+  it('blames no piece when requests were lost to a missing link', () => {
+    // Colocar no ar with the server and no bank: reads and writes have nowhere to go.
+    const level = LEVELS.find((l) => l.id === 'colocar-no-ar')!
+    const a = arch([['client', 'server']])
+    const { ticks, summary } = runLevel(a, level)
+    expect(summary.failed.noRoute).toBeGreaterThan(0)
+    expect(bottleneck(a, ticks)).toBeUndefined()
   })
 })
 

@@ -17,11 +17,14 @@ export interface Bottleneck {
   /**
    * drops: refused load above capacity. down: was offline with nothing to take over. flaky: failed
    * calls at random, whatever the load (a partner's blips, a version with a bug).
-   * limited: lost nothing, but turned users away with 429s. latency: nothing lost, but slowest.
+   * limited: lost nothing, but turned users away with 429s. busiest: nothing lost, but the
+   * closest to its limit (the same measure as the console's "most loaded").
    */
-  reason: 'drops' | 'down' | 'flaky' | 'limited' | 'latency'
-  /** Requests lost or refused there over the run, retries included (0 for latency). */
+  reason: 'drops' | 'down' | 'flaky' | 'limited' | 'busiest'
+  /** Requests lost or refused there over the run, retries included (0 for busiest). */
   lost: number
+  /** busiest: the piece's highest utilization in the run. */
+  peak?: number
 }
 
 const HOT_UTILIZATION = 0.9
@@ -187,10 +190,14 @@ export function timeline(arch: Architecture, ticks: TickResult[]): DebriefEvent[
   return events.sort((a, b) => a.t - b.t)
 }
 
-/** The kind of piece that hurt the run most: where requests were lost, or else where they waited longest. */
+/**
+ * The kind of piece that hurt the run most: where requests were lost, or else, when nothing was
+ * lost at all, the piece closest to its limit. Undefined when requests were lost outside any piece
+ * (a missing link, an open breaker): no piece is to blame, and the hints name the cause.
+ */
 export function bottleneck(arch: Architecture, ticks: TickResult[]): Bottleneck | undefined {
   const lost = new Map<Kind, { drops: number; down: number; flaky: number }>()
-  let slowest: { kind: Kind; latencyMs: number } | undefined
+  let busiest: { kind: Kind; utilization: number } | undefined
   for (const tick of ticks) {
     for (const [id, stats] of Object.entries(tick.nodes)) {
       const kind = arch.nodes.find((n) => n.id === id)!.kind
@@ -198,9 +205,7 @@ export function bottleneck(arch: Architecture, ticks: TickResult[]): Bottleneck 
       entry[stats.down ? 'down' : 'drops'] += stats.lost - (stats.blips ?? 0)
       entry.flaky += stats.blips ?? 0
       lost.set(kind, entry)
-      if (!stats.down && stats.load > 0 && stats.latencyMs > (slowest?.latencyMs ?? 0)) {
-        slowest = { kind, latencyMs: stats.latencyMs }
-      }
+      if (!stats.down && stats.utilization > (busiest?.utilization ?? 0)) busiest = { kind, utilization: stats.utilization }
     }
   }
   let worst: Bottleneck | undefined
@@ -223,7 +228,9 @@ export function bottleneck(arch: Architecture, ticks: TickResult[]): Bottleneck 
     const kind = [...refusedBy].sort((a, b) => b[1] - a[1])[0][0]
     return { kind, reason: 'limited', lost: refusedUsers }
   }
-  return slowest && { kind: slowest.kind, reason: 'latency', lost: 0 }
+  const failed = ticks.reduce((sum, tick) => sum + Object.values(tick.failed).reduce((a, b) => a + b, 0), 0)
+  if (failed >= 1) return undefined
+  return busiest && { kind: busiest.kind, reason: 'busiest', lost: 0, peak: busiest.utilization }
 }
 
 function capitalize(text: string): string {
