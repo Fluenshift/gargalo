@@ -248,7 +248,7 @@ export function levelOf(system: FreeSystem): Level {
   const briefing = [
     `${num(t.rps) ? t.rps.toLocaleString('pt-BR') : '?'} req/s: ${share}.`,
     system.question,
-    'Modo livre: sem metas. O selo mostra só o que foi medido.',
+    'Modo livre: sem metas. A folha mostra só o que foi medido.',
   ]
     .filter(Boolean)
     .join(' ')

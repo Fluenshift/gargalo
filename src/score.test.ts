@@ -10,6 +10,7 @@ import {
   loadResults,
   oficinaXp,
   rankFor,
+  verdictOf,
   record,
   starGaps,
   starsFor,
@@ -129,5 +130,22 @@ describe('incident XP', () => {
     const results = { 'incidente:a': result(2), 'incidente:b': result(1), 'oficina:x': result(3) }
     expect(incidentXp(results)).toBe(2 * XP_PER_LEVEL + 3 * XP_PER_STAR)
     expect(totalXp(results)).toBe(oficinaXp(results) + incidentXp(results))
+  })
+})
+
+describe('verdictOf', () => {
+  const passed = { availability: true, p99: true, cost: true, stale: true, duplicates: true, all: true }
+  it('names the goals that failed, since the sheet may be out of view', () => {
+    expect(verdictOf(false, { ...passed, availability: false, all: false })).toBe(
+      'Ainda não. Faltou a meta de disponibilidade: a folha de metas, abaixo, mostra o medido.',
+    )
+    expect(verdictOf(false, { ...passed, availability: false, p99: false, cost: false, all: false })).toMatch(
+      /^Ainda não\. Faltaram as metas de disponibilidade, latência p99 e custo mensal:/,
+    )
+  })
+
+  it('says the phase is done when every goal passed, and only reports in free mode', () => {
+    expect(verdictOf(false, passed)).toBe('Fase concluída. Todas as metas foram cumpridas.')
+    expect(verdictOf(true, { ...passed, availability: false, all: false })).toMatch(/^Rodada concluída\./)
   })
 })

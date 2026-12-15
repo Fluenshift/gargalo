@@ -66,7 +66,7 @@ export function FreeSystems({
           Modo livre
         </h1>
         <p className="career__lede">
-          Monte o sistema que quiser, defina o tráfego e rode a simulação. Sem metas: o selo mostra só o que foi medido. Cada sistema fica salvo aqui neste
+          Monte o sistema que quiser, defina o tráfego e rode a simulação. Sem metas: a folha mostra só o que foi medido. Cada sistema fica salvo aqui neste
           navegador.
         </p>
         <div className="career__actions">

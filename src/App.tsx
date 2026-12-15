@@ -67,7 +67,7 @@ import {
 import type { FreeSystem, SavedDesign } from './freeMode'
 import { Stars } from './Stars'
 import { GoalRow } from './GoalRow'
-import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, xpGain } from './score'
+import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, verdictOf, xpGain } from './score'
 import { FRESH_INCIDENT, HINTS, findIncident, diagnoses, incidentStars, incidentStateKey, loadIncidentState } from './incidents'
 import type { IncidentLevel, IncidentState } from './incidents'
 import type { LevelResult, Results } from './score'
@@ -2111,7 +2111,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
 
         {/* Always on the page, so screen readers announce the verdict when it arrives. */}
         <p className="sr-only" role="status" aria-live="polite">
-          {finished ? verdictOf(free, run.summary.passed.all && !free) : ''}
+          {finished ? verdictOf(free, run.summary.passed) : ''}
         </p>
       </main>
 
@@ -2240,11 +2240,6 @@ const BOTTLENECK_TEXT: Record<Bottleneck['reason'], (neck: Bottleneck) => string
     `Nada se perdeu. Foi a peça mais perto do limite, com ${Math.round(peak * 100)}% de utilização no pico: se o tráfego subir, é ela que começa a descartar.`,
 }
 
-/** What the run's result says first: the verdict, also read out by screen readers. */
-function verdictOf(free: boolean, won: boolean): string {
-  if (free) return 'Rodada concluída. O selo da folha mostra o que foi medido.'
-  return won ? 'Fase concluída. Todas as metas foram cumpridas.' : 'Ainda não. Veja no selo da folha qual meta falhou.'
-}
 
 function Result({
   summary,
@@ -2293,7 +2288,7 @@ function Result({
   const gaps = starGaps(summary, level)
   return (
     <section className={`result ${free ? 'result--free' : won ? 'result--pass' : 'result--fail'}`}>
-      <h2>{starsOverride !== undefined && won ? 'Incidente resolvido. A correção cumpre todas as metas.' : verdictOf(free, won)}</h2>
+      <h2>{starsOverride !== undefined && won ? 'Incidente resolvido. A correção cumpre todas as metas.' : verdictOf(free, summary.passed)}</h2>
       {won && (
         <div className="stars-line">
           <Stars count={stars} />
