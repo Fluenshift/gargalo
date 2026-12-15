@@ -1026,13 +1026,6 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   }, [])
 
   useEffect(() => {
-    const added = nodes.find((n) => n.id === pendingFit.current)
-    if (!added?.measured?.width) return
-    pendingFit.current = null
-    fitView({ ...FIT_VIEW, duration: prefersReducedMotion() ? 0 : 250 })
-  }, [nodes, fitView])
-
-  useEffect(() => {
     if (!running) return
     const id = setInterval(() => setShown((s) => s + 1), TICK_MS)
     return () => clearInterval(id)
@@ -1078,10 +1071,9 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   const [notice, setNotice] = useState<string | null>(null)
   // Over the canvas: the brief card, the phases popover and the right panel (goals and result, or traffic).
   const [briefOpen, setBriefOpen] = useState(true)
-  // The brief counts as read once it is put away or the drawing changes, and stays read.
-  const [openedDesign] = useState(designJson)
+  // The brief counts as read once the player puts it away (Recolher, Briefing, or Rodar), and stays read.
   const [briefRead, setBriefRead] = useState(false)
-  if (!briefRead && (!briefOpen || designJson !== openedDesign)) setBriefRead(true)
+  if (!briefRead && !briefOpen) setBriefRead(true)
   const [firstFitOptions] = useState(firstFit)
   const [phasesOpen, setPhasesOpen] = useState(false)
   const [side, setSide] = useState<Side | null>(null)
@@ -1119,6 +1111,51 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
     buttons[i].focus()
   }
   const canvasRef = useRef<HTMLDivElement>(null)
+  /** Fits the drawing into the part of the canvas no panel covers: the title block, the open brief and the right panel. */
+  const fitFree = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const box = canvas.getBoundingClientRect()
+    const shown = (sel: string) => {
+      const el = document.querySelector<HTMLElement>(sel)
+      return el && !el.hidden ? el.getBoundingClientRect() : null
+    }
+    const wide = window.matchMedia('(min-width: 641px)').matches
+    const brief = shown('#brief')
+    const side = shown('#side')
+    const head = document.querySelector('.phase__actions')?.getBoundingClientRect()
+    const gap = 24
+    const padding = wide
+      ? {
+          top: (head ? head.bottom - box.top : 0) + gap,
+          left: brief ? brief.right - box.left + gap : gap,
+          right: side ? box.right - side.left + gap : gap,
+          bottom: gap,
+        }
+      : // On a phone the brief and the panel are sheets over the bottom of the canvas.
+        {
+          top: (head ? head.bottom - box.top : 0) + gap,
+          left: gap,
+          right: gap,
+          bottom: Math.max(...[brief, side].map((r) => (r ? box.bottom - r.top : 0))) + gap,
+        }
+    // Wide: never smaller than a legible card; a big drawing is panned instead of shrunk to dots.
+    fitView({ padding, maxZoom: 1, ...(wide ? { minZoom: 0.55 } : {}), duration: prefersReducedMotion() ? 0 : 250 })
+  }, [fitView])
+
+  useEffect(() => {
+    const added = nodes.find((n) => n.id === pendingFit.current)
+    if (!added?.measured?.width) return
+    pendingFit.current = null
+    fitFree()
+  }, [nodes, fitFree])
+
+  // Folding or opening the brief frees or covers the left of the canvas.
+  const firstBrief = useRef(true)
+  useEffect(() => {
+    if (firstBrief.current) firstBrief.current = false
+    else fitFree()
+  }, [briefOpen, fitFree])
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [dragging, setDragging] = useState(false)
   const [overTrash, setOverTrash] = useState(false)
@@ -1394,9 +1431,12 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
       return
     }
     clearRun()
-    const sameKind = nodes.filter((n) => n.data.kind === kind).length
     const id = pieceId(kind)
-    setNodes((ns) => [...ns, { id, type: 'component', position: { x: COLUMN[kind], y: (FIRST_ROW[kind] ?? 20) + sameKind * 100 }, data: { kind } }])
+    // The first spot of the piece's column that no other card covers (cards are about 184 x 90).
+    const x = COLUMN[kind]
+    let y = FIRST_ROW[kind] ?? 20
+    while (nodes.some((n) => Math.abs(n.position.x - x) < 190 && Math.abs(n.position.y - y) < 100)) y += 100
+    setNodes((ns) => [...ns, { id, type: 'component', position: { x, y }, data: { kind } }])
     pendingFit.current = id
   }
 
@@ -1515,7 +1555,12 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
     }
     if (window.matchMedia('(min-width: 641px)').matches) {
       const panel = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--inspector-width')) || 0
-      fitView({ padding: { top: '120px', bottom: '24px', left: '24px', right: `${panel + 48}px` }, maxZoom: 1, duration: prefersReducedMotion() ? 0 : 250 })
+      fitView({
+        padding: { top: '120px', bottom: '24px', left: '24px', right: `${panel + 48}px` },
+        maxZoom: 1,
+        minZoom: 0.55,
+        duration: prefersReducedMotion() ? 0 : 250,
+      })
     }
     const id = ++runId.current
     setComputing(true)
@@ -2166,9 +2211,9 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
           Peças
         </h2>
         <ul className="dock__parts" aria-labelledby="parts-title">
-          {/* What you can use comes first; locked pieces trail at the end of the dock. */}
-          {[...play.pieces]
-            .sort((a, b) => Number(!play.unlock(a).unlocked) - Number(!play.unlock(b).unlocked))
+          {/* Only what you can use; the pieces of later companies are just counted. */}
+          {play.pieces
+            .filter((kind) => play.unlock(kind).unlocked)
             .map((kind) => {
               const unlock = play.unlock(kind)
               const detail = !unlock.unlocked
@@ -2202,6 +2247,9 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                 </li>
               )
             })}
+          {play.pieces.some((k) => !play.unlock(k).unlocked) && (
+            <li className="dock__later">+{play.pieces.filter((k) => !play.unlock(k).unlocked).length} peças chegam nas próximas empresas</li>
+          )}
         </ul>
         {play.free?.blocked && (
           <p className="hint dock__blocked" role="status">

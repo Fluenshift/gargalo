@@ -34,48 +34,56 @@ const BADGE: Partial<Record<StepState, ReactNode>> = { done: '✓', fail: '✗',
 export function YardStrip({ input, goals, passed, onNext }: { input: YardInput; goals: Goals; passed?: RunSummary['passed']; onNext?: () => void }) {
   const states = yardSteps(input)
   const marks = passed && goalMarks(goals, passed)
+  const missed = states.run === 'fail' && marks ? marks.filter((m) => !m.ok).map((m) => m.name) : []
   return (
-    <ol className="yard" aria-label="Passos da fase">
-      {STEPS.map(({ key, label, icon }) => {
-        const state = states[key]
-        if (!state) return null
-        const body = (
-          <>
-            <span className="yard__box" aria-hidden="true">
-              {key === 'goals' && marks ? (
-                <span className="yard__marks">
-                  {marks.map((m) => (
-                    <span key={m.name} className={m.ok ? 'is-ok' : 'is-bad'}>
-                      {m.ok ? '✓' : '✗'}
-                    </span>
-                  ))}
-                </span>
-              ) : (
-                icon
-              )}
-              {BADGE[state] && <span className="yard__badge">{BADGE[state]}</span>}
-            </span>
-            <span className="yard__label">
-              {label}
-              <span className="sr-only">
-                : {STATE_TEXT[state]}
-                {key === 'goals' && marks && ` (${marks.map((m) => `${m.name} ${m.ok ? 'passou' : 'falhou'}`).join(', ')})`}
+    <>
+      <ol className="yard" aria-label="Passos da fase">
+        {STEPS.map(({ key, label, icon }) => {
+          const state = states[key]
+          if (!state) return null
+          const body = (
+            <>
+              <span className="yard__box" aria-hidden="true">
+                {key === 'goals' && marks ? (
+                  <span className="yard__marks">
+                    {marks.map((m) => (
+                      <span key={m.name} className={m.ok ? 'is-ok' : 'is-bad'}>
+                        {m.ok ? '✓' : '✗'}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  icon
+                )}
+                {BADGE[state] && <span className="yard__badge">{BADGE[state]}</span>}
               </span>
-            </span>
-          </>
-        )
-        return (
-          <li key={key} className={`yard__step is-${state}`} aria-current={state === 'now' ? 'step' : undefined}>
-            {key === 'next' && onNext && state !== 'lock' ? (
-              <button type="button" className="yard__item yard__go" onClick={onNext}>
-                {body}
-              </button>
-            ) : (
-              <span className="yard__item">{body}</span>
-            )}
-          </li>
-        )
-      })}
-    </ol>
+              <span className="yard__label">
+                {label}
+                <span className="sr-only">
+                  : {STATE_TEXT[state]}
+                  {key === 'goals' && marks && ` (${marks.map((m) => `${m.name} ${m.ok ? 'passou' : 'falhou'}`).join(', ')})`}
+                </span>
+              </span>
+            </>
+          )
+          return (
+            <li key={key} className={`yard__step is-${state}`} aria-current={state === 'now' ? 'step' : undefined}>
+              {key === 'next' && onNext && state !== 'lock' ? (
+                <button type="button" className="yard__item yard__go" onClick={onNext}>
+                  {body}
+                </button>
+              ) : (
+                <span className="yard__item">{body}</span>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+      {missed.length > 0 && (
+        <p className="yard__next" role="status">
+          Não passou em {missed.join(', ')}. Abra Metas, leia o diagnóstico e ajuste o desenho.
+        </p>
+      )}
+    </>
   )
 }
