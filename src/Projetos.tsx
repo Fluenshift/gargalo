@@ -243,7 +243,6 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
               setTool('requisicao')
               setPrefill(next)
             }}
-            onRun={() => runTests()}
           />
         </section>
       </div>

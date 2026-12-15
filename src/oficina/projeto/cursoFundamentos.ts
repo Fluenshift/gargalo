@@ -57,10 +57,9 @@ const PASSOS_MAQUINA: GuidedStep[] = [
   },
   {
     title: 'Envie o projeto',
-    do: 'Em Envie para conferir, envie a pasta do kit. A conferência roda os testes de novo.',
+    do: 'Em 4, Envie para conferir, clique em Enviar pasta e escolha a pasta do kit. O resultado aparece em 5, Conferência.',
     learn:
       'A conferência roda os mesmos testes do kit, num banco novo, e nas próximas entregas soma testes escondidos. Passou, a entrega ganha as estrelas e a próxima abre.',
-    check: { kind: 'request', path: '/status', status: 200, body: { mural: 'no ar' } },
   },
 ]
 
@@ -68,7 +67,7 @@ const maquina: Stage = {
   id: 'maquina',
   title: 'A máquina',
   statement: 'Prepare a máquina: instale o Bun, abra o kit na sua IDE, veja o teste do mural falhar e faça ele passar.',
-  rules: ['RN-1. GET /status responde 200 com { "mural": "no ar" }.'],
+  rules: ['RN-1. GET /status responde [200](status-200) com { "mural": "no ar" }.'],
   contract: [{ endpoint: 'GET /status', output: '200 { "mural": "no ar" }' }],
   steps: PASSOS_MAQUINA,
   files: ['src/index.ts'],

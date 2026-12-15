@@ -83,12 +83,11 @@ interface GuidedProps {
   course: string
   stage: Stage
   project: Project
-  onRun: () => void
   onTry: (prefill: Prefill) => void
 }
 
 /** A stage's guided steps (#137), one at a time: the concept, the pattern in code, its docs, and a check of that step alone. */
-function Guiado({ course, stage, project, onRun, onTry }: GuidedProps) {
+function Guiado({ course, stage, project, onTry }: GuidedProps) {
   const steps = stage.steps!.map((s) => stepFor(s, project.framework))
   const last = steps.length - 1
   const [step, go] = useStep(course, stage.id, last)
@@ -204,13 +203,10 @@ function Guiado({ course, stage, project, onRun, onTry }: GuidedProps) {
           <button type="button" className="btn btn--ghost btn--small" onClick={() => go(step - 1)} disabled={step === 0}>
             Voltar
           </button>
-          {step < last ? (
+          {/* The last step has no button of its own: the envio (4) and the conferência (5) beside it are the actions (#271). */}
+          {step < last && (
             <button type="button" className="btn btn--ghost btn--small" onClick={next}>
               Prosseguir
-            </button>
-          ) : (
-            <button type="button" className="btn btn--ghost btn--small" onClick={onRun}>
-              Conferir o último envio
             </button>
           )}
         </div>
@@ -462,8 +458,9 @@ export function Resultados({ s, project, warming }: { s: StageState; project: Pr
 }
 
 /** The briefing (#241): 1, what this stage builds, with its rules and contract when it has them; 2, the current step. */
-export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Project; onTry: (prefill: Prefill) => void; onRun: () => void }) {
+export function Etapa({ s, project, onTry }: { s: StageState; project: Project; onTry: (prefill: Prefill) => void }) {
   const { course, stage } = s
+  const docs = docsFor(project.framework).flatMap((d) => d.entries)
   return (
     <div className="etapa">
       <div className="etapa__parte">
@@ -479,7 +476,7 @@ export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Pr
             </h4>
             <ul className="etapa__rules">
               {stage.rules.map((rule) => (
-                <li key={rule}>{rule}</li>
+                <li key={rule}>{linked(rule, docs)}</li>
               ))}
             </ul>
           </section>
@@ -492,7 +489,7 @@ export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Pr
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Endpoint</th>
+                  <th scope="col">{linked('[Endpoint](endpoint)', docs)}</th>
                   <th scope="col">Entrada</th>
                   <th scope="col">Saída</th>
                   <th scope="col">Erros</th>
@@ -521,7 +518,7 @@ export function Etapa({ s, project, onTry, onRun }: { s: StageState; project: Pr
           <h3 className="mesa__title">
             <span className="mesa__n">2</span>Passo a passo
           </h3>
-          <Guiado key={`${course.id}:${stage.id}`} course={course.id} stage={stage} project={project} onRun={onRun} onTry={onTry} />
+          <Guiado key={`${course.id}:${stage.id}`} course={course.id} stage={stage} project={project} onTry={onTry} />
         </div>
       )}
     </div>
