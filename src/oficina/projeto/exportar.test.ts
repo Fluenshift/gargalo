@@ -6,11 +6,12 @@ import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { dependencies as GAME } from '../../../package.json'
 import type { Results } from '../../score'
+import { cursoFundamentos } from './cursoFundamentos'
 import { cursoPedidos } from './cursoPedidos'
 import { cursoWebhooks } from './cursoWebhooks'
 import { exportFiles, importedPackages, slugOf, type ExportContext } from './exportar'
 import { buildOpenApi } from './openapi'
-import { starter, type Project } from './project'
+import { blank, starter, type Project } from './project'
 import { revisaoCourse, revisaoStarter } from './revisao'
 import { stageResultId, type ProjectCourse, type Stage } from './stage'
 import { unzip, zip } from './zip'
@@ -42,7 +43,6 @@ describe('exportFiles on the e-commerce reference project', () => {
       'openapi.json',
       'README.md',
       'src/infra/banco.ts',
-      'src/infra/loja.ts',
       'src/infra/migrar.ts',
       'src/infra/servidor.ts',
       'tests/suporte.ts',
@@ -107,8 +107,7 @@ describe('exportFiles on the e-commerce reference project', () => {
       '## O que a API faz',
       '## Etapas concluídas',
       '## Como rodar',
-      'Com Docker',
-      'Sem Docker',
+      '### Com o Postgres do Docker (opcional)',
       '## Testes',
       '## Publicar no GitHub',
     ])
@@ -116,6 +115,9 @@ describe('exportFiles on the e-commerce reference project', () => {
     expect(readme).toContain('`GET /produtos/{id}`')
     for (const command of ['bun install', 'bun start', 'bun run test', 'bun run migrar', 'bun run test:historico']) expect(readme, command).toContain(command)
     expect(readme).not.toMatch(/\bnpm\b|Node 22/)
+    // #271: no shell-specific `export`; the .env that Bun reads works in PowerShell and bash alike.
+    expect(readme).not.toMatch(/^export /m)
+    expect(readme).toContain('cp .env.example .env')
     expect(readme).toContain('Health check (3 de 3 estrelas)')
     expect(readme).toContain('https://github.com/new')
     const commands = [
@@ -154,6 +156,57 @@ describe('exportFiles on the e-commerce reference project', () => {
   it('zips and unzips to the same files', () => {
     expect(unzip(zip(files))).toEqual(files)
     expect(unzip(zip(files))['README.md']).toContain('git push -u origin main')
+  })
+})
+
+// #271: the first kit a beginner opens has only what delivery 1 uses: no Docker, no webhook store, no OpenAPI yet.
+describe("Fundamentos' first kit", () => {
+  const first: Project = { ...blank('mural', 'hono'), files: { ...blank('mural', 'hono').files, ...cursoFundamentos.starterFiles!.hono } }
+  const files = exportFiles(first, ctx({ name: 'Mural de recados', course: cursoFundamentos, results: {}, stage: 0 }))
+
+  it('carries the code, the tests and the runtime, and nothing a later delivery needs', () => {
+    expect(Object.keys(files).sort()).toEqual([
+      '.gitignore',
+      'README.md',
+      'package.json',
+      'src/env.ts',
+      'src/index.ts',
+      'src/infra/banco.ts',
+      'src/infra/conferir.ts',
+      'src/infra/migrar.ts',
+      'src/infra/servidor.ts',
+      'tests/etapa-01-maquina.test.ts',
+      'tests/suporte.ts',
+      'tsconfig.bun.json',
+      'tsconfig.json',
+      'tsconfig.src.json',
+    ])
+    expect(files['src/infra/servidor.ts']).not.toContain('loja')
+    expect(files['tests/suporte.ts']).not.toContain('loja')
+    expect(JSON.parse(files['package.json']).scripts).not.toHaveProperty('banco')
+  })
+
+  it('has a README for a beginner: no Docker, PGlite or WASM, and no routes section before the OpenAPI tab', () => {
+    const readme = files['README.md']
+    expect(readme).not.toMatch(/Docker|PGlite|WASM|^export /m)
+    expect(readme).not.toContain('## O que a API faz')
+    expect(readme).not.toContain('test:historico')
+    for (const command of ['bun install', 'bun start', 'bun run test']) expect(readme, command).toContain(command)
+  })
+
+  it('brings Docker, OpenAPI and the store back where the course uses them', () => {
+    const tabela = cursoFundamentos.stages.findIndex((s) => s.id === 'tabela')
+    const withSql = exportFiles(
+      { ...first, files: cursoFundamentos.stages[tabela].reference.hono },
+      ctx({ course: cursoFundamentos, results: {}, stage: tabela }),
+    )
+    expect(withSql).toHaveProperty(['docker-compose.yml'])
+    const last = cursoFundamentos.stages.length - 1
+    expect(exportFiles(first, ctx({ course: cursoFundamentos, results: {}, stage: last }))).toHaveProperty(['openapi.json'])
+    const webhooks = cursoWebhooks.stages.at(-1)!
+    const store = exportFiles({ id: 'w', framework: 'fetch', files: webhooks.reference.fetch }, ctx({ course: cursoWebhooks, results: {} }))
+    expect(store).toHaveProperty(['src/infra/loja.ts'])
+    expect(store['tests/suporte.ts']).toContain("from '../src/infra/loja'")
   })
 })
 
@@ -307,6 +360,17 @@ describe('the exported acceptance runner', () => {
     const fixed = await exported({ ...revisaoStarter, files: nMaisUm.reference.fetch }, revisaoCourse, nMaisUm)
     for (const caso of [...vazamento.tests, ...nMaisUm.tests]) await fixed.rodar(caso)
     await fixed.close()
+  }, 60_000)
+
+  it("runs Fundamentos' first delivery without the store: the starter fails, the reference passes", async () => {
+    const [maquina] = cursoFundamentos.stages
+    const files = { ...blank('mural', 'fetch').files, ...cursoFundamentos.starterFiles!.fetch }
+    const before = await exported({ id: 'mural', framework: 'fetch', files }, cursoFundamentos, maquina)
+    await expect(before.rodar(maquina.tests[0])).rejects.toThrow(/fora do ar/)
+    await before.close()
+    const after = await exported({ id: 'mural', framework: 'fetch', files: maquina.reference.fetch }, cursoFundamentos, maquina)
+    for (const caso of maquina.tests) await after.rodar(caso)
+    await after.close()
   }, 60_000)
 
   it('passes the webhooks cases: env.fetch reaches the test store there too', async () => {
