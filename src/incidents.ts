@@ -3,10 +3,19 @@
 // cause, and only then fixes the drawing. Each incident is a level built from what the engine
 // already simulates (a piece down, a hot key, a region gone dark); `Level.incident` hides it.
 
+import type { TickResult } from './sim/engine'
 import type { Architecture, Incident, Level } from './sim/model'
 
 /** Hints an incident offers, in order: utilization per piece, the log, where to look. */
 export const HINTS = 3
+
+/** The symptom shown for free (#267): only the pieces that are down or saturated in the tick, with no flows. */
+export const symptomTick = (tick: TickResult): TickResult => ({
+  ...tick,
+  nodes: Object.fromEntries(Object.entries(tick.nodes).filter(([, s]) => s.down || s.dropRate > 0.001 || s.utilization > 0.9)),
+  edges: {},
+  breakers: {},
+})
 
 /** A level that is an incident. */
 export type IncidentLevel = Level & { incident: Incident }

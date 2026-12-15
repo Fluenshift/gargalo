@@ -37,6 +37,7 @@ import {
   CURRENT_KEY,
   PASSED_KEY,
   findStage,
+  incidentUnlock,
   levelStatus,
   loadProgress,
   pieceUnlock,
@@ -68,7 +69,7 @@ import type { FreeSystem, SavedDesign } from './freeMode'
 import { Stars } from './Stars'
 import { GoalRow } from './GoalRow'
 import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, verdictOf, xpGain } from './score'
-import { FRESH_INCIDENT, HINTS, findIncident, diagnoses, incidentStars, incidentStateKey, loadIncidentState } from './incidents'
+import { FRESH_INCIDENT, HINTS, findIncident, symptomTick, diagnoses, incidentStars, incidentStateKey, loadIncidentState } from './incidents'
 import type { IncidentLevel, IncidentState } from './incidents'
 import type { LevelResult, Results } from './score'
 import { NodeCard } from './NodeCard'
@@ -742,12 +743,12 @@ export default function App() {
 
   if (screen === 'incidentes') {
     const incident = incidentId ? findIncident(incidentId) : undefined
-    if (!incident)
+    if (!incident || (!results[`${INCIDENTE_PREFIX}${incident.id}`] && !incidentUnlock(incident, passed).unlocked))
       return (
         <>
           {top}
           <Suspense fallback={null}>
-            <Incidents results={results} onOpen={(id) => navigate(`${pathOf('incidentes')}/${encodeURIComponent(id)}`)} />
+            <Incidents results={results} passed={passed} onOpen={(id) => navigate(`${pathOf('incidentes')}/${encodeURIComponent(id)}`)} />
           </Suspense>
           {profile}
         </>
@@ -990,8 +991,9 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   }
   /** Until the diagnosis is right, an incident's drawing is only there to be read. */
   const diagnosed = !incident || incidentState.diagnosed
-  /** Before any run, the first hint shows each piece as the outage left it in its last second. */
-  const shownTick = tick ?? (incident && !diagnosed && incidentState.hints >= 1 ? outage?.at(-1) : undefined)
+  /** Before any run, the pieces down or saturated show for free; the first hint shows every piece as the outage left it. */
+  const last = incident && !diagnosed ? outage?.at(-1) : undefined
+  const shownTick = tick ?? (last && (incidentState.hints >= 1 ? last : symptomTick(last)))
   // The design as the engine sees it. Moving or selecting pieces leaves it as it was, so it keeps its
   // identity and nothing that reads it is redone on every frame of a drag.
   const designJson = JSON.stringify({ ...toArchitecture(nodes, edges), ...(Object.keys(fixes).length ? { fixes } : {}) })
@@ -2248,7 +2250,9 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
               )
             })}
           {play.pieces.some((k) => !play.unlock(k).unlocked) && (
-            <li className="dock__later">+{play.pieces.filter((k) => !play.unlock(k).unlocked).length} peças chegam nas próximas empresas</li>
+            <li className="dock__later">
+              {((n) => `+${n} ${n === 1 ? 'peça chega' : 'peças chegam'} nas próximas empresas`)(play.pieces.filter((k) => !play.unlock(k).unlocked).length)}
+            </li>
           )}
         </ul>
         {play.free?.blocked && (

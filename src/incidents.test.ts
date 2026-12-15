@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { FRESH_INCIDENT, HINTS, INCIDENTS, INCIDENT_FIXES, diagnoses, findIncident, incidentStars, loadIncidentState } from './incidents'
+import { FRESH_INCIDENT, HINTS, INCIDENTS, INCIDENT_FIXES, diagnoses, findIncident, incidentStars, loadIncidentState, symptomTick } from './incidents'
+import { COMPANIES, incidentUnlock } from './career'
 import { runLevel } from './sim/engine'
 import { canConnect } from './sim/model'
 import type { Architecture } from './sim/model'
@@ -72,5 +73,29 @@ describe('diagnosis and stars', () => {
     expect(loadIncidentState(null)).toEqual(FRESH_INCIDENT)
     expect(loadIncidentState('{')).toEqual(FRESH_INCIDENT)
     expect(loadIncidentState('3')).toEqual(FRESH_INCIDENT)
+  })
+})
+
+describe('incident unlock (#267)', () => {
+  const [catalog, viral] = [findIncident('incidente-catalogo-lento')!, findIncident('incidente-produto-viral')!]
+  it('stays locked until the career opens the company that introduces its pieces', () => {
+    expect(incidentUnlock(catalog, [])).toEqual({ unlocked: false, by: COMPANIES[1] })
+    expect(incidentUnlock(catalog, [COMPANIES[0].boss.id])).toEqual({ unlocked: true })
+  })
+  it('names the company that introduces the last piece', () => {
+    const by = incidentUnlock(findIncident('incidente-metade-fora')!, [])
+    expect(by.unlocked).toBe(false)
+    expect(viral && incidentUnlock(viral, [COMPANIES[0].boss.id, COMPANIES[1].boss.id])).toEqual({ unlocked: true })
+  })
+  it('every piece an incident uses is introduced by some company', () => {
+    for (const l of INCIDENTS)
+      for (const n of l.start!.nodes) expect(n.kind === 'client' || COMPANIES.some((c) => c.unlocks.includes(n.kind)), `${l.id}: ${n.kind}`).toBe(true)
+  })
+  it('shows for free only the pieces down or saturated', () => {
+    const l = catalog
+    const last = runLevel(l.start!, l, l.incident.seed).ticks.at(-1)!
+    const shown = Object.keys(symptomTick(last).nodes)
+    expect(shown).toContain('replica-1')
+    expect(shown).not.toContain('client')
   })
 })
