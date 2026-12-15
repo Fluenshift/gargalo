@@ -3,20 +3,26 @@
 import type { TestCase, TestResult } from '../exercise'
 import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS, TEST_TIMEOUT_MS, TIMEOUT_MESSAGE, callWorker, enqueue, runTestBatches, type StartWorker } from '../runner'
 import type { Project } from './project'
-import type { ProjectCall, ProjectRequest, RequestOutcome, TableRows } from './runtime'
+import type { Opened, ProjectCall, ProjectRequest, RequestOutcome, TableRows } from './runtime'
 
 export { prewarm } from '../runner'
 
 // Opening a project's database from IndexedDB, migrating or reading tables is not the player's code: the load clock, not the 2 s.
 const call = (c: ProjectCall, start?: StartWorker, ms = LOAD_TIMEOUT_MS, message = LOAD_TIMEOUT_MESSAGE) => callWorker({ call: c }, ms, message, start)
 
+/** What the player is told the first time the project is used after its dev database was made again (see devDb.ts). */
+export const REMADE_NOTICE =
+  'O jogo passou para uma versão nova do Postgres, que não abre o banco que este projeto tinha salvo. O banco começou de novo, vazio: ' +
+  'os dados que as requisições gravaram se perderam, mas os arquivos do projeto, com as migrações, continuam aqui.'
+
 /** Sends a request to the project, against its dev database. Never rejects: a timeout or a crash comes back as `error`. */
 export function request(project: Project, req: ProjectRequest, start?: StartWorker): Promise<RequestOutcome> {
   return enqueue(async () => {
     const began = performance.now()
     try {
-      await call({ op: 'open', project }, start)
-      return (await call({ op: 'request', project, request: req }, start, TEST_TIMEOUT_MS, TIMEOUT_MESSAGE)) as RequestOutcome
+      const opened = (await call({ op: 'open', project }, start)) as Opened
+      const outcome = (await call({ op: 'request', project, request: req }, start, TEST_TIMEOUT_MS, TIMEOUT_MESSAGE)) as RequestOutcome
+      return opened.remade ? { ...outcome, notice: REMADE_NOTICE } : outcome
     } catch (err) {
       return { error: { message: (err as Error).message }, logs: [], ms: performance.now() - began, metrics: { queries: 0, rowsRead: 0, handlerMs: 0 } }
     }

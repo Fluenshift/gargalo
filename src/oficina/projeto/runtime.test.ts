@@ -251,8 +251,15 @@ describe('migrations', () => {
     expect(await call({ op: 'rows', project, table: '_migrations', limit: 5 })).toMatchObject({ rows: [{ name: '001_a.sql' }] })
     // Every call flushes the dev database to IndexedDB before answering.
     const sync = vi.spyOn(devPg, 'syncToFs')
-    expect(await call({ op: 'open', project })).toBeUndefined()
+    expect(await call({ op: 'open', project })).toEqual({ remade: false })
     expect(sync).toHaveBeenCalledOnce()
+  })
+
+  it('tells, once, that the dev database was made again', async () => {
+    const remade = new Set([project.id])
+    const told = { ...dbs, remade: (id: string) => remade.delete(id) }
+    expect(await answer({ op: 'open', project }, told)).toEqual({ reply: { remade: true } })
+    expect(await answer({ op: 'open', project }, told)).toEqual({ reply: { remade: false } })
   })
 
   it('drops a project’s dev database without opening it', async () => {

@@ -3,6 +3,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { pgliteDb } from './db'
 import { BLOCKED_NETWORK, errorText, executeTests, type WorkerReady } from './execute'
+import { majorOf, openDev as openSaved } from './projeto/devDb'
 import { answer, executeProjectTests } from './projeto/runtime'
 import type { WorkerMessage } from './runner'
 
@@ -39,17 +40,26 @@ pg.then(
 
 // One project's dev database open at a time, kept in IndexedDB.
 let dev: { id: string; pg: Promise<PGlite> } | undefined
+// Projects whose dev database was made again (an older Postgres had saved it) and whose player hasn't been told yet.
+const remade = new Set<string>()
 function openDev(id: string): Promise<PGlite> {
   if (dev?.id !== id) {
     void dev?.pg.then((db) => db.close()).catch(() => {})
-    const opening: Promise<PGlite> = PGlite.create(`idb://gargalo-projeto-${id}`).catch((err: unknown) => {
-      if (dev?.pg === opening) dev = undefined
-      throw new Error(`Não foi possível abrir o banco do projeto: ${errorText(err)}`, { cause: err })
-    })
+    const opening: Promise<PGlite> = pg
+      .then((test) => openSaved(`idb://gargalo-projeto-${id}`, majorOf(test)!))
+      .then((opened) => {
+        if (opened.remade) remade.add(id)
+        return opened.pg
+      })
+      .catch((err: unknown) => {
+        if (dev?.pg === opening) dev = undefined
+        throw new Error(`Não foi possível abrir o banco do projeto: ${errorText(err)}`, { cause: err })
+      })
     dev = { id, pg: opening }
   }
   return dev.pg
 }
+const told = (id: string) => remade.delete(id)
 
 // PGlite's idb:// keeps each database in IndexedDB under /pglite/<name>.
 async function dropDev(id: string): Promise<void> {
@@ -72,7 +82,7 @@ self.addEventListener('message', (e: MessageEvent<WorkerMessage>) => {
   // The player's code (even its top level) only runs once the network is blocked.
   void pg.then(async (db) => {
     const input = e.data
-    if ('call' in input) post(await answer(input.call, { test: db, dev: openDev, drop: dropDev }))
+    if ('call' in input) post(await answer(input.call, { test: db, dev: openDev, remade: told, drop: dropDev }))
     else if ('project' in input) await executeProjectTests(input, db, post)
     else await executeTests(input, pgliteDb(db), post)
   })

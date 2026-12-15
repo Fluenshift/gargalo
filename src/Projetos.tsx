@@ -149,8 +149,9 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
       level: outcome.error ? 'error' : 'log',
       text: `${method} ${sent} → ${outcome.response?.status ?? 'erro'} · ${Math.round(outcome.ms)} ms`,
     }
+    const notice: ConsoleLine[] = outcome.notice ? [{ level: 'warn', text: outcome.notice }] : []
     const error: ConsoleLine[] = outcome.error ? [{ level: 'error', text: outcome.error.message, error: outcome.error }] : []
-    setLogs((l) => [...l, head, ...outcome.logs, ...error])
+    setLogs((l) => [...l, ...notice, head, ...outcome.logs, ...error])
   }
 
   /** "Baixar kit": the stage's kit, a Bun project with its visible tests (see exportar.ts), made here and handed over as a download. */
