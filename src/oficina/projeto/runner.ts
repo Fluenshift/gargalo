@@ -12,10 +12,11 @@ const call = (c: ProjectCall, start?: StartWorker, ms = LOAD_TIMEOUT_MS, message
 
 /** What the player is told the first time the project is used after its dev database was made again (see devDb.ts). */
 export const REMADE_NOTICE =
-  'O jogo passou para uma versão nova do Postgres, que não abre o banco que este projeto tinha salvo. O banco começou de novo, vazio: ' +
-  'os dados que as requisições gravaram se perderam, mas os arquivos do projeto, com as migrações, continuam aqui.'
+  'O jogo passou para uma versão nova do Postgres, que não abre o banco que este projeto tinha salvo. O banco começou de novo, com as ' +
+  'migrações do projeto aplicadas, mas sem os dados que as requisições tinham gravado.'
 
-/** Sends a request to the project, against its dev database. Never rejects: a timeout or a crash comes back as `error`. */
+/** Sends a request to the project, against its dev database with the pending migrations applied. Never rejects: a timeout, a crash or a
+ *  migration that fails comes back as `error`. */
 export function request(project: Project, req: ProjectRequest, start?: StartWorker): Promise<RequestOutcome> {
   return enqueue(async () => {
     const began = performance.now()

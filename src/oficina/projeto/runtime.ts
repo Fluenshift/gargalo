@@ -65,7 +65,8 @@ export interface Databases {
   drop(projectId: string): Promise<void>
 }
 
-/** What `open` answers: whether the dev database was made again since the last `open`, so the player hears it once. */
+/** What `open` (which also applies the pending migrations) answers: whether the dev database was made again since the last `open`, so the
+ *  player hears it once. */
 export interface Opened {
   remade: boolean
 }
@@ -187,6 +188,8 @@ async function run(call: ProjectCall, dbs: Databases): Promise<unknown> {
   const pg = await dbs.dev(call.project.id)
   switch (call.op) {
     case 'open':
+      // Like the kit's bun start, which migrates and then serves: the requests that follow find the project's tables.
+      if (migrationFiles(call.project.files).length > 0) await migrate(pg, call.project.files)
       return { remade: dbs.remade?.(call.project.id) ?? false } satisfies Opened
     case 'drop':
       return undefined
