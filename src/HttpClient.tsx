@@ -43,6 +43,8 @@ export function HttpClient({
   // A prefill sends several requests before React renders again: each one adds to the history the previous one left.
   const latest = useRef(state)
   const [outcome, setOutcome] = useState<RequestOutcome | null>(null)
+  // A notice about the dev database stays until the player sends again by hand: "Testar agora" sends several requests in a row.
+  const [notice, setNotice] = useState('')
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState('')
   const [saveName, setSaveName] = useState('')
@@ -70,6 +72,7 @@ export function HttpClient({
     const result = await request(project, built.request)
     setSending(false)
     setOutcome(result)
+    if (result.notice) setNotice(result.notice)
     onSent(draft, result)
     keep({
       ...latest.current,
@@ -94,6 +97,7 @@ export function HttpClient({
   }
   const send = (e: FormEvent) => {
     e.preventDefault()
+    setNotice('')
     void sendDraft(draft)
   }
   // Once per prefill (only a new one sends): StrictMode runs effects twice, and a new prefill is a new object.
@@ -180,6 +184,7 @@ export function HttpClient({
 
       {outcome && (
         <section ref={answer} className="http__response" aria-label="Resposta">
+          {notice && <p className="http__notice">{notice}</p>}
           {response ? (
             <>
               <p className="http__meta">

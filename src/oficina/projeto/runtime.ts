@@ -41,6 +41,8 @@ export interface RequestOutcome {
   metrics: RequestMetrics
   /** A Hono app's registered routes (middleware included), to explain a 404; absent for fetch puro or when the code didn't load. */
   routes?: Route[]
+  /** Something the player must know about the dev database before reading the answer, e.g. that it was made again, empty. */
+  notice?: string
 }
 
 export interface Route {
@@ -57,8 +59,15 @@ export interface TableRows {
 export interface Databases {
   test: PGlite
   dev(projectId: string): Promise<PGlite>
+  /** Whether `dev` made the project's database again, empty, since this was last asked (an older Postgres had saved it, see devDb.ts). */
+  remade?(projectId: string): boolean
   /** Closes the project's dev database and deletes it from IndexedDB. */
   drop(projectId: string): Promise<void>
+}
+
+/** What `open` answers: whether the dev database was made again since the last `open`, so the player hears it once. */
+export interface Opened {
+  remade: boolean
 }
 
 export type ProjectCall =
@@ -178,6 +187,7 @@ async function run(call: ProjectCall, dbs: Databases): Promise<unknown> {
   const pg = await dbs.dev(call.project.id)
   switch (call.op) {
     case 'open':
+      return { remade: dbs.remade?.(call.project.id) ?? false } satisfies Opened
     case 'drop':
       return undefined
     case 'request':

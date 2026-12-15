@@ -219,7 +219,7 @@ describe('the exported database adapter', () => {
   }
   let dir: string
   let pg: PGlite
-  let mod: { pgBanco(pool: unknown): Banco; pgliteBanco(pg: PGlite): Banco }
+  let mod: { pgBanco(pool: unknown): Banco; pgliteBanco(pg: PGlite): Banco; abrirBanco(url: string, pasta: string): Promise<Banco> }
   let migrar: (db: Banco, pasta: string) => Promise<string[]>
 
   beforeAll(async () => {
@@ -314,6 +314,15 @@ describe('the exported database adapter', () => {
         expect(await migrar(open(), join(dir, 'sem-migracoes-' + name))).toEqual([])
       })
     })
+
+  // A kit unzipped over an older one keeps its ./.dados, which an older Postgres made (pglite 0.5 ran PostgreSQL 18).
+  it('says what to do when ./.dados came from a kit with another Postgres', async () => {
+    const pasta = join(dir, '.dados')
+    const antigo = await PGlite.create(pasta)
+    await antigo.close()
+    writeFileSync(join(pasta, 'PG_VERSION'), '18\n')
+    await expect(mod.abrirBanco('', pasta)).rejects.toThrow(`Não deu para abrir o banco em ${pasta}. Se a pasta veio de um kit anterior`)
+  })
 })
 
 // A downloaded project's tests/suporte.ts, run here as it is: the Revisão cases catch the leak and the N+1 there too.

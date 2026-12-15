@@ -4746,6 +4746,17 @@ textarea::placeholder {
   overflow: auto;
 }
 
+/* Something about the dev database the player must read before the answer (it was made again, empty): a label, not a state colour. */
+.http__notice {
+  margin: 0;
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-piece);
+  background: var(--wash);
+  font-size: var(--text-xs);
+  color: var(--ink);
+}
+
 .http__meta {
   margin: 0;
   font-size: var(--text-xs);

@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import type { WorkerMessage, StartWorker } from '../runner'
 import { TIMEOUT_MESSAGE } from '../runner'
 import { starter, type Project } from './project'
-import { applyMigrations, dropDev, listTables, prewarm, request, resetDev, runTests, tableRows } from './runner'
+import { REMADE_NOTICE, applyMigrations, dropDev, listTables, prewarm, request, resetDev, runTests, tableRows } from './runner'
 
 // A real thread, so a loop that never ends is cut off the same way the browser worker is.
 const startNodeWorker: StartWorker = (onMessage, onError) => {
@@ -45,6 +45,15 @@ describe('project runner', () => {
     const stuck = await request(project(`export default { fetch() { while (true) {} } }`), { path: '/' }, startNodeWorker)
     expect(stuck).toMatchObject({ error: { message: TIMEOUT_MESSAGE }, logs: [] })
     expect((await request(ok, { path: '/b' }, startNodeWorker)).response?.body).toBe('GET /b ')
+  })
+
+  it('tells, with the answer, that the dev database was made again, the one time the worker says so', async () => {
+    const answered = { response: { status: 200, headers: {}, body: 'ok' }, logs: [], ms: 1, metrics: { queries: 0, rowsRead: 0, handlerMs: 0 } }
+    const opens = [{ remade: true }, { remade: false }]
+    const start = fake((input) => ('call' in input ? [{ reply: input.call.op === 'open' ? opens.shift() : answered }] : []))
+    const p = project('')
+    expect(await request(p, { path: '/' }, start)).toEqual({ ...answered, notice: REMADE_NOTICE })
+    expect(await request(p, { path: '/' }, start)).toEqual(answered)
   })
 
   it('sends the database calls and gives back their replies', async () => {
