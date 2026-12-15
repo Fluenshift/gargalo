@@ -19,7 +19,7 @@ Sucesso é o jogador sair sabendo fazer sozinho o que fez no jogo: escrever uma 
 ## Positioning
 
 - **A simulação mede de verdade.** O motor (fluxo por segundo + amostragem numa fila M/M/1) julga a arquitetura por disponibilidade, latência p99 e custo mensal, não por uma resposta certa.
-- **Código real no navegador.** Na Oficina o jogador escreve TypeScript (Hono ou fetch puro) contra um Postgres de verdade (PGlite), sem instalar nada.
+- **Código real, na sua IDE.** Na Oficina o jogador lê a especificação de um produto e constrói o backend dela em TypeScript (Hono ou fetch puro) contra um Postgres de verdade (PGlite), no próprio computador: baixa o kit da entrega, roda com o Bun e envia para o juiz, que confere no navegador (`docs/specs/oficina-na-ide.md`).
 - **Do zero ao sistema.** O mesmo jogador vai da primeira rota (GET /ola) até a API com pedidos, validação, paginação e autenticação, num percurso contínuo.
 - **Grátis e em português.** Custo zero, sem conta, tudo em pt-BR.
 

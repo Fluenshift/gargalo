@@ -70,7 +70,7 @@ export const INCIDENTS: IncidentLevel[] = [
       ],
       cause: 'replica-fora',
       explanation:
-        'A réplica 1 caiu aos 10s. O health check tirou ela da roda, e a réplica 2 passou a receber todas as leituras que erram o cache: perto do limite, a fila cresce e o p99 sobe. Outra réplica no lugar da que caiu devolve a folga.',
+        'A réplica 1 caiu aos 10s. O health check tirou ela da roda, e a réplica 2 passou a receber todas as leituras que erram o cache: perto do limite, a fila cresce e o p99 sobe. Outra réplica no lugar da que caiu devolve a folga, ligada como as outras: o Cache manda as leituras para ela, e o Banco copia os dados para ela.',
       area: 'O problema está nas cópias do banco, que respondem as leituras que o cache não acerta.',
       seed: 7,
     },
