@@ -1,10 +1,10 @@
 // The post-mortem shown after a run: notable moments and the main bottleneck,
 // derived from the ticks the engine produced.
 
-import { count, pct } from '../format'
+import { count, ms, pct } from '../format'
 import { isDown } from './engine'
 import type { FailureReason, RunSummary, TickResult } from './engine'
-import { MAX_RECEIVES, SPECS } from './model'
+import { MAX_RECEIVES, SPECS, instanceCapacity } from './model'
 import type { Architecture, Kind, Level } from './model'
 
 export interface DebriefEvent {
@@ -261,15 +261,44 @@ export function lostByReason(failed: Record<FailureReason, number>, unit = ''): 
   return parts.length ? parts.join(', ') : undefined
 }
 
+/** Share of capacity the briefings teach to leave free, so a piece counts as 70% of what it takes. */
+const HEADROOM = 0.3
+
+/**
+ * One line per kind of piece that dropped load, with the run's numbers and the next action but not
+ * the finished design: each kind sums its saturated instances at the second they were furthest over.
+ */
+function saturationHints(arch: Architecture, ticks: TickResult[], level: Level): string[] {
+  const lines: string[] = []
+  for (const kind of new Set(arch.nodes.map((n) => n.kind))) {
+    let worst: { ids: string[]; load: number; cap: number } | undefined
+    for (const tick of ticks) {
+      const hit = arch.nodes.filter((n) => n.kind === kind && !tick.nodes[n.id]?.down && tick.nodes[n.id]?.dropRate > DROPPING)
+      const load = hit.reduce((sum, n) => sum + tick.nodes[n.id].load, 0)
+      const cap = hit.reduce((sum, n) => sum + instanceCapacity(level, n), 0)
+      if (hit.length && load - cap > (worst ? worst.load - worst.cap : 0)) worst = { ids: hit.map((n) => n.id), load, cap }
+    }
+    if (!worst) continue
+    const many = worst.ids.length > 1
+    const who = capitalize(groupName(arch, worst.ids))
+    const base = `${who} ${many ? 'recebem' : 'recebe'} ${count(worst.load)} req/s e ${many ? 'aguentam' : 'aguenta'} ${count(worst.cap)}`
+    const repeatedReads = level.mix.read >= 0.5 && !arch.nodes.some((n) => n.kind === 'cache')
+    if (kind === 'db' && repeatedReads) lines.push(`${base}: ponha uma peça que guarde respostas na frente dele, porque as mesmas leituras se repetem.`)
+    else if (kind === 'server')
+      lines.push(
+        `${base}: faltam ${count(worst.load - worst.cap)} req/s. Conte cada servidor como ${count(SPECS.server.capacity * (1 - HEADROOM))} req/s, com ${Math.round(HEADROOM * 100)}% de folga, para ver quantos precisa.`,
+      )
+    else lines.push(`${base}: reduza o que chega ${many ? 'até elas' : 'até ela'} ou divida a carga com mais peças.`)
+  }
+  return lines
+}
+
 export function hints(summary: RunSummary, ticks: TickResult[], arch: Architecture, level: Level): string[] {
   const total = ticks.reduce((s, t) => s + t.rps, 0) || 1
   const out: string[] = []
   if (summary.failed.noRoute / total > 0.001)
     out.push('Algumas requisições não tinham para onde ir. Confira se os usuários chegam a um servidor e se cada servidor chega ao banco.')
-  if (summary.failed.overload / total > 0.001)
-    out.push(
-      'Algum componente passou da capacidade e começou a descartar requisições. Arraste o controle de tempo, abaixo, até o momento em que algo fica vermelho.',
-    )
+  if (summary.failed.overload / total > 0.001) out.push(...saturationHints(arch, ticks, level))
   const stormy = arch.edges.some((e) => (e.retries ?? 0) > 0 && !e.backoff && !e.breaker)
   // A fragile piece down when the level did not take it out: load knocked it over.
   const crashedNode = arch.nodes.find(
@@ -315,7 +344,8 @@ export function hints(summary: RunSummary, ticks: TickResult[], arch: Architectu
     out.push(
       ticks.some((t) => Object.values(t.nodes).some((n) => n.down))
         ? 'Nenhuma requisição se perdeu, mas está lento: com uma peça fora do ar, as que sobraram ficam com a carga dela e formam fila. Folga de capacidade derruba o p99.'
-        : 'Nenhuma requisição se perdeu, mas está lento. Componentes perto do limite formam fila; folga de capacidade derruba o p99.',
+        : (slowWrites(arch, level, summary.p99Ms) ??
+            'Nenhuma requisição se perdeu, mas está lento. Componentes perto do limite formam fila; folga de capacidade derruba o p99.'),
     )
   if (summary.staleReadRate >= 0.01)
     out.push(
@@ -351,6 +381,12 @@ export function hints(summary: RunSummary, ticks: TickResult[], arch: Architectu
     )
   if (!summary.passed.cost) out.push('Acima do orçamento. Procure o componente que resolve o gargalo gastando menos.')
   return out
+}
+
+/** Slow with many writes and no queue: the request waits for work it could hand off. */
+function slowWrites(arch: Architecture, level: Level, p99Ms: number): string | undefined {
+  if (level.mix.write < 0.3 || arch.nodes.some((n) => n.kind === 'queue')) return undefined
+  return `Nenhuma requisição se perdeu, mas o p99 foi de ${ms(p99Ms)} para uma meta de ${ms(level.goals.maxP99Ms)}. Boa parte dos pedidos é escrita e cada um espera o banco gravar antes de responder: tire o trabalho lento do caminho da requisição, deixando-o para depois numa fila com workers.`
 }
 
 /** Everything the result screen says about a run, in one call. */

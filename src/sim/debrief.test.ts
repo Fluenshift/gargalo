@@ -197,9 +197,48 @@ describe('debrief', () => {
       ]),
       { ...calm, traffic: [{ from: 0, rps: 5000 }] },
     )
-    expect(r.tips.join(' ')).toContain('passou da capacidade')
+    expect(r.tips).toContain(
+      'Servidor recebe 5.000 req/s e aguenta 400: faltam 4.600 req/s. Conte cada servidor como 280 req/s, com 30% de folga, para ver quantos precisa.',
+    )
     expect(r.neck?.reason).toBe('drops')
     expect(r.neckText).toMatch(/^Descartou [\d.]+ requisições por excesso de carga\.$/)
+  })
+
+  it('points an overloaded database with repeated reads at a cache, with the numbers', () => {
+    const level: Level = { ...calm, mix: { static: 0, read: 1, write: 0 }, traffic: [{ from: 0, rps: 1800 }] }
+    const tips = run(lbServers(8, ['db']), level).tips
+    expect(tips).toEqual([
+      'Banco de dados recebe 1.800 req/s e aguenta 1.000: ponha uma peça que guarde respostas na frente dele, porque as mesmas leituras se repetem.',
+    ])
+    // With a cache already there, the line stops suggesting one.
+    const cached = run(lbServers(8, ['cache', 'db']), { ...level, tweaks: { cache: { serves: { read: 0 } } } }).tips
+    expect(cached.join(' ')).toContain('reduza o que chega até ela')
+    expect(cached.join(' ')).not.toContain('guarde respostas')
+  })
+
+  it('tells saturated servers how many req/s are missing and the headroom rule, and names every saturated kind', () => {
+    const level: Level = { ...calm, mix: { static: 0, read: 1, write: 0 }, traffic: [{ from: 0, rps: 1800 }] }
+    const tips = run(lbServers(3, ['db']), level).tips
+    expect(tips).toEqual([
+      '3 servidores recebem 1.800 req/s e aguentam 1.200: faltam 600 req/s. Conte cada servidor como 280 req/s, com 30% de folga, para ver quantos precisa.',
+      'Banco de dados recebe 1.200 req/s e aguenta 1.000: ponha uma peça que guarde respostas na frente dele, porque as mesmas leituras se repetem.',
+    ])
+  })
+
+  it('points slow writes at a queue, and stays generic once there is one', () => {
+    const a = lbServers(3, ['db'])
+    const level: Level = { ...calm, mix: { static: 0, read: 0.4, write: 0.6 } }
+    const { ticks, summary } = runLevel(a, level)
+    const slow = { ...summary, p99Ms: 739, passed: { ...summary.passed, p99: false } }
+    expect(hints(slow, ticks, a, level)).toEqual([expect.stringContaining('o p99 foi de 739 ms para uma meta de 1000 ms')])
+    expect(hints(slow, ticks, a, level)[0]).toContain('tire o trabalho lento do caminho da requisição')
+    const withQueue = arch([
+      ['client', 'server'],
+      ['server', 'queue'],
+      ['queue', 'worker'],
+      ['worker', 'db'],
+    ])
+    expect(hints(slow, ticks, withQueue, level)[0]).toContain('Componentes perto do limite')
   })
 
   it('hints at a piece that is out of the air', () => {
