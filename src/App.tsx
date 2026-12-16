@@ -126,6 +126,8 @@ const firstFit = (): FitViewOptions =>
   typeof window !== 'undefined' && window.matchMedia('(min-width: 641px)').matches
     ? { maxZoom: 1, padding: { top: '190px', left: '440px', right: '24px', bottom: '24px' } }
     : FIT_VIEW
+/** On a phone a card's smallest text (12 px) stays at 11 px or more: a long drawing is panned, not shrunk to dots. */
+const PHONE_MIN_ZOOM = 0.92
 /** How long the drawing must stay still before it is saved. */
 const SAVE_DELAY_MS = 300
 const edgeTypes = { removable: RemovableEdge }
@@ -624,7 +626,7 @@ type BoardProps = {
 /** One level's editor and simulation. Remounted per level so each starts from its saved design. */
 function Board({ play, where, note, links, phases, traffic, next, yard, focusPhases, onPassed, passed, onPlayLevel }: BoardProps) {
   const { level } = play
-  const { fitView, setCenter, getNode, getZoom } = useReactFlow()
+  const { fitView, setCenter, getNode, getNodes, getZoom, getViewport, setViewport } = useReactFlow()
   /** Id of a just-added node to bring into view once React Flow has measured it. */
   const pendingFit = useRef<string | null>(null)
   // An incident not yet diagnosed always opens as it broke: a drawing saved before (another day's
@@ -813,16 +815,28 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
             right: gap,
             bottom: Math.max(...[brief, side].map((r) => (r ? box.bottom - r.top : 0))) + gap,
           }
-      // Wide: never smaller than a legible card; a big drawing is panned instead of shrunk to dots.
+      // Never smaller than a legible card; a big drawing is panned instead of shrunk to dots.
       const duration = prefersReducedMotion() ? 0 : 250
-      void fitView({ padding, maxZoom: 1, ...(wide ? { minZoom: 0.55 } : {}), duration }).then(() => {
+      const minZoom = wide ? 0.55 : PHONE_MIN_ZOOM
+      void fitView({ padding, maxZoom: 1, minZoom, duration }).then(() => {
         // The zoom floor left the drawing bigger than the free area: keep the piece just added on screen.
-        const node = focusId && wide && getZoom() <= 0.551 ? getNode(focusId) : undefined
-        if (node?.measured?.width)
-          void setCenter(node.position.x + node.measured.width / 2, node.position.y + (node.measured.height ?? 0) / 2, { zoom: getZoom(), duration })
+        if (getZoom() > minZoom + 0.001) return
+        const node = focusId ? getNode(focusId) : undefined
+        const at = (n: NonNullable<typeof node>) => ({ x: n.position.x + (n.measured?.width ?? 0) / 2, y: n.position.y + (n.measured?.height ?? 0) / 2 })
+        if (wide) {
+          if (node?.measured?.width) void setCenter(at(node).x, at(node).y, { zoom: getZoom(), duration })
+          return
+        }
+        // Phone: centre the new piece in the free area (above the sheet), else start at the left of the drawing.
+        const z = getZoom()
+        const { y } = getViewport()
+        const left = Math.min(...getNodes().map((n) => n.position.x))
+        const x = node?.measured?.width ? (padding.left + box.width - padding.right) / 2 - at(node).x * z : padding.left - left * z
+        const cy = node?.measured?.width ? (padding.top + box.height - padding.bottom) / 2 - at(node).y * z : y
+        void setViewport({ x, y: cy, zoom: z }, { duration })
       })
     },
-    [fitView, setCenter, getNode, getZoom],
+    [fitView, setCenter, getNode, getNodes, getZoom, getViewport, setViewport],
   )
 
   useEffect(() => {
@@ -1113,6 +1127,8 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
       return
     }
     clearRun()
+    // On a phone the brief gives the canvas back once the player starts to build (Briefing opens it again).
+    if (!incident && !window.matchMedia('(min-width: 641px)').matches) setBriefOpen(false)
     const id = pieceId(kind)
     // The first spot of the piece's column that no other card covers (cards are about 184 x 90).
     const x = COLUMN[kind]
@@ -1537,6 +1553,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
               onPaneClick={closeListInfo}
               fitView
               fitViewOptions={firstFitOptions}
+              onInit={() => !window.matchMedia('(min-width: 641px)').matches && fitFree()}
               minZoom={0.2}
             >
               <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--grid)" />
