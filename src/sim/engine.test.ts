@@ -1342,6 +1342,18 @@ describe('the math the briefing teaches (#269)', () => {
       expect(runLevel(fanOut(n, 'db', [['client', 'lb']]), byId('banco-nao-aguenta')).summary.passed.all).toBe(false)
     }
   })
+  // Players get random seeds (App passes Date.now() & 0xffff): the taught designs must hold on all of them.
+  it('the taught designs pass on every seed, and the naive phase 2 fails on most', () => {
+    const seeds = Array.from({ length: 30 }, (_, i) => 1 + i * 2179)
+    const front: [string, string][] = [['client', 'lb']]
+    const cached = fanOut(7, 'cache', [...front, ['cache', 'db']])
+    for (const seed of seeds) {
+      expect(runLevel(fanOut(4, 'db', front), byId('primeiro-deploy'), seed).summary.passed.all, `phase 2, seed ${seed}`).toBe(true)
+      expect(runLevel(cached, byId('banco-nao-aguenta'), seed).summary.passed.all, `phase 3, seed ${seed}`).toBe(true)
+    }
+    const naive = seeds.filter((seed) => !runLevel(fanOut(3, 'db', front), byId('primeiro-deploy'), seed).summary.passed.all)
+    expect(naive.length).toBeGreaterThanOrEqual(24)
+  })
 })
 
 describe('code challenges', () => {

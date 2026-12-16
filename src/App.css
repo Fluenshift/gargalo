@@ -5444,6 +5444,13 @@ textarea::placeholder {
     flex: 1;
     min-width: 0;
   }
+
+  /* First, so the scroll never hides it. */
+  .dock__later {
+    order: -1;
+    flex: 1 0 100%;
+    align-self: auto;
+  }
 }
 
 /* "Perguntar à IA": key field, question and the answer as plain text. */
