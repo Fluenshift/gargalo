@@ -53,6 +53,10 @@ describe('design round trip', () => {
     ['free mode', freePlay(system, levelOf(system))],
   ]
 
+  it('says every piece is open only in the daily challenge and free mode', () => {
+    expect(plays.filter(([, play]) => play.allOpen).map(([name]) => name)).toEqual(['daily', 'daily incident', 'free mode'])
+  })
+
   it.each(plays)('gives back the architecture drawn in %s', (_, play) => {
     const arch = drawn(play.start)
     expect(sorted(roundTrip(play, arch))).toEqual(sorted(arch))
