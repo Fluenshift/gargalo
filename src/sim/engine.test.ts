@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { COMPANIES, stages } from '../career'
 import { BLACK_FRIDAY, ESTREIA_DE_SERIE, LEVELS, STARTUP_LEGACY } from '../levels'
+import { thriftyLimit } from '../score'
 import { latencyPercentiles, mulberry32, retryOutcome, runLevel, simulateTick } from './engine'
 import type { TickResult } from './engine'
 import {
@@ -1227,6 +1229,10 @@ describe('levels', () => {
     ['catalogo-gigante', false, extend(STARTUP_LEGACY, servers(2))],
     ['catalogo-gigante', false, extend(STARTUP_LEGACY, [...servers(2), ...replicas(1)])],
     ['catalogo-gigante', true, extend(STARTUP_LEGACY, [...servers(2), ...replicas(2)])],
+    // Reading the code is the whole fix: the legacy servers then hold the load.
+    ['catalogo-sem-paginacao', true, { ...STARTUP_LEGACY, fixes: { 'sem-paginacao': 'limit' } }],
+    ['pedidos-em-loop', true, { ...byId('pedidos-em-loop').start!, fixes: { 'n-mais-um': 'where-in' } }],
+    ['extrato-lento', true, { ...STARTUP_LEGACY, fixes: { 'sem-indice': 'indice' } }],
     // The bot: servers cannot outgrow it, a per-client limit stops it.
     ['bot-de-precos', false, extend(STARTUP_LEGACY, servers(4))],
     [
@@ -1319,6 +1325,25 @@ describe('levels', () => {
     const { summary } = runLevel(a, byId(id))
     console.log(id, shouldPass, a.nodes.length, JSON.stringify(summary))
     expect(summary.passed.all).toBe(shouldPass)
+  })
+
+  // The cost star must be within reach of the design that passes (#289): the hint tells the player a number only the reference can meet.
+  const references = cases.filter(([, shouldPass]) => shouldPass)
+  it.each(references)('%s: the reference design earns the cost star', (id, _shouldPass, a) => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { summary } = runLevel(a, byId(id), seed)
+      expect(summary.passed.all, `seed ${seed}`).toBe(true)
+      expect(summary.cost, `seed ${seed}`).toBeLessThanOrEqual(thriftyLimit(byId(id)))
+    }
+  })
+  it('every career level has a reference design that earns it', () => {
+    // These three are covered in the describes that build their code-fix designs.
+    const elsewhere = ['replica-parada', 'servidor-velho', 'sql-espalhado']
+    const covered = new Set([...references.map(([id]) => id), ...elsewhere])
+    expect(stages(COMPANIES).filter((s) => !covered.has(s.level.id))).toEqual([])
+  })
+  it('a cost star is never easier than just passing', () => {
+    for (const { level } of stages(COMPANIES)) expect(thriftyLimit(level), level.id).toBeLessThanOrEqual(level.goals.maxCost)
   })
 })
 
@@ -1458,6 +1483,10 @@ describe('code that locks links', () => {
       for (let seed = 1; seed <= 20; seed++) expect(runLevel(build(), level, seed).summary.passed.all, `seed ${seed}`).toBe(passes)
     })
   }
+
+  it('the reference design earns the cost star', () => {
+    expect(runLevel(design('injecao', 'cache', 2), level).summary.cost).toBeLessThanOrEqual(thriftyLimit(level))
+  })
 })
 
 describe('balancing strategy', () => {
@@ -1537,6 +1566,10 @@ describe('balancing strategy', () => {
     })
   }
 
+  it('the reference design earns the cost star', () => {
+    expect(runLevel(fixed('strategy', 'least-conn'), level).summary.cost).toBeLessThanOrEqual(thriftyLimit(level))
+  })
+
   it('the option that passes without scaling says so', () => {
     const option = level.code![0].options.find((o) => o.id === 'if-velho')!
     expect(option.fixes).toBe(true)
@@ -1607,6 +1640,10 @@ describe('code that locks the partitions', () => {
       for (let seed = 1; seed <= 20; seed++) expect(runLevel(build(), level, seed).summary.passed.all, `seed ${seed}`).toBe(passes)
     })
   }
+
+  it('the reference design earns the cost star', () => {
+    expect(runLevel(design('repository', 3, 2), level).summary.cost).toBeLessThanOrEqual(thriftyLimit(level))
+  })
 })
 
 describe('object storage', () => {

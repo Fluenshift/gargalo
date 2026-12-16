@@ -117,6 +117,12 @@ describe('starGaps and xpGain', () => {
     expect(g.thrifty).toEqual({ earned: true, limit: 800 })
     expect(g.fast).toEqual({ earned: false, limit: 120 })
   })
+  it('a level can set its own cost star limit instead of 80% of the budget', () => {
+    const own = { goals: { ...level.goals, thriftyCost: 950 } } as Level
+    expect(starsFor(run({ cost: 950 }), own)).toBe(2)
+    expect(starsFor(run({ cost: 951 }), own)).toBe(1)
+    expect(starGaps(run({ cost: 900 }), own).thrifty).toEqual({ earned: true, limit: 950 })
+  })
   it('xp gain is the improvement only', () => {
     const id = startup.levels[0].id
     expect(xpGain({}, id, result(2))).toBe(XP_PER_LEVEL + 2 * XP_PER_STAR)

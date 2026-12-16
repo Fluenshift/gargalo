@@ -5,7 +5,7 @@ import type { Company, Passed } from './career'
 import type { RunSummary } from './sim/engine'
 import type { Level } from './sim/model'
 
-/** Passing with at most this share of the budget earns a star. */
+/** Passing with at most this share of the budget earns a star, unless the level sets `goals.thriftyCost`. */
 export const THRIFTY_SHARE = 0.8
 /** Passing with a p99 at most this share of the goal earns a star. */
 export const FAST_SHARE = 0.6
@@ -42,10 +42,13 @@ export type Results = Record<string, LevelResult>
 
 export const RESULTS_KEY = 'gargalo:results'
 
-/** 0 when the run failed; else 1, plus one for staying under 80% of the budget and one for a p99 well under the goal. */
+/** The cost at or under which a passing run earns the cost star. */
+export const thriftyLimit = (level: Level): number => level.goals.thriftyCost ?? THRIFTY_SHARE * level.goals.maxCost
+
+/** 0 when the run failed; else 1, plus one for the cost star and one for a p99 well under the goal. */
 export function starsFor(summary: RunSummary, level: Level): number {
   if (!summary.passed.all) return 0
-  const thrifty = summary.cost <= THRIFTY_SHARE * level.goals.maxCost
+  const thrifty = summary.cost <= thriftyLimit(level)
   const fast = summary.p99Ms <= FAST_SHARE * level.goals.maxP99Ms
   return 1 + Number(thrifty) + Number(fast)
 }
@@ -155,7 +158,7 @@ export function achievements(results: Results, companies: Company[] = COMPANIES)
 
 /** For a passing run, the cost and p99 limits behind the two bonus stars, and whether each was met. */
 export function starGaps(summary: RunSummary, level: Level): { thrifty: { earned: boolean; limit: number }; fast: { earned: boolean; limit: number } } {
-  const cost = THRIFTY_SHARE * level.goals.maxCost
+  const cost = thriftyLimit(level)
   const p99 = FAST_SHARE * level.goals.maxP99Ms
   return { thrifty: { earned: summary.cost <= cost, limit: cost }, fast: { earned: summary.p99Ms <= p99, limit: p99 } }
 }

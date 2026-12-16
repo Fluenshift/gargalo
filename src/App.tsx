@@ -54,7 +54,7 @@ import {
 import type { FreeSystem } from './freeMode'
 import { Stars } from './Stars'
 import { GoalRow } from './GoalRow'
-import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, verdictOf, xpGain } from './score'
+import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, loadResults, record, resultOf, starGaps, verdictOf, xpGain } from './score'
 import { FRESH_INCIDENT, HINTS, findIncident, symptomTick, diagnoses, incidentStars, incidentStateKey, loadIncidentState } from './incidents'
 import type { IncidentState } from './incidents'
 import type { LevelResult, Results } from './score'
@@ -179,7 +179,6 @@ function policyLabel(p: LinkPolicy): string | undefined {
   return parts.length ? parts.join(' · ') : undefined
 }
 
-const THRIFTY_PCT = Math.round(THRIFTY_SHARE * 100)
 const FAST_PCT = Math.round(FAST_SHARE * 100)
 
 export default function App() {
@@ -2147,9 +2146,7 @@ function Result({
           )}
           {copied === 'fail' && <p className="hint">Não deu para copiar. Seu navegador bloqueou a área de transferência.</p>}
           {starsOverride === undefined && !gaps.thrifty.earned && (
-            <p className="hint">
-              Gaste até {THRIFTY_PCT}% do orçamento ({money(gaps.thrifty.limit)}) para ganhar mais uma estrela.
-            </p>
+            <p className="hint">Gaste até {money(gaps.thrifty.limit)} por mês para ganhar mais uma estrela.</p>
           )}
           {starsOverride === undefined && !gaps.fast.earned && (
             <p className="hint">{rich(`Deixe o p99 até ${FAST_PCT}% da meta (${ms(gaps.fast.limit)}) para ganhar mais uma estrela.`, seen)}</p>
