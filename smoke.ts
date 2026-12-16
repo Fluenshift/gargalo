@@ -33,7 +33,9 @@ try {
       // The run goes through the worker (eval, WASM under its own CSP) and PGlite (its .data and .wasm): the starter fails its
       // tests, so the signal is that the check of the last envio finishes.
       await page.getByRole('button', { name: 'Começar do zero' }).first().click(WAIT)
-      await page.getByRole('button', { name: 'Conferir o último envio de novo' }).click(WAIT)
+      // The check only offers itself after an envio: send the starter's own kit back, as a .zip.
+      const [kit] = await Promise.all([page.waitForEvent('download', WAIT), page.getByRole('button', { name: /^Baixar kit/ }).click(WAIT)])
+      await page.locator('input[accept^=".zip"]').setInputFiles(await kit.path())
       await page.locator('.oficina__status', { hasText: 'testes passaram' }).waitFor({ timeout: 60_000 })
     }
     console.log(`ok ${path} (${Date.now() - started} ms)`)

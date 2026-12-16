@@ -4429,17 +4429,6 @@ textarea::placeholder {
   font-size: var(--title-xs);
 }
 
-.mesa__n {
-  display: grid;
-  place-items: center;
-  width: 1.4rem;
-  height: 1.4rem;
-  border: 1.5px solid var(--ink);
-  border-radius: 50%;
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-}
-
 .mesa__text {
   margin: 0;
   font-size: var(--text-sm);

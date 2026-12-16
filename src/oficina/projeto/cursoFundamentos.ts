@@ -57,7 +57,7 @@ const PASSOS_MAQUINA: GuidedStep[] = [
   },
   {
     title: 'Envie o projeto',
-    do: 'Em 4, Envie para conferir, clique em Enviar pasta e escolha a pasta do kit. O resultado aparece em 5, Conferência.',
+    do: 'No painel Envie para conferir, clique em Enviar pasta e escolha a pasta do kit. O resultado aparece no painel Conferência.',
     learn:
       'A conferência roda os mesmos testes do kit, num banco novo, e nas próximas entregas soma testes escondidos. Passou, a entrega ganha as estrelas e a próxima abre.',
   },

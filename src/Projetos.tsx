@@ -187,6 +187,9 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
   }
   const sendZip = (file: File) => send(async () => zipEntries(new Uint8Array(await file.arrayBuffer())))
 
+  // The yellow action follows the player: the kit until something was sent, then the envio until the stage passes.
+  const sentOnce = !!(stage.run || stage.running || stage.passed)
+
   const head = (
     <div className="projeto__head">
       <a className="levels__map" href={PROJETOS_PATH} onClick={followLink}>
@@ -252,10 +255,10 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
         <div className="projeto__mesa" aria-label="Kit, envio e conferência" role="group">
           <section className="mesa__card" aria-labelledby="mesa-kit">
             <h3 id="mesa-kit" className="mesa__title">
-              <span className="mesa__n">3</span>Baixe o kit e abra na sua IDE
+              Baixe o kit e abra na sua IDE
             </h3>
             <p className="mesa__text">
-              <button type="button" className="btn btn--ghost btn--small" onClick={download}>
+              <button type="button" className={`btn ${sentOnce ? 'btn--ghost' : 'btn--primary'} btn--small`} onClick={download}>
                 Baixar kit da etapa {stage.index + 1}
               </button>{' '}
               Depois rode <code>bun install</code> e <code>bun run test</code>.
@@ -264,7 +267,7 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
 
           <section className="mesa__card" aria-labelledby="mesa-envio">
             <h3 id="mesa-envio" className="mesa__title">
-              <span className="mesa__n">4</span>Envie para conferir
+              Envie para conferir
             </h3>
             <div
               className={`mesa__drop${dragging ? ' is-over' : ''}`}
@@ -280,8 +283,8 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
                 if (file) void sendZip(file)
               }}
             >
-              {/* The one yellow action until the stage passes; then it is "Ir para a etapa N". */}
-              <label className={`btn ${stage.passed ? 'btn--ghost' : 'btn--primary'} btn--small mesa__send`}>
+              {/* Yellow once something was sent and until the stage passes; then "Ir para a etapa N" is. */}
+              <label className={`btn ${sentOnce && !stage.passed ? 'btn--primary' : 'btn--ghost'} btn--small mesa__send`}>
                 Enviar pasta
                 <input
                   type="file"
@@ -320,12 +323,14 @@ function ProjectView({ entry }: { entry: ProjectEntry }) {
 
           <section className="mesa__card mesa__card--despacho" aria-labelledby="mesa-conferencia">
             <h3 id="mesa-conferencia" className="mesa__title">
-              <span className="mesa__n">5</span>Conferência
+              Conferência
             </h3>
             <Resultados s={stage} project={project} warming={warming} />
-            <button type="button" className="btn btn--ghost btn--small" onClick={() => runTests()} disabled={stage.running} aria-busy={stage.running}>
-              Conferir o último envio de novo
-            </button>
+            {sentOnce && (
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => runTests()} disabled={stage.running} aria-busy={stage.running}>
+                Conferir o último envio de novo
+              </button>
+            )}
           </section>
         </div>
 
