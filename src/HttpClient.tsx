@@ -179,7 +179,7 @@ export function HttpClient({
       </form>
 
       <p className="oficina__status" role="status" aria-live="polite">
-        {problem || (sending ? 'Enviando…' : warming ? 'Carregando o Postgres do navegador…' : '')}
+        {problem || (sending ? 'Enviando…' : warming ? 'Carregando o Postgres do navegador, leva alguns segundos…' : '')}
       </p>
 
       {outcome && (

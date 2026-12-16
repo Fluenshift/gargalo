@@ -358,7 +358,7 @@ export function Resultados({ s, project, warming }: { s: StageState; project: Pr
   return (
     <div className="projeto__slot resultados">
       <p className="oficina__status" role="status" aria-live="polite">
-        {s.status || (warming ? 'Carregando o Postgres do navegador…' : '')}
+        {s.status || (warming ? 'Carregando o Postgres do navegador, leva alguns segundos…' : '')}
       </p>
       {!run && !s.running && <p className="oficina__note">Envie o projeto para conferir a etapa {s.index + 1}: o resultado aparece aqui.</p>}
 
@@ -464,10 +464,7 @@ export function Etapa({ s, project, onTry }: { s: StageState; project: Project; 
   return (
     <div className="etapa">
       <div className="etapa__parte">
-        <h3 className="mesa__title">
-          <span className="mesa__n">1</span>
-          {stage.title}
-        </h3>
+        <h3 className="mesa__title">{stage.title}</h3>
         <p className="oficina__statement">{stage.statement}</p>
         {stage.rules && (
           <section aria-labelledby="etapa-regras">
@@ -515,9 +512,7 @@ export function Etapa({ s, project, onTry }: { s: StageState; project: Project; 
       </div>
       {stage.steps && (
         <div className="etapa__parte">
-          <h3 className="mesa__title">
-            <span className="mesa__n">2</span>Passo a passo
-          </h3>
+          <h3 className="mesa__title">Passo a passo</h3>
           <Guiado key={`${course.id}:${stage.id}`} course={course.id} stage={stage} project={project} onTry={onTry} />
         </div>
       )}
@@ -582,7 +577,7 @@ export function Aprendido({ s, project }: { s: StageState; project: Project }) {
   return (
     <section className="mesa__card" aria-labelledby="aprendido-title">
       <h3 id="aprendido-title" className="mesa__title">
-        <span className="mesa__n">6</span>O que você aprendeu
+        O que você aprendeu
       </h3>
       <ul className="aprendido__concepts" aria-label="Conceitos da etapa">
         {stage.review.concepts.map((id) => {
