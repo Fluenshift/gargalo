@@ -624,6 +624,14 @@ export default function App() {
   }, [today])
 
   const { passed, current } = progress
+  const lockedIncident = (() => {
+    const incident = incidentId ? findIncident(incidentId) : undefined
+    return !!incidentId && (!incident || (!results[`${INCIDENTE_PREFIX}${incident.id}`] && !incidentUnlock(incident, passed).unlocked))
+  })()
+  // A locked incident shows the list: the URL says so too (replace, so back does not return to it).
+  useEffect(() => {
+    if (screen === 'incidentes' && lockedIncident) history.replaceState(null, '', pathOf('incidentes'))
+  }, [screen, lockedIncident])
   const stage = findStage(current)!
   const { company } = stage
 
@@ -743,7 +751,7 @@ export default function App() {
 
   if (screen === 'incidentes') {
     const incident = incidentId ? findIncident(incidentId) : undefined
-    if (!incident || (!results[`${INCIDENTE_PREFIX}${incident.id}`] && !incidentUnlock(incident, passed).unlocked))
+    if (!incident || lockedIncident)
       return (
         <>
           {top}
@@ -953,7 +961,7 @@ type BoardProps = {
 /** One level's editor and simulation. Remounted per level so each starts from its saved design. */
 function Board({ play, where, note, links, phases, traffic, next, yard, focusPhases, onPassed, passed, onPlayLevel }: BoardProps) {
   const { level } = play
-  const { fitView } = useReactFlow()
+  const { fitView, setCenter, getNode, getZoom } = useReactFlow()
   /** Id of a just-added node to bring into view once React Flow has measured it. */
   const pendingFit = useRef<string | null>(null)
   // An incident not yet diagnosed always opens as it broke: a drawing saved before (another day's
@@ -1114,42 +1122,51 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   }
   const canvasRef = useRef<HTMLDivElement>(null)
   /** Fits the drawing into the part of the canvas no panel covers: the title block, the open brief and the right panel. */
-  const fitFree = useCallback(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const box = canvas.getBoundingClientRect()
-    const shown = (sel: string) => {
-      const el = document.querySelector<HTMLElement>(sel)
-      return el && !el.hidden ? el.getBoundingClientRect() : null
-    }
-    const wide = window.matchMedia('(min-width: 641px)').matches
-    const brief = shown('#brief')
-    const side = shown('#side')
-    const head = document.querySelector('.phase__actions')?.getBoundingClientRect()
-    const gap = 24
-    const padding = wide
-      ? {
-          top: (head ? head.bottom - box.top : 0) + gap,
-          left: brief ? brief.right - box.left + gap : gap,
-          right: side ? box.right - side.left + gap : gap,
-          bottom: gap,
-        }
-      : // On a phone the brief and the panel are sheets over the bottom of the canvas.
-        {
-          top: (head ? head.bottom - box.top : 0) + gap,
-          left: gap,
-          right: gap,
-          bottom: Math.max(...[brief, side].map((r) => (r ? box.bottom - r.top : 0))) + gap,
-        }
-    // Wide: never smaller than a legible card; a big drawing is panned instead of shrunk to dots.
-    fitView({ padding, maxZoom: 1, ...(wide ? { minZoom: 0.55 } : {}), duration: prefersReducedMotion() ? 0 : 250 })
-  }, [fitView])
+  const fitFree = useCallback(
+    (focusId?: string | null) => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const box = canvas.getBoundingClientRect()
+      const shown = (sel: string) => {
+        const el = document.querySelector<HTMLElement>(sel)
+        return el && !el.hidden ? el.getBoundingClientRect() : null
+      }
+      const wide = window.matchMedia('(min-width: 641px)').matches
+      const brief = shown('#brief')
+      const side = shown('#side')
+      const head = document.querySelector('.phase__actions')?.getBoundingClientRect()
+      const gap = 24
+      const padding = wide
+        ? {
+            top: (head ? head.bottom - box.top : 0) + gap,
+            left: brief ? brief.right - box.left + gap : gap,
+            right: side ? box.right - side.left + gap : gap,
+            bottom: gap,
+          }
+        : // On a phone the brief and the panel are sheets over the bottom of the canvas.
+          {
+            top: (head ? head.bottom - box.top : 0) + gap,
+            left: gap,
+            right: gap,
+            bottom: Math.max(...[brief, side].map((r) => (r ? box.bottom - r.top : 0))) + gap,
+          }
+      // Wide: never smaller than a legible card; a big drawing is panned instead of shrunk to dots.
+      const duration = prefersReducedMotion() ? 0 : 250
+      void fitView({ padding, maxZoom: 1, ...(wide ? { minZoom: 0.55 } : {}), duration }).then(() => {
+        // The zoom floor left the drawing bigger than the free area: keep the piece just added on screen.
+        const node = focusId && wide && getZoom() <= 0.551 ? getNode(focusId) : undefined
+        if (node?.measured?.width)
+          void setCenter(node.position.x + node.measured.width / 2, node.position.y + (node.measured.height ?? 0) / 2, { zoom: getZoom(), duration })
+      })
+    },
+    [fitView, setCenter, getNode, getZoom],
+  )
 
   useEffect(() => {
     const added = nodes.find((n) => n.id === pendingFit.current)
     if (!added?.measured?.width) return
     pendingFit.current = null
-    fitFree()
+    fitFree(added.id)
   }, [nodes, fitFree])
 
   // Folding or opening the brief frees or covers the left of the canvas.
@@ -1469,6 +1486,11 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   const inspected = listInfo?.kind ?? (selected.length === 1 ? selected[0].data.kind : null)
   // The goals or the traffic stay chosen under a piece, a link or code opened over them, but only show once those close.
   const sideShown = !!side && !codeChallenge && !inspected && !selectedLink
+
+  // On a phone the result sheet rises over the bottom of the canvas: reframe the drawing above it.
+  useEffect(() => {
+    if ((sideShown || finished) && !window.matchMedia('(min-width: 641px)').matches) fitFree()
+  }, [sideShown, finished, fitFree])
   // What the selected server runs, written from where its open links go.
   const inspectedCode =
     !listInfo && selected.length === 1 && selected[0].data.kind === 'server'
