@@ -1,10 +1,16 @@
 import { useEffect, useRef } from 'react'
-import { incidentUnlock } from './career'
-import type { Passed } from './career'
+import { incidentUnlock, phasesUntil } from './career'
+import type { Company, Passed } from './career'
 import { INCIDENTS } from './incidents'
+import { followLink, pathOf } from './route'
 import { INCIDENTE_PREFIX } from './score'
 import type { Results } from './score'
 import { Stars } from './Stars'
+
+function phasesLeft(by: Company, passed: Passed) {
+  const n = phasesUntil(by, passed)
+  return n === 1 ? 'Falta 1 fase.' : `Faltam ${n} fases.`
+}
 
 /** The incident list (/incidentes): systems that used to work and arrive broken, each with its alert. */
 export function Incidents({ results, passed, onOpen }: { results: Results; passed: Passed; onOpen: (id: string) => void }) {
@@ -36,7 +42,10 @@ export function Incidents({ results, passed, onOpen }: { results: Results; passe
                 {best ? <Stars count={best.stars} /> : <p className="hint">Ainda sem solução.</p>}
                 {!lock.unlocked && (
                   <p className="hint" id={why}>
-                    Trancado: usa peças que a Carreira apresenta em {lock.by.name}.
+                    Trancado: usa peças que a Carreira apresenta em {lock.by.name}. {phasesLeft(lock.by, passed)}{' '}
+                    <a className="levels__map" href={pathOf('fase')} onClick={followLink}>
+                      Ir para a Carreira
+                    </a>
                   </p>
                 )}
                 <div className="free__actions">
