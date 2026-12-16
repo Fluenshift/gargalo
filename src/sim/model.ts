@@ -804,6 +804,8 @@ export interface Goals {
   minAvailability: number // 0..1
   maxP99Ms: number
   maxCost: number
+  /** Monthly cost at or under which a passing run earns the cost star. The reference design must meet it; defaults to 80% of `maxCost`. */
+  thriftyCost?: number
   /** Largest share of reads that may come back outdated, 0..1. No limit when absent. */
   maxStaleReads?: number
   /** Largest share of the writes that may run twice (a transfer paid two times), 0..1. No limit when absent. */

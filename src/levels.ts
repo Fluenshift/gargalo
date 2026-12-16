@@ -12,7 +12,7 @@ export const STARTUP_LEVELS: Level[] = [
     mix: { static: 0.3, read: 0.5, write: 0.2 },
     traffic: [{ from: 0, rps: 200 }],
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 200 },
+    goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 200, thriftyCost: 170 },
   },
   {
     id: 'primeiro-deploy',
@@ -23,7 +23,7 @@ export const STARTUP_LEVELS: Level[] = [
     mix: { static: 0.3, read: 0.5, write: 0.2 },
     traffic: [{ from: 0, rps: 900 }],
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 400, maxCost: 350 },
+    goals: { minAvailability: 0.99, maxP99Ms: 400, maxCost: 350, thriftyCost: 340 },
   },
   {
     id: 'banco-nao-aguenta',
@@ -34,7 +34,7 @@ export const STARTUP_LEVELS: Level[] = [
     mix: { static: 0.1, read: 0.8, write: 0.1 },
     traffic: [{ from: 0, rps: 1800 }],
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 330, maxCost: 550 },
+    goals: { minAvailability: 0.99, maxP99Ms: 330, maxCost: 550, thriftyCost: 520 },
   },
   {
     id: 'imagens-pesadas',
@@ -45,7 +45,7 @@ export const STARTUP_LEVELS: Level[] = [
     mix: { static: 0.7, read: 0.25, write: 0.05 },
     traffic: [{ from: 0, rps: 3000 }],
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 420 },
+    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 420, thriftyCost: 395 },
   },
   {
     id: 'pedidos-em-loop',
@@ -58,7 +58,7 @@ export const STARTUP_LEVELS: Level[] = [
     failures: [],
     code: [N_PLUS_ONE],
     endpoints: { read: 'GET /pedidos/:id' },
-    goals: { minAvailability: 0.99, maxP99Ms: 480, maxCost: 400 },
+    goals: { minAvailability: 0.99, maxP99Ms: 480, maxCost: 400, thriftyCost: 345 },
     start: {
       nodes: [
         { id: 'client', kind: 'client' },
@@ -90,7 +90,7 @@ export const STARTUP_LEVELS: Level[] = [
     mix: { static: 0.2, read: 0.6, write: 0.2 },
     traffic: [{ from: 0, rps: 200 }],
     failures: [{ kind: 'server', index: 0, from: 15, to: 45 }],
-    goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 280 },
+    goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 280, thriftyCost: 240 },
   },
   {
     id: 'materia-na-tv',
@@ -109,7 +109,7 @@ export const STARTUP_LEVELS: Level[] = [
       { from: 45, rps: 800 },
     ],
     failures: [{ kind: 'server', index: 0, from: 25, to: 40 }],
-    goals: { minAvailability: 0.99, maxP99Ms: 350, maxCost: 600 },
+    goals: { minAvailability: 0.99, maxP99Ms: 350, maxCost: 600, thriftyCost: 545 },
   },
 ]
 
@@ -186,7 +186,7 @@ export const ECOMMERCE_LEVELS: Level[] = [
       { from: 35, rps: 900 },
     ],
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 700 },
+    goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 700, thriftyCost: 595 },
   },
   {
     id: 'catalogo-gigante',
@@ -200,7 +200,7 @@ export const ECOMMERCE_LEVELS: Level[] = [
       { from: 10, rps: 2000 },
     ],
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 350, maxCost: 720, maxStaleReads: 0.03 },
+    goals: { minAvailability: 0.99, maxP99Ms: 350, maxCost: 720, thriftyCost: 655, maxStaleReads: 0.03 },
     tweaks: LONG_TAIL_CATALOG,
   },
   {
@@ -213,7 +213,7 @@ export const ECOMMERCE_LEVELS: Level[] = [
     traffic: [{ from: 0, rps: 2200 }],
     failures: [],
     code: [HIDDEN_CLIENT],
-    goals: { minAvailability: 0.99, maxP99Ms: 450, maxCost: 750 },
+    goals: { minAvailability: 0.99, maxP99Ms: 450, maxCost: 750, thriftyCost: 730 },
     tweaks: { cache: { serves: { read: 0.5, bot: 0.5 } } },
     start: {
       nodes: [
@@ -259,7 +259,7 @@ export const ECOMMERCE_LEVELS: Level[] = [
       { from: 10, rps: 2500 },
     ],
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 450 },
+    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 450, thriftyCost: 410 },
   },
   {
     id: 'promocao-relampago',
@@ -276,7 +276,7 @@ export const ECOMMERCE_LEVELS: Level[] = [
     failures: [],
     cacheFilledAt: -30,
     unlocks: ['cacheTtl'],
-    goals: { minAvailability: 0.99, maxP99Ms: 400, maxCost: 650 },
+    goals: { minAvailability: 0.99, maxP99Ms: 400, maxCost: 650, thriftyCost: 595 },
     start: {
       nodes: [
         { id: 'client', kind: 'client' },
@@ -309,7 +309,7 @@ export const ECOMMERCE_LEVELS: Level[] = [
       { kind: 'payment', index: 0, from: 12, to: 15 },
       { kind: 'payment', index: 0, from: 32, to: 35 },
     ],
-    goals: { minAvailability: 0.94, maxP99Ms: 800, maxCost: 450 },
+    goals: { minAvailability: 0.94, maxP99Ms: 800, maxCost: 450, thriftyCost: 395 },
     start: withPayment({ retries: 3 }),
   },
   {
@@ -323,7 +323,7 @@ export const ECOMMERCE_LEVELS: Level[] = [
     failures: [],
     code: [FIXED_ROUND_ROBIN],
     nodeTweaks: [{ id: 'server-1', capacity: 200 }],
-    goals: { minAvailability: 0.99, maxP99Ms: 450, maxCost: 400 },
+    goals: { minAvailability: 0.99, maxP99Ms: 450, maxCost: 400, thriftyCost: 370 },
     start: {
       nodes: [
         { id: 'client', kind: 'client' },
@@ -366,7 +366,7 @@ export const BLACK_FRIDAY: Level = {
     { kind: 'payment', index: 0, from: 24, to: 27 },
     { kind: 'replica', index: 0, from: 28, to: 40 },
   ],
-  goals: { minAvailability: 0.985, maxP99Ms: 800, maxCost: 1000 },
+  goals: { minAvailability: 0.985, maxP99Ms: 800, maxCost: 1000, thriftyCost: 950 },
   tweaks: LONG_TAIL_CATALOG,
   start: withPayment({}),
 }
@@ -381,7 +381,7 @@ export const FINTECH_LEVELS: Level[] = [
     mix: { static: 0.3, read: 0.4, write: 0.3 },
     traffic: [{ from: 0, rps: 900 }],
     failures: [],
-    goals: { minAvailability: 0.98, maxP99Ms: 1000, maxCost: 450, maxDuplicates: 0 },
+    goals: { minAvailability: 0.98, maxP99Ms: 1000, maxCost: 450, thriftyCost: 395, maxDuplicates: 0 },
     tweaks: { payment: { flaky: 0.15 } },
     endpoints: { static: 'GET /comprovantes/:id', read: 'GET /contas/:id/saldo', write: 'POST /transferencias' },
     start: withPayment({ retries: 2 }),
@@ -398,7 +398,7 @@ export const FINTECH_LEVELS: Level[] = [
     nodeTweaks: [{ id: 'server-v2', flaky: 0.3, tag: 'versão 2' }],
     unlocks: ['weight'],
     endpoints: { static: 'GET /comprovantes/:id', read: 'GET /contas/:id/saldo', write: 'POST /transferencias' },
-    goals: { minAvailability: 0.99, maxP99Ms: 400, maxCost: 500 },
+    goals: { minAvailability: 0.99, maxP99Ms: 400, maxCost: 500, thriftyCost: 445 },
     start: {
       nodes: [...STARTUP_LEGACY.nodes, { id: 'server-v2', kind: 'server' }],
       edges: [...STARTUP_LEGACY.edges, { source: 'lb', target: 'server-v2' }, { source: 'server-v2', target: 'cache' }],
@@ -415,7 +415,7 @@ export const FINTECH_LEVELS: Level[] = [
     hotKey: 0.35,
     endpoints: { static: 'GET /extratos/:mes.pdf', read: 'GET /contas/:id/extrato', write: 'POST /lancamentos' },
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 600, maxCost: 1050 },
+    goals: { minAvailability: 0.99, maxP99Ms: 600, maxCost: 1050, thriftyCost: 995 },
   },
   {
     id: 'sql-espalhado',
@@ -428,7 +428,7 @@ export const FINTECH_LEVELS: Level[] = [
     endpoints: { static: 'GET /extratos/:mes.pdf', read: 'GET /contas/:id/saldo', write: 'POST /lancamentos' },
     failures: [],
     code: [SCATTERED_SQL],
-    goals: { minAvailability: 0.99, maxP99Ms: 600, maxCost: 750 },
+    goals: { minAvailability: 0.99, maxP99Ms: 600, maxCost: 750, thriftyCost: 685 },
   },
   {
     id: 'fila-envenenada',
@@ -442,7 +442,7 @@ export const FINTECH_LEVELS: Level[] = [
     poison: { share: 0.02 },
     unlocks: ['dlq'],
     endpoints: { static: 'GET /comprovantes/:id', read: 'GET /contas/:id/saldo', write: 'POST /transferencias' },
-    goals: { minAvailability: 0.99, maxP99Ms: 500, maxCost: 700 },
+    goals: { minAvailability: 0.99, maxP99Ms: 500, maxCost: 700, thriftyCost: 665 },
     start: withQueue(6),
   },
   {
@@ -470,7 +470,7 @@ export const FINTECH_LEVELS: Level[] = [
     users: { sa: 0.4, eu: 0.6 },
     endpoints: { static: 'GET /app/:arquivo', read: 'GET /contas/:id/saldo', write: 'POST /transferencias' },
     failures: [],
-    goals: { minAvailability: 0.99, maxP99Ms: 150, maxCost: 800, maxStaleReads: 0.02 },
+    goals: { minAvailability: 0.99, maxP99Ms: 150, maxCost: 800, thriftyCost: 740, maxStaleReads: 0.02 },
   },
 ]
 
@@ -489,7 +489,7 @@ export const FECHAMENTO_DO_MES: Level = {
   regionOutages: [{ region: 'sa', from: 20, to: 35 }],
   endpoints: { static: 'GET /faturas/:id.pdf', read: 'GET /contas/:id/saldo', write: 'POST /transferencias' },
   failures: [],
-  goals: { minAvailability: 0.965, maxP99Ms: 400, maxCost: 1200 },
+  goals: { minAvailability: 0.965, maxP99Ms: 400, maxCost: 1200, thriftyCost: 1120 },
 }
 
 /** A 500 MB upload through the app holds a server like 20 clicks, and for longer. */
@@ -519,7 +519,7 @@ export const STREAMING_LEVELS: Level[] = [
     failures: [],
     work: HEAVY_UPLOADS,
     endpoints: { ...STREAMING_ROUTES, read: 'GET /videos/:id' },
-    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 450 },
+    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 450, thriftyCost: 415 },
   },
   {
     id: 'um-upload-cinco-tarefas',
@@ -532,7 +532,7 @@ export const STREAMING_LEVELS: Level[] = [
     failures: [],
     code: [CHAINED_CALLS],
     endpoints: { ...STREAMING_ROUTES, read: 'GET /videos/:id', write: 'POST /videos/:id/publicar' },
-    goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 650 },
+    goals: { minAvailability: 0.99, maxP99Ms: 250, maxCost: 650, thriftyCost: 630 },
   },
   {
     id: 'curtida-em-dobro',
@@ -545,7 +545,7 @@ export const STREAMING_LEVELS: Level[] = [
     failures: [],
     poison: { share: 0.02, afterWrite: true },
     endpoints: { ...STREAMING_ROUTES, read: 'GET /videos/:id', write: 'POST /videos/:id/curtidas' },
-    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 650, maxDuplicates: 0 },
+    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 650, thriftyCost: 625, maxDuplicates: 0 },
     start: withQueue(5),
   },
   {
@@ -560,7 +560,7 @@ export const STREAMING_LEVELS: Level[] = [
     work: SEARCH_IN_DB,
     tweaks: { cache: { serves: { read: 0.2, bot: 0.2 } } },
     endpoints: STREAMING_ROUTES,
-    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 620, maxStaleReads: 0.03 },
+    goals: { minAvailability: 0.99, maxP99Ms: 300, maxCost: 620, thriftyCost: 600, maxStaleReads: 0.03 },
     start: {
       nodes: [
         { id: 'client', kind: 'client' },
@@ -602,7 +602,7 @@ export const STREAMING_LEVELS: Level[] = [
     failures: [],
     work: SUBTITLES,
     endpoints: { read: 'GET /videos/:id/legendas', write: 'POST /videos/:id/legendas' },
-    goals: { minAvailability: 0.99, maxP99Ms: 700, maxCost: 520 },
+    goals: { minAvailability: 0.99, maxP99Ms: 700, maxCost: 520, thriftyCost: 495 },
     start: {
       nodes: [
         { id: 'client', kind: 'client' },
@@ -643,7 +643,7 @@ export const ESTREIA_DE_SERIE: Level = {
   work: [...HEAVY_UPLOADS, ...SEARCH_IN_DB],
   tweaks: { cdn: { serves: { static: 0.8, read: 0.1, bot: 0.1 } }, cache: { serves: { read: 0.2, bot: 0.2 } } },
   endpoints: { ...STREAMING_ROUTES, static: 'GET /series/:id/episodios/1/trechos/:n' },
-  goals: { minAvailability: 0.985, maxP99Ms: 400, maxCost: 650, maxStaleReads: 0.05 },
+  goals: { minAvailability: 0.985, maxP99Ms: 400, maxCost: 650, thriftyCost: 560, maxStaleReads: 0.05 },
 }
 
 /** Every level of the career. `src/career.ts` arranges them into companies. */
