@@ -248,8 +248,8 @@ const BOTTLENECK_TEXT: Record<Bottleneck['reason'], (neck: Bottleneck) => string
 
 const REASONS: [FailureReason, string][] = [
   ['overload', 'sobrecarga'],
-  ['down', 'fora do ar'],
-  ['noRoute', 'sem rota'],
+  ['down', 'queda de peça'],
+  ['noRoute', 'falta de rota'],
   ['limited', 'limite (429)'],
   ['breaker', 'circuit breaker aberto'],
   ['flaky', 'falha transitória'],

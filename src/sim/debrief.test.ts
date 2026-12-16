@@ -273,10 +273,15 @@ describe('debrief', () => {
 describe('lostByReason', () => {
   const none = { overload: 0, down: 0, noRoute: 0, limited: 0, breaker: 0, flaky: 0 }
   it('lists each reason that lost at least half a request', () => {
-    expect(lostByReason({ ...none, overload: 1200, noRoute: 30, flaky: 0.4 })).toBe('1.200 por sobrecarga, 30 por sem rota')
-    expect(lostByReason({ ...none, down: 5 }, '/s')).toBe('5/s por fora do ar')
+    expect(lostByReason({ ...none, overload: 1200, noRoute: 30, flaky: 0.4 })).toBe('1.200 por sobrecarga, 30 por falta de rota')
+    expect(lostByReason({ ...none, down: 5 }, '/s')).toBe('5/s por queda de peça')
   })
   it('is undefined when nothing was lost', () => {
     expect(lostByReason(none)).toBeUndefined()
+  })
+
+  it('never builds a broken phrase for any reason', () => {
+    const all = { overload: 1, down: 1, noRoute: 1, limited: 1, breaker: 1, flaky: 1 }
+    for (const part of lostByReason(all)!.split(', ')) expect(part).toMatch(/^1 por (?!sem |fora )\S/)
   })
 })

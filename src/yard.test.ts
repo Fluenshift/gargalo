@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { goalMarks, yardSteps } from './yard'
+import type { Architecture } from './sim/model'
+import { goalMarks, usersConnected, yardSteps } from './yard'
 
 describe('yardSteps', () => {
   it('starts on the brief, with the next phase closed', () => {
-    expect(yardSteps({ briefRead: false, run: 'none', next: 'locked' })).toEqual({
+    expect(yardSteps({ connected: true, briefRead: false, run: 'none', next: 'locked' })).toEqual({
       briefing: 'now',
       build: 'todo',
       run: 'todo',
@@ -13,15 +14,20 @@ describe('yardSteps', () => {
   })
 
   it('moves to building once the brief is read', () => {
-    expect(yardSteps({ briefRead: true, run: 'none', next: 'locked' })).toMatchObject({ briefing: 'done', build: 'now', run: 'todo' })
+    expect(yardSteps({ connected: true, briefRead: true, run: 'none', next: 'locked' })).toMatchObject({ briefing: 'done', build: 'now', run: 'todo' })
   })
 
   it('is on running while the simulation runs, brief read or not', () => {
-    expect(yardSteps({ briefRead: false, run: 'running', next: 'locked' })).toMatchObject({ briefing: 'done', build: 'done', run: 'now', goals: 'todo' })
+    expect(yardSteps({ connected: true, briefRead: false, run: 'running', next: 'locked' })).toMatchObject({
+      briefing: 'done',
+      build: 'done',
+      run: 'now',
+      goals: 'todo',
+    })
   })
 
   it('sends the player back to building when a goal fails', () => {
-    expect(yardSteps({ briefRead: true, run: 'failed', next: 'locked' })).toEqual({
+    expect(yardSteps({ connected: true, briefRead: true, run: 'failed', next: 'locked' })).toEqual({
       briefing: 'done',
       build: 'now',
       run: 'fail',
@@ -31,7 +37,7 @@ describe('yardSteps', () => {
   })
 
   it('points at the next phase once every goal passes', () => {
-    expect(yardSteps({ briefRead: true, run: 'passed', next: 'open' })).toEqual({
+    expect(yardSteps({ connected: true, briefRead: true, run: 'passed', next: 'open' })).toEqual({
       briefing: 'done',
       build: 'done',
       run: 'done',
@@ -41,11 +47,11 @@ describe('yardSteps', () => {
   })
 
   it('keeps a next phase opened by an earlier win reachable without marking it', () => {
-    expect(yardSteps({ briefRead: true, run: 'none', next: 'open' }).next).toBe('todo')
+    expect(yardSteps({ connected: true, briefRead: true, run: 'none', next: 'open' }).next).toBe('todo')
   })
 
   it('has no next step after the last phase', () => {
-    expect(yardSteps({ briefRead: true, run: 'passed', next: 'none' }).next).toBeNull()
+    expect(yardSteps({ connected: true, briefRead: true, run: 'passed', next: 'none' }).next).toBeNull()
   })
 })
 
@@ -65,5 +71,20 @@ describe('goalMarks', () => {
       { name: 'leituras desatualizadas', ok: false },
       { name: 'transferências duplicadas', ok: true },
     ])
+  })
+
+  it('does not mark building done while nothing is linked', () => {
+    expect(yardSteps({ connected: false, briefRead: true, run: 'running', next: 'locked' }).build).toBe('now')
+  })
+})
+
+describe('usersConnected', () => {
+  const nodes = [
+    { id: 'u', kind: 'client' },
+    { id: 's', kind: 'server' },
+  ] as Architecture['nodes']
+  it('needs a link leaving the users', () => {
+    expect(usersConnected({ nodes, edges: [] })).toBe(false)
+    expect(usersConnected({ nodes, edges: [{ source: 'u', target: 's' }] })).toBe(true)
   })
 })
