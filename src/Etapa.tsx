@@ -8,6 +8,7 @@ import { isRight, returningQuestions } from './oficina/projeto/aprendido'
 import { KEY_URL, ask, deleteKey, loadKey, saveKey } from './oficina/projeto/assistente'
 import { buildContext } from './oficina/projeto/context'
 import { docsFor, type DocEntry } from './oficina/projeto/docs'
+import { codeParts } from './oficina/projeto/prosa'
 import type { Prefill } from './oficina/projeto/http'
 import type { Project } from './oficina/projeto/project'
 import type { StageState } from './useStage'
@@ -70,12 +71,15 @@ const linked = (text: string, docs: DocEntry[]) =>
   text.split(/\[([^\]]+)\]\(([\w-]+)\)/).map((part, i, all) => {
     if (i % 3 === 2) return null
     const url = i % 3 === 1 && docs.find((d) => d.id === all[i + 1])?.url
-    return url ? <Official key={i} url={url} label={part} /> : part
+    return url ? <Official key={i} url={url} label={part} /> : <Prose key={i} text={part} />
   })
+
+/** Running text where commands, flags, files and names are set in the mono font (#294). */
+const Prose = ({ text }: { text: string }) => <>{codeParts(text).map((p, i) => (p.code ? <code key={i}>{p.text}</code> : p.text))}</>
 
 const Official = ({ url, label }: { url: string; label: string }) => (
   <a className="levels__map" href={url} target="_blank" rel="noopener noreferrer">
-    {label} ↗
+    <Prose text={label} /> ↗
   </a>
 )
 
@@ -142,7 +146,7 @@ function Guiado({ course, stage, project, onTry }: GuidedProps) {
           </h4>
           {s.do ? (
             <p className="passos__do">
-              <strong>Faça agora:</strong> {s.do}
+              <strong>Faça agora:</strong> <Prose text={s.do} />
             </p>
           ) : (
             <p className="oficina__statement">{linked(s.learn, docs)}</p>
@@ -152,7 +156,11 @@ function Guiado({ course, stage, project, onTry }: GuidedProps) {
           <div className="passos__example">
             <p className="projeto__label">{s.example.exact ? `Digite em ${s.example.file}` : `Exemplo${s.example.file ? ` · ${s.example.file}` : ''}`}</p>
             <Code code={s.example.code} label={`${s.example.exact ? 'Código para digitar' : 'Exemplo de código'}: ${s.title}`} />
-            {s.example.note && <p className="passos__note">{s.example.note}</p>}
+            {s.example.note && (
+              <p className="passos__note">
+                <Prose text={s.example.note} />
+              </p>
+            )}
           </div>
         )}
         {s.do && (
