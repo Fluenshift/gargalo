@@ -128,6 +128,10 @@ const firstFit = (): FitViewOptions =>
     : FIT_VIEW
 /** On a phone a card's smallest text (12 px) stays at 11 px or more: a long drawing is panned, not shrunk to dots. */
 const PHONE_MIN_ZOOM = 0.92
+/** A piece with more links out than this shows their rates only on hover or selection, so the labels don't pile up. */
+const MAX_LABELLED_LINKS = 3
+/** The first view of a big prebuilt drawing (a daily incident across two regions) shows all of it, even if small; adding a piece goes back to the legible floor. */
+const OVERVIEW_MIN_ZOOM = 0.3
 /** How long the drawing must stay still before it is saved. */
 const SAVE_DELAY_MS = 300
 const edgeTypes = { removable: RemovableEdge }
@@ -787,7 +791,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   const canvasRef = useRef<HTMLDivElement>(null)
   /** Fits the drawing into the part of the canvas no panel covers: the title block, the open brief and the right panel. */
   const fitFree = useCallback(
-    (focusId?: string | null) => {
+    (focusId?: string | null, floor?: number) => {
       const canvas = canvasRef.current
       if (!canvas) return
       const box = canvas.getBoundingClientRect()
@@ -799,11 +803,13 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
       const brief = shown('#brief')
       const side = shown('#side')
       const head = document.querySelector('.phase__actions')?.getBoundingClientRect()
+      const title = document.querySelector('.phase')?.getBoundingClientRect()
       const gap = 24
       const padding = wide
         ? {
-            top: (head ? head.bottom - box.top : 0) + gap,
-            left: brief ? brief.right - box.left + gap : gap,
+            // With the brief open, the title block and the brief are one column on the left: the drawing sits beside it, not under it.
+            top: brief ? gap : (head ? head.bottom - box.top : 0) + gap,
+            left: brief ? Math.max(brief.right, title?.right ?? 0) - box.left + gap : gap,
             right: side ? box.right - side.left + gap : gap,
             bottom: gap,
           }
@@ -816,7 +822,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
           }
       // Never smaller than a legible card; a big drawing is panned instead of shrunk to dots.
       const duration = prefersReducedMotion() ? 0 : 250
-      const minZoom = wide ? 0.55 : PHONE_MIN_ZOOM
+      const minZoom = floor ?? (wide ? 0.55 : PHONE_MIN_ZOOM)
       void fitView({ padding, maxZoom: 1, minZoom, duration }).then(() => {
         // The zoom floor left the drawing bigger than the free area: keep the piece just added on screen.
         if (getZoom() > minZoom + 0.001) return
@@ -1342,6 +1348,8 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
     }))
     if (!shownTick) return base
     const peak = Math.max(1, ...Object.values(shownTick.edges))
+    const outgoing = new Map<string, number>()
+    for (const e of base) outgoing.set(e.source, (outgoing.get(e.source) ?? 0) + 1)
     return base.map((e) => {
       const rps = shownTick.edges[`${e.source}->${e.target}`] ?? 0
       const breaker = shownTick.breakers[`${e.source}->${e.target}`]
@@ -1352,7 +1360,8 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
         animated: rps > 0,
         ariaLabel: `${e.ariaLabel}${state}`,
         label: rps > 0 ? `${Math.round(rps)}/s` : undefined,
-        className: breaker ? `edge--${breaker}` : undefined,
+        className:
+          [breaker && `edge--${breaker}`, (outgoing.get(e.source) ?? 0) > MAX_LABELLED_LINKS && 'edge--crowded'].filter(Boolean).join(' ') || undefined,
         style: { strokeWidth: 1.5 + 6 * (rps / peak), opacity: rps > 0 || breaker ? 1 : 0.35 },
       }
     })
@@ -1552,7 +1561,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
               onPaneClick={closeListInfo}
               fitView
               fitViewOptions={firstFitOptions}
-              onInit={() => !window.matchMedia('(min-width: 641px)').matches && fitFree()}
+              onInit={() => fitFree(null, window.matchMedia('(min-width: 641px)').matches ? OVERVIEW_MIN_ZOOM : undefined)}
               minZoom={0.2}
             >
               <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--grid)" />
@@ -1955,6 +1964,7 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                 </li>
               )
             })}
+          {play.allOpen && <li className="dock__later">Aqui todas as peças já estão liberadas. O botão ⓘ de cada uma diz o que ela faz.</li>}
           {play.pieces.some((k) => !play.unlock(k).unlocked) && (
             <li className="dock__later">
               {((n) => `+${n} ${n === 1 ? 'peça chega' : 'peças chegam'} nas próximas empresas`)(play.pieces.filter((k) => !play.unlock(k).unlocked).length)}

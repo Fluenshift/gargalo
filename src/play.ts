@@ -42,6 +42,8 @@ export interface Play {
   sheet: string
   /** A design opened from a shared link: shown instead of the saved one, and never saved over it. */
   shared?: ReturnType<typeof parseDesign>
+  /** Every piece is open on purpose (#284): the board says so, since the career unlocks them one company at a time. */
+  allOpen?: boolean
   /** Career phases can be shared as an image and a link. */
   linkable?: boolean
   /** Company id, for its line colour (data-company, DESIGN.md). */
@@ -83,6 +85,7 @@ export function dailyPlay(daily: Daily): Play {
     start: incident ? daily.level.start! : { nodes: [{ id: 'client', kind: 'client' }], edges: [] },
     pieces: incident ? PALETTE : PALETTE.filter((k) => DAILY_PIECES.includes(k)),
     unlock: () => ({ unlocked: true }),
+    allOpen: true,
     settings: [],
     incident,
     sheet: daily.date.split('-').reverse().join('/'),
@@ -108,6 +111,7 @@ export function freePlay(system: FreeSystem, level: Level, blocked?: string, onD
     start: startOf(system),
     pieces: [...PALETTE, 'payment'],
     unlock: () => ({ unlocked: true }),
+    allOpen: true,
     settings: ALL_SETTINGS,
     sheet: 'Modo livre',
     free: { design: system.design, onDesign, blocked },
