@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS } from '../levels'
 import { ALTERNATIVES } from '../alternatives'
-import { bottleneck, nodeName, timeline } from './debrief'
+import { bottleneck, debrief, hints, lostByReason, nodeName, timeline } from './debrief'
 import { runLevel } from './engine'
 import { mostSaturated } from './metrics'
 import type { Architecture, Kind, Level } from './model'
@@ -168,5 +168,76 @@ describe('alternatives', () => {
 
   it('every level has at least one commented alternative', () => {
     for (const level of LEVELS) expect(ALTERNATIVES[level.id]?.length ?? 0).toBeGreaterThan(0)
+  })
+})
+
+describe('debrief', () => {
+  const run = (a: Architecture, level: Level) => {
+    const { ticks, summary } = runLevel(a, level)
+    return { ticks, summary, ...debrief(a, ticks, summary, level) }
+  }
+  const calm: Level = { ...spike, failures: [], traffic: [{ from: 0, rps: 100 }] }
+
+  it('has nothing to say about a clean run, except the closest piece', () => {
+    const r = run(lbServers(3, ['db']), calm)
+    expect(r.tips).toEqual([])
+    expect(r.neck?.reason).toBe('busiest')
+    expect(r.neckText).toContain('Nada se perdeu')
+  })
+
+  it('hints at a missing link', () => {
+    expect(run(arch([['client', 'server']]), spike).tips[0]).toContain('não tinham para onde ir')
+  })
+
+  it('hints at capacity, and names the piece that refused load', () => {
+    const r = run(
+      arch([
+        ['client', 'server'],
+        ['server', 'db'],
+      ]),
+      { ...calm, traffic: [{ from: 0, rps: 5000 }] },
+    )
+    expect(r.tips.join(' ')).toContain('passou da capacidade')
+    expect(r.neck?.reason).toBe('drops')
+    expect(r.neckText).toMatch(/^Descartou [\d.]+ requisições por excesso de carga\.$/)
+  })
+
+  it('hints at a piece that is out of the air', () => {
+    const out: Level = { ...calm, failures: [{ kind: 'server', index: 0, from: 2, to: 8 }] }
+    const r = run(
+      arch([
+        ['client', 'server'],
+        ['server', 'db'],
+      ]),
+      out,
+    )
+    expect(r.tips.join(' ')).toContain('fora do ar')
+  })
+
+  it('hints at latency when nothing was lost but p99 missed', () => {
+    const a = lbServers(3, ['db'])
+    const { ticks, summary } = runLevel(a, calm)
+    const slow = { ...summary, passed: { ...summary.passed, p99: false } }
+    expect(hints(slow, ticks, a, calm)).toEqual([
+      'Nenhuma requisição se perdeu, mas está lento. Componentes perto do limite formam fila; folga de capacidade derruba o p99.',
+    ])
+  })
+
+  it('hints at cost', () => {
+    const a = lbServers(3, ['db'])
+    const { ticks, summary } = runLevel(a, calm)
+    const dear = { ...summary, passed: { ...summary.passed, cost: false } }
+    expect(hints(dear, ticks, a, calm)).toEqual(['Acima do orçamento. Procure o componente que resolve o gargalo gastando menos.'])
+  })
+})
+
+describe('lostByReason', () => {
+  const none = { overload: 0, down: 0, noRoute: 0, limited: 0, breaker: 0, flaky: 0 }
+  it('lists each reason that lost at least half a request', () => {
+    expect(lostByReason({ ...none, overload: 1200, noRoute: 30, flaky: 0.4 })).toBe('1.200 por sobrecarga, 30 por sem rota')
+    expect(lostByReason({ ...none, down: 5 }, '/s')).toBe('5/s por fora do ar')
+  })
+  it('is undefined when nothing was lost', () => {
+    expect(lostByReason(none)).toBeUndefined()
   })
 })
