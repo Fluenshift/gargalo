@@ -401,6 +401,8 @@ export function Projetos({ open }: { open?: string }) {
   const results = loadSavedResults()
   const [renaming, setRenaming] = useState<string>()
   const [status, setStatus] = useState('')
+  // On a first visit the course form waits behind "Escolher outro curso".
+  const [chooseCourse, setChooseCourse] = useState(false)
   const update = (next: ProjectEntry[]) => {
     setList(next)
     if (!saveProjectList(next)) setStatus('O navegador não deixou salvar: os projetos valem só nesta visita.')
@@ -457,65 +459,78 @@ export function Projetos({ open }: { open?: string }) {
         <section className="projetos__start" aria-labelledby="projetos-start">
           <h2 id="projetos-start">Nunca escreveu uma API? Comece por aqui.</h2>
           <p>Você começa pela máquina: instalar o Bun, abrir o projeto na sua IDE e rodar os testes. Cada passo diz o que fazer, em que arquivo e por quê.</p>
-          <button type="button" className="btn btn--primary" onClick={() => start(COURSES[0].id, 'hono', 'Minha primeira API')}>
-            Começar do zero
-          </button>
+          <p>
+            Isto cria o curso {COURSES[0].title.split(':')[0]}, escrito com o Hono, um framework leve que deixa cada rota mais curta. É o caminho para quem está
+            começando.
+          </p>
+          <div className="projetos__start-actions">
+            <button type="button" className="btn btn--primary" onClick={() => start(COURSES[0].id, 'hono', 'Minha primeira API')}>
+              Começar do zero
+            </button>
+            {!chooseCourse && (
+              <button type="button" className="btn btn--ghost" onClick={() => setChooseCourse(true)}>
+                Escolher outro curso
+              </button>
+            )}
+          </div>
         </section>
       )}
 
-      <form className="projetos__new" onSubmit={create} aria-labelledby="projetos-new">
-        <h2 id="projetos-new" className="projeto__label">
-          {firstTime ? 'Ou escolha o curso' : 'Novo projeto'}
-        </h2>
-        {/* One card per course, in the order of the trail; the summary's lead ("Depois do básico") is the prerequisite. */}
-        <fieldset className="projetos__courses">
-          <legend>Curso</legend>
-          {COURSES.map((c, i) => {
-            const [when, what] = c.summary.includes(': ')
-              ? [c.summary.slice(0, c.summary.indexOf(': ')), c.summary.slice(c.summary.indexOf(': ') + 2)]
-              : ['', c.summary]
-            // A course that waits for another can't be picked until that one is done (Fundamentos can't be skipped).
-            const lock = lockedBy(c, results)
-            return (
-              <label key={c.id} className="projetos__course">
-                <input type="radio" name="course" value={c.id} checked={courseId === c.id} disabled={!!lock} onChange={() => setCourseId(c.id)} />
-                <span className="projetos__course-head">
-                  <span className="projetos__course-n">{i + 1}</span>
-                  <strong>{c.title}</strong>
-                </span>
-                {lock ? (
-                  <span className="projetos__when">
-                    <LockIcon /> Abre quando você terminar {lock.title.split(':')[0]}
+      {(!firstTime || chooseCourse) && (
+        <form className="projetos__new" onSubmit={create} aria-labelledby="projetos-new">
+          <h2 id="projetos-new" className="projeto__label">
+            {firstTime ? 'Escolha o curso' : 'Novo projeto'}
+          </h2>
+          {/* One card per course, in the order of the trail; the summary's lead ("Depois do básico") is the prerequisite. */}
+          <fieldset className="projetos__courses">
+            <legend>Curso</legend>
+            {COURSES.map((c, i) => {
+              const [when, what] = c.summary.includes(': ')
+                ? [c.summary.slice(0, c.summary.indexOf(': ')), c.summary.slice(c.summary.indexOf(': ') + 2)]
+                : ['', c.summary]
+              // A course that waits for another can't be picked until that one is done (Fundamentos can't be skipped).
+              const lock = lockedBy(c, results)
+              return (
+                <label key={c.id} className="projetos__course">
+                  <input type="radio" name="course" value={c.id} checked={courseId === c.id} disabled={!!lock} onChange={() => setCourseId(c.id)} />
+                  <span className="projetos__course-head">
+                    <span className="projetos__course-n">{i + 1}</span>
+                    <strong>{c.title}</strong>
                   </span>
-                ) : (
-                  when && <span className="projetos__when">{when}</span>
-                )}
-                <span className="projetos__hint">{what.charAt(0).toUpperCase() + what.slice(1)}</span>
-              </label>
-            )
-          })}
-        </fieldset>
-        {/* A course with its own starter (the code review) fixes the framework. */}
-        {!courseOf(courseId).starter && (
-          <fieldset className="projetos__framework projetos__choices">
-            <legend>Framework</legend>
-            {FRAMEWORKS.map(([f, label, hint]) => (
-              <label key={f}>
-                <input type="radio" name="framework" value={f} checked={framework === f} onChange={() => setFramework(f)} />
-                <span>
-                  {label} <span className="projetos__hint">· {hint}</span>
-                </span>
-              </label>
-            ))}
+                  {lock ? (
+                    <span className="projetos__when">
+                      <LockIcon /> Abre quando você terminar {lock.title.split(':')[0]}
+                    </span>
+                  ) : (
+                    when && <span className="projetos__when">{when}</span>
+                  )}
+                  <span className="projetos__hint">{what.charAt(0).toUpperCase() + what.slice(1)}</span>
+                </label>
+              )
+            })}
           </fieldset>
-        )}
-        <label htmlFor="projetos-name">Nome</label>
-        <input id="projetos-name" type="text" value={name} placeholder={courseOf(courseId).title} onChange={(e) => setName(e.target.value)} />
-        {/* On a first visit "Começar do zero" is the one primary action. */}
-        <button type="submit" className={`btn ${firstTime ? 'btn--ghost' : 'btn--primary'}`}>
-          Criar projeto
-        </button>
-      </form>
+          {/* A course with its own starter (the code review) fixes the framework. */}
+          {!courseOf(courseId).starter && (
+            <fieldset className="projetos__framework projetos__choices">
+              <legend>Framework</legend>
+              {FRAMEWORKS.map(([f, label, hint]) => (
+                <label key={f}>
+                  <input type="radio" name="framework" value={f} checked={framework === f} onChange={() => setFramework(f)} />
+                  <span>
+                    {label} <span className="projetos__hint">· {hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <label htmlFor="projetos-name">Nome</label>
+          <input id="projetos-name" type="text" value={name} placeholder={courseOf(courseId).title} onChange={(e) => setName(e.target.value)} />
+          {/* On a first visit "Começar do zero" is the one primary action. */}
+          <button type="submit" className={`btn ${firstTime ? 'btn--ghost' : 'btn--primary'}`}>
+            Criar projeto
+          </button>
+        </form>
+      )}
 
       <p className="oficina__status" role="status" aria-live="polite">
         {status}
