@@ -1506,8 +1506,10 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
             ) : (
               <p>{level.briefing}</p>
             )}
-            <details className="help">
+            {play.opening === 'empty' && <p className="brief__note">Cada fase começa com o desenho vazio: monte tudo de novo, sem o que você fez antes.</p>}
+            <details className="help" open={play.opening === 'first' && passed.length === 0 ? true : undefined}>
               <summary>Como montar</summary>
+              {play.opening === 'first' && <p>Primeiro passo: clique em Servidor e em Banco de dados, na lista de peças.</p>}
               <p>
                 Clique numa peça para pôr no desenho, ou no ⓘ para ler sobre ela. Arraste da bolinha direita de um componente até outro para ligar, ou selecione
                 a peça e use Ligar a, no painel dela. Para remover, arraste a peça até a lixeira, use o × da peça ou ligação selecionada, ou o menu do clique

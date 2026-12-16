@@ -79,3 +79,12 @@ describe('design round trip', () => {
     expect(freshDesign(careerPlay(stage).start).nodes.find((n) => n.id === 'client')?.deletable).toBe(false)
   })
 })
+
+describe('career opening', () => {
+  it('marks the first phase and every later one, and the later ones start with the users only', () => {
+    const all = stages()
+    expect(careerPlay(all[0]).opening).toBe('first')
+    expect(careerPlay(all[1]).opening).toBe('empty')
+    expect(careerPlay(all[1]).start.nodes.map((n) => n.kind)).toEqual(['client'])
+  })
+})

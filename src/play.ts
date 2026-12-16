@@ -44,6 +44,8 @@ export interface Play {
   shared?: ReturnType<typeof parseDesign>
   /** Every piece is open on purpose (#284): the board says so, since the career unlocks them one company at a time. */
   allOpen?: boolean
+  /** Career only: the opening phase (its help opens, with the first click) or a later one (the brief says it starts empty). */
+  opening?: 'first' | 'empty'
   /** Career phases can be shared as an image and a link. */
   linkable?: boolean
   /** Company id, for its line colour (data-company, DESIGN.md). */
@@ -67,6 +69,7 @@ export function careerPlay(stage: Stage, shared?: Play['shared']): Play {
   return {
     shared,
     linkable: true,
+    opening: stage.number > 1 ? 'empty' : stage.companyIndex === 0 ? 'first' : undefined,
     company: stage.company.id,
     level: stage.level,
     start: startArchitecture(stage),

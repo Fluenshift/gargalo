@@ -929,6 +929,10 @@ ul {
   display: none;
 }
 
+.brief__note {
+  margin-top: var(--space-10);
+}
+
 .brief > .levels__map {
   margin-top: var(--space-10);
 }
