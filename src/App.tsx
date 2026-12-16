@@ -31,22 +31,9 @@ import { Inspector } from './Inspector'
 import { IncidentPanel } from './IncidentPanel'
 import { ALTERNATIVES } from './alternatives'
 import { KindIcon } from './KindIcon'
-import {
-  ALL_SETTINGS,
-  COMPANIES,
-  CURRENT_KEY,
-  PASSED_KEY,
-  findStage,
-  incidentUnlock,
-  levelStatus,
-  loadProgress,
-  pieceUnlock,
-  settingsAt,
-  stages,
-  startArchitecture,
-} from './career'
-import type { Passed, Progress, Stage } from './career'
-import { DAILY_KEY, dailyLevel, dailyXp, loadDaily, localDate, shareText, streak } from './daily'
+import { COMPANIES, CURRENT_KEY, PASSED_KEY, findStage, incidentUnlock, levelStatus, loadProgress, stages } from './career'
+import type { Passed, Progress } from './career'
+import { DAILY_KEY, dailyLevel, dailyXp, loadDaily, localDate, streak } from './daily'
 import type { Daily, DailyRecord } from './daily'
 import { loadLearned } from './oficina/projeto/aprendido'
 import { TrafficEditor } from './TrafficEditor'
@@ -60,24 +47,27 @@ import {
   levelOf,
   loadSystems,
   renameSystem,
-  startOf,
   updateDesign,
   updateTraffic,
   validateTraffic,
 } from './freeMode'
-import type { FreeSystem, SavedDesign } from './freeMode'
+import type { FreeSystem } from './freeMode'
 import { Stars } from './Stars'
 import { GoalRow } from './GoalRow'
 import { FAST_SHARE, INCIDENTE_PREFIX, RESULTS_KEY, THRIFTY_SHARE, loadResults, record, resultOf, starGaps, verdictOf, xpGain } from './score'
 import { FRESH_INCIDENT, HINTS, findIncident, symptomTick, diagnoses, incidentStars, incidentStateKey, loadIncidentState } from './incidents'
-import type { IncidentLevel, IncidentState } from './incidents'
+import type { IncidentState } from './incidents'
 import type { LevelResult, Results } from './score'
 import { NodeCard } from './NodeCard'
 import { RegionArea } from './RegionArea'
 import type { RegionAreaNode } from './RegionArea'
 import { NodeRunStats } from './NodeRunStats'
 import type { ComponentNode } from './NodeCard'
-import { MAX_EDGES, MAX_NODES, parseDesign } from './savedDesign'
+import { MAX_EDGES, MAX_NODES } from './savedDesign'
+import { COLUMN, FIRST_ROW, REGION_BAND, bandOf, designKey, freshDesign, loadDesign, policyOf, readStorage, settingsOf, toArchitecture } from './design'
+import type { Design, NodeSettings } from './design'
+import { careerPlay, dailyPlay, freePlay, incidentPlay } from './play'
+import type { Play } from './play'
 import { drawShareCard } from './shareImage'
 import { decodeShare, encodeShare } from './shareLink'
 import { LinkPanel } from './LinkPanel'
@@ -118,7 +108,7 @@ import {
   levelPieces,
   priceLabel,
 } from './sim/model'
-import type { ArchNode, Architecture, Incident, Kind, Level, Region, Setting } from './sim/model'
+import type { Architecture, Kind, Level, Region, Setting } from './sim/model'
 
 // Screens away from the board load when first opened.
 const CareerMap = lazy(() => import('./CareerMap').then((m) => ({ default: m.CareerMap })))
@@ -138,62 +128,6 @@ const firstFit = (): FitViewOptions =>
 /** How long the drawing must stay still before it is saved. */
 const SAVE_DELAY_MS = 300
 const edgeTypes = { removable: RemovableEdge }
-const PALETTE: Kind[] = [
-  'dns',
-  'cdn',
-  'limiter',
-  'gateway',
-  'lb',
-  'server',
-  'cache',
-  'db',
-  'shard',
-  'replica',
-  'queue',
-  'worker',
-  'storage',
-  'files',
-  'function',
-  'topic',
-  'search',
-]
-const COLUMN: Record<Kind, number> = {
-  client: 0,
-  dns: 200,
-  cdn: 200,
-  limiter: 300,
-  gateway: 400,
-  lb: 400,
-  server: 600,
-  cache: 820,
-  db: 1020,
-  shard: 1020,
-  queue: 820,
-  worker: 1020,
-  replica: 1240,
-  payment: 820,
-  storage: 400,
-  topic: 820,
-  search: 1240,
-  files: 1020,
-  function: 600,
-}
-/** Pieces that share a column with another start lower, so they don't land on top of it. */
-const FIRST_ROW: Partial<Record<Kind, number>> = {
-  dns: -230,
-  queue: 320,
-  worker: 320,
-  limiter: -110,
-  gateway: 150,
-  payment: -160,
-  shard: -340,
-  storage: -330,
-  topic: 540,
-  search: -220,
-}
-/** Height of the canvas band each region keeps: São Paulo on top, then Virgínia, then Frankfurt. */
-const REGION_BAND = 900
-const bandOf = (region: Region) => (Object.keys(REGIONS) as Region[]).indexOf(region)
 const TICK_MS = 120
 const TOAST_MS = 6000
 const LONG_PRESS_MS = 550
@@ -215,156 +149,6 @@ interface MenuState {
   opener: HTMLElement | SVGElement | null
 }
 
-/** What the board needs to play a level: a career stage or the daily challenge. */
-interface Play {
-  level: Level
-  /** The drawing when no design is saved. */
-  start: Architecture
-  /** Pieces in the palette. */
-  pieces: Kind[]
-  unlock: (kind: Kind) => ReturnType<typeof pieceUnlock>
-  /** Settings the player can change on the pieces here. */
-  settings: Setting[]
-  /** Caption of the goals sheet. */
-  sheet: string
-  /** A design opened from a shared link: shown instead of the saved one, and never saved over it. */
-  shared?: ReturnType<typeof parseDesign>
-  /** Career phases can be shared as an image and a link. */
-  linkable?: boolean
-  /** Company id, for its line colour (data-company, DESIGN.md). */
-  company?: string
-  /** Makes a result worth sharing; the Result then offers to copy it. */
-  share?: (stars: number, cost: number, p99Ms: number) => string
-  /** An incident (#227): the drawing is read-only until the diagnosis is right, and every run uses its seed. */
-  incident?: Incident
-  /** A free-mode system: no goals to pass, nothing recorded, the drawing lives on the system. */
-  free?: {
-    design: SavedDesign | null
-    onDesign: (design: unknown) => void
-    /** Why the simulation cannot run yet, when it cannot. */
-    blocked?: string
-  }
-}
-
-const DAILY_PIECES: Kind[] = ['client', 'cdn', 'limiter', 'lb', 'server', 'cache', 'db']
-
-function careerPlay(stage: Stage, shared?: Play['shared']): Play {
-  return {
-    shared,
-    linkable: true,
-    company: stage.company.id,
-    level: stage.level,
-    start: startArchitecture(stage),
-    pieces: PALETTE,
-    unlock: (kind) => pieceUnlock(kind, stage.companyIndex),
-    settings: settingsAt(stage.level.id),
-    sheet: `Folha ${stage.number}/${stage.company.levels.length + 1}`,
-  }
-}
-
-function dailyPlay(daily: Daily): Play {
-  const { incident } = daily.level
-  return {
-    level: daily.level,
-    // An incident day starts from the broken system, with every piece at hand to fix it.
-    start: incident ? daily.level.start! : { nodes: [{ id: 'client', kind: 'client' }], edges: [] },
-    pieces: incident ? PALETTE : PALETTE.filter((k) => DAILY_PIECES.includes(k)),
-    unlock: () => ({ unlocked: true }),
-    settings: [],
-    incident,
-    sheet: daily.date.split('-').reverse().join('/'),
-    share: (stars, cost, p99Ms) => shareText(daily, stars, cost, p99Ms),
-  }
-}
-
-function incidentPlay(level: IncidentLevel): Play {
-  return {
-    level,
-    start: level.start!,
-    pieces: PALETTE,
-    unlock: () => ({ unlocked: true }),
-    settings: ALL_SETTINGS,
-    sheet: 'Incidente',
-    incident: level.incident,
-  }
-}
-
-function freePlay(system: FreeSystem, level: Level, blocked?: string, onDesign: (design: unknown) => void = () => {}): Play {
-  return {
-    level,
-    start: startOf(system),
-    pieces: [...PALETTE, 'payment'],
-    unlock: () => ({ unlocked: true }),
-    settings: ALL_SETTINGS,
-    sheet: 'Modo livre',
-    free: { design: system.design, onDesign, blocked },
-  }
-}
-
-const designKey = (level: Level) => `gargalo:design:${level.id}`
-
-interface Design {
-  nodes: ComponentNode[]
-  edges: Edge[]
-  /** Option picked for each code challenge of the level. */
-  fixes?: Record<string, string>
-}
-
-const NODE_SETTINGS = ['region', 'balance', 'ttl', 'weight', 'cacheTtl', 'jitter', 'dlq'] as const
-type NodeSettings = Pick<ArchNode, (typeof NODE_SETTINGS)[number]>
-
-/** What a piece carries besides its kind (region, TTL, weight…), only the ones set. */
-function settingsOf(from: NodeSettings): NodeSettings {
-  const out: Record<string, unknown> = {}
-  for (const key of NODE_SETTINGS) if (from[key] !== undefined && from[key] !== false) out[key] = from[key]
-  return out as NodeSettings
-}
-
-/** The level's starting architecture laid out in columns, pieces of the same kind stacked. */
-function freshDesign(arch: Architecture): Design {
-  const nodes = arch.nodes.map((n): ComponentNode => {
-    // Kinds that share a column with another (payment above the cache) keep their own row.
-    const same = arch.nodes.filter((m) => m.kind === n.kind && regionOf(m) === regionOf(n))
-    // Kinds with a row of their own stack downwards from it, so a column of workers stays below the database.
-    const row = FIRST_ROW[n.kind]
-    const offset = row === undefined ? 120 + (same.indexOf(n) - (same.length - 1) / 2) * 110 : row + same.indexOf(n) * 110
-    const y = offset + bandOf(regionOf(n)) * REGION_BAND
-    return {
-      id: n.id,
-      type: 'component',
-      position: { x: COLUMN[n.kind], y },
-      data: { kind: n.kind, ...settingsOf(n) },
-      // The users and pieces run by another company stay on the drawing.
-      ...(n.kind === 'client' || SPECS[n.kind].external ? { deletable: false } : {}),
-    }
-  })
-  return {
-    nodes,
-    edges: arch.edges.map(({ source, target, ...policy }) => ({
-      id: `${source}->${target}`,
-      source,
-      target,
-      ...(Object.keys(policy).length ? { data: policy } : {}),
-    })),
-  }
-}
-
-function loadDesign(play: Play): Design {
-  if (play.shared) return play.shared
-  if (play.free) return (play.free.design as Design | null) ?? freshDesign(play.start)
-  const raw = readStorage(designKey(play.level))
-  // Storage unavailable or holding something the board cannot draw: start from scratch.
-  return (raw && parseDesign(raw, play.level)) || freshDesign(play.start)
-}
-
-function readStorage(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
 /** Fired on the window when the browser refuses to save (storage full or off). */
 const SAVE_FAILED = 'gargalo:save-failed'
 
@@ -383,16 +167,6 @@ function save(key: string, value: unknown): boolean {
 const DAILY_DESIGN_PREFIX = 'gargalo:design:diario-'
 /** An incident day keeps its hints and diagnosis under this prefix plus the date. */
 const DAILY_INCIDENT_PREFIX = incidentStateKey('diario-')
-
-/** Retries, backoff, breaker and idempotency key set on a link (kept in the edge's data). */
-const policyOf = (e: Edge): LinkPolicy => (e.data ?? {}) as LinkPolicy
-
-function toArchitecture(nodes: ComponentNode[], edges: Edge[]): Architecture {
-  return {
-    nodes: nodes.map((n) => ({ id: n.id, kind: n.data.kind, ...settingsOf(n.data) })),
-    edges: edges.map((e) => ({ source: e.source, target: e.target, ...policyOf(e) })),
-  }
-}
 
 /** "3 retries com backoff · breaker · chave de idempotência", or undefined for a plain link. */
 function policyLabel(p: LinkPolicy): string | undefined {
