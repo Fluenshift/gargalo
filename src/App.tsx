@@ -75,6 +75,7 @@ import type { LinkPolicy } from './LinkPanel'
 import { RemovableEdge } from './RemovableEdge'
 import { Sparkline } from './Sparkline'
 import { YardStrip } from './YardStrip'
+import { usersConnected } from './yard'
 import type { YardInput } from './yard'
 import { runLevel } from './sim/engine'
 import type { NodeStats, RunSummary, TickResult } from './sim/engine'
@@ -1393,7 +1394,12 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
     <div className="app" data-company={play.company}>
       {yard && (
         <YardStrip
-          input={{ briefRead, run: computing || running ? 'running' : finished ? (run.summary.passed.all ? 'passed' : 'failed') : 'none', next: yard }}
+          input={{
+            briefRead,
+            connected: usersConnected(arch),
+            run: computing || running ? 'running' : finished ? (run.summary.passed.all ? 'passed' : 'failed') : 'none',
+            next: yard,
+          }}
           goals={level.goals}
           passed={measured?.passed}
           onNext={next}
