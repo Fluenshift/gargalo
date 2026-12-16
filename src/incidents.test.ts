@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FRESH_INCIDENT, HINTS, INCIDENTS, INCIDENT_FIXES, diagnoses, findIncident, incidentStars, loadIncidentState, symptomTick } from './incidents'
-import { COMPANIES, incidentUnlock } from './career'
+import { COMPANIES, incidentUnlock, phasesUntil } from './career'
 import { runLevel } from './sim/engine'
 import { canConnect } from './sim/model'
 import type { Architecture } from './sim/model'
@@ -86,6 +86,18 @@ describe('incident unlock (#267)', () => {
     const by = incidentUnlock(findIncident('incidente-metade-fora')!, [])
     expect(by.unlocked).toBe(false)
     expect(viral && incidentUnlock(viral, [COMPANIES[0].boss.id, COMPANIES[1].boss.id])).toEqual({ unlocked: true })
+  })
+  it('counts the levels left before the company that introduces the pieces', () => {
+    const first = [...COMPANIES[0].levels, COMPANIES[0].boss]
+    expect(phasesUntil(COMPANIES[0], [])).toBe(0)
+    expect(phasesUntil(COMPANIES[1], [])).toBe(first.length)
+    expect(phasesUntil(COMPANIES[1], [first[0].id])).toBe(first.length - 1)
+    expect(
+      phasesUntil(
+        COMPANIES[1],
+        first.map((l) => l.id),
+      ),
+    ).toBe(0)
   })
   it('every piece an incident uses is introduced by some company', () => {
     for (const l of INCIDENTS)

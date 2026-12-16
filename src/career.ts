@@ -175,6 +175,12 @@ export function incidentUnlock(level: Level, passed: Passed, companies: Company[
   return by.length ? { unlocked: false, by: companies[Math.max(...by)] } : { unlocked: true }
 }
 
+/** Levels (bosses included) still to pass before the career opens `company`. */
+export function phasesUntil(company: Company, passed: Passed, companies: Company[] = COMPANIES): number {
+  const index = companies.indexOf(company)
+  return stages(companies).filter((s) => s.companyIndex < index && !passed.includes(s.level.id)).length
+}
+
 /**
  * The levels a piece's ficha lists: the first level of the company that unlocks it,
  * and every level that puts it on its own starting drawing, breaks it or changes it.
