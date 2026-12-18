@@ -67,6 +67,7 @@ import { COLUMN, FIRST_ROW, REGION_BAND, bandOf, designKey, freshDesign, loadDes
 import type { Design, NodeSettings } from './design'
 import { careerPlay, dailyPlay, freePlay, incidentPlay } from './play'
 import type { Play } from './play'
+import { toMermaid } from './mermaid'
 import { drawShareCard } from './shareImage'
 import { decodeShare, encodeShare } from './shareLink'
 import { LinkPanel } from './LinkPanel'
@@ -2088,6 +2089,7 @@ function Result({
 }) {
   const { events, neck, neckText, tips } = useMemo(() => debrief(arch, ticks, summary, level), [arch, ticks, summary, level])
   const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
+  const [diagram, setDiagram] = useState<'ok' | 'fail' | null>(null)
   const [shareNote, setShareNote] = useState<string | null>(null)
   const won = summary.passed.all && !free
   const stars = won ? (starsOverride ?? resultOf(summary, level).stars) : 0
@@ -2181,6 +2183,29 @@ function Result({
           )}
         </div>
       )}
+      <p className="result__export">
+        <button
+          type="button"
+          className="btn btn--ghost btn--small"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(toMermaid(arch))
+              setDiagram('ok')
+            } catch {
+              setDiagram('fail')
+            }
+          }}
+        >
+          {diagram === 'ok' ? 'Diagrama copiado' : 'Copiar diagrama (Mermaid)'}
+        </button>
+        <span className="hint" role="status">
+          {diagram === 'ok'
+            ? 'Cole num README do GitHub, que desenha o diagrama.'
+            : diagram === 'fail'
+              ? 'Não deu para copiar. Seu navegador bloqueou a área de transferência.'
+              : null}
+        </span>
+      </p>
       {neck && (
         <p className="debrief__neck">
           Gargalo principal: <strong>{SPECS[neck.kind].label}</strong>. {rich(neckText, seen)}{' '}
