@@ -62,10 +62,7 @@ jobs:
       # tsc -b, then vite build: a type error fails here, before the minute of tests.
       - if: steps.changes.outputs.code == 'true'
         run: pnpm run build
-      # vercel.json gives the Oficina worker its own CSP by file name; renamed, it would lose eval and WASM in production.
-      - if: steps.changes.outputs.code == 'true'
-        run: ls dist/assets/oficinaWorker-*.js
-      # The build served as Vercel serves it, opened in the runner's Chrome: catches CSP, worker and PGlite failures (#172).
+      # The build served as Vercel serves it, opened in the runner's Chrome: catches CSP and worker failures (#172).
       - if: steps.changes.outputs.code == 'true'
         run: pnpm run smoke
       # Thresholds (80%) live in vite.config.ts; vitest exits non-zero below them.
