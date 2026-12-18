@@ -37,11 +37,6 @@ const COLORS: { name: string; use: string }[] = [
   { name: '--company-ecommerce', use: 'linha: E-commerce' },
   { name: '--company-fintech', use: 'linha: Fintech' },
   { name: '--company-streaming', use: 'linha: Streaming' },
-  { name: '--code-keyword', use: 'código: palavra-chave' },
-  { name: '--code-string', use: 'código: texto' },
-  { name: '--code-number', use: 'código: número' },
-  { name: '--code-type', use: 'código: tipo' },
-  { name: '--code-function', use: 'código: função' },
 ]
 
 const TEXT = ['--text-label', '--text-xs', '--text-sm', '--text-base', '--text-glyph', '--text-glyph-lg']

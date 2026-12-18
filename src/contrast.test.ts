@@ -105,11 +105,6 @@ const PAIRS: [string, string, number, string][] = [
     ['--ink', `--company-${c}-wash`, 4.5, `brief tinted by ${c}`],
     ['--ink-soft', `--company-${c}-wash`, 4.5, `secondary text on the ${c} tint`],
   ]),
-  // Code tokens in the Oficina editor (paper) and on its current line (sunk).
-  ...['--code-keyword', '--code-string', '--code-number', '--code-type', '--code-function', '--ink-soft'].flatMap((t): [string, string, number, string][] => [
-    [t, '--paper', 4.5, 'code token'],
-    [t, '--sunk', 4.5, 'code token on the current line'],
-  ]),
 ]
 
 describe.each([

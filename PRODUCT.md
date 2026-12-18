@@ -12,22 +12,20 @@ O jogador principal é um **iniciante em backend**: estudante ou dev que nunca m
 
 ## Product Purpose
 
-O gargalo ensina backend e system design na prática. Na carreira, o jogador monta a arquitetura (CDN, load balancer, servidores, cache, banco) e vê se ela aguenta o tráfego e as falhas de cada fase. Na Oficina, ele escreve a API, do primeiro arquivo ao sistema completo.
+O gargalo ensina backend e system design na prática. Na carreira, o jogador monta a arquitetura (CDN, load balancer, servidores, cache, banco) e vê se ela aguenta o tráfego e as falhas de cada fase.
 
-Sucesso é o jogador sair sabendo fazer sozinho o que fez no jogo: escrever uma rota, separar HTTP de SQL, ler a documentação oficial, entender por que uma arquitetura cai. Passar nos testes sem entender o que fez não conta.
+Sucesso é o jogador sair sabendo fazer sozinho o que fez no jogo: dimensionar uma arquitetura, achar o gargalo e entender por que ela cai e quanto custa. Passar nos testes sem entender o que fez não conta.
 
 ## Positioning
 
 - **A simulação mede de verdade.** O motor (fluxo por segundo + amostragem numa fila M/M/1) julga a arquitetura por disponibilidade, latência p99 e custo mensal, não por uma resposta certa.
-- **Código real, na sua IDE.** Na Oficina o jogador lê a especificação de um produto e constrói o backend dela em TypeScript (Hono ou fetch puro) contra um Postgres de verdade (PGlite), no próprio computador: baixa o kit da entrega, roda com o Bun e envia para o juiz, que confere no navegador (`docs/specs/oficina-na-ide.md`).
-- **Do zero ao sistema.** O mesmo jogador vai da primeira rota (GET /ola) até a API com pedidos, validação, paginação e autenticação, num percurso contínuo.
+- **Do zero ao sistema.** O mesmo jogador vai do primeiro servidor ligado a um banco até sistemas com cache, filas, réplicas e várias regiões, num percurso contínuo pela Carreira.
 - **Grátis e em português.** Custo zero, sem conta, tudo em pt-BR.
 
 ## Operating Context
 
-- Jogo web, sem login. O progresso, os projetos e o banco de cada projeto ficam no navegador (localStorage + PGlite).
-- Modos: **Carreira** (fases por empresa, com metas), **Modo livre**, **Desafio do dia** e **Oficina** (projetos guiados: E-commerce, Banco, Busca e paginação, Revisão de código).
-- A Oficina tem um editor (CodeMirror), um painel Banco (migrações), um Console, uma aba Requisição (cliente HTTP) e o painel Etapa, com passos guiados, conferência por passo e testes com até 3 estrelas.
+- Jogo web, sem login. O progresso fica no navegador (localStorage).
+- Modos: **Carreira** (fases por empresa, com metas), **Modo livre**, **Desafio do dia** e **Incidentes**. A Oficina (escrever a API em TypeScript) saiu do jogo em 2026-12 (#315); o modo entrevista (#142) ocupa o lugar dela.
 - O deploy é na Vercel: cada merge na `main` publica o site oficial (`gargalo-one.vercel.app`) sozinho.
 
 ## Capabilities and Constraints
@@ -48,7 +46,6 @@ Sucesso é o jogador sair sabendo fazer sozinho o que fez no jogo: escrever uma 
 ## Evidence on Hand
 
 - Motor e fases testados: cada fase tem uma solução de referência que passa e uma ingênua que falha (`src/sim/engine.test.ts`).
-- Cursos da Oficina com referência por framework e um teste que simula um iniciante seguindo o Primeiros passos até 3 estrelas (`src/oficina/projeto/cursoPedidos.test.ts`).
 - Não há depoimentos, número de jogadores nem métricas de uso. Não inventar.
 
 ## Product Principles

@@ -17,7 +17,6 @@ Cada cor tem um significado, e só um:
 | Barra do topo | A faixa escura de cima, nos dois temas | `--bar`, `--on-bar`, `--on-bar-soft` |
 | Cor de linha | Qual empresa (identidade) | `--company-*`, lida por `--company` |
 | Verde / âmbar / vermelho | Estado de carga | `--ok`, `--warm`, `--hot` e preenchimentos |
-| Código | Partes do código na Oficina | `--code-*` |
 
 | Token | Claro | Escuro | Uso |
 |---|---|---|---|
@@ -77,22 +76,6 @@ No claro, os pastéis não passam no contraste AA sobre o papel, por isso texto 
 
 Se uma dessas cores aparece numa peça, ela diz quanto a peça está carregada. Não use para enfeite nem para empresa.
 
-### Código colorido (Oficina)
-
-Dentro do editor da Oficina e no bloco da solução de referência, o código tem realce de sintaxe com a mesma família de cores. É a única outra exceção.
-
-| Parte | Classe e token | Claro | Escuro |
-|---|---|---|---|
-| Palavra-chave | `.tok-keyword` `--code-keyword` | `#6c3ad1` | `#a98bff` |
-| Texto (string) | `.tok-string` `--code-string` | `#0a6a73` | `#3cc4c9` |
-| Número, booleano, null | `.tok-number` `--code-number` | `#b8265f` | `#ff6fa8` |
-| Tipo, classe | `.tok-type` `--code-type` | `#2747d8` | `#7d95ff` |
-| Função (chamada ou definida) | `.tok-function` `--code-function` | `#8a5a00` | `#e5b85c` |
-| Comentário | `.tok-comment` | `--ink-soft` itálico | `--ink-soft` itálico |
-| Operador, pontuação | `.tok-punctuation` | `--ink-soft` | `--ink-soft` |
-
-O resto (variáveis, propriedades) fica em `--ink`. As classes saem de um `tagHighlighter` em `src/oficina/editor.ts`, usado pelo editor (dos exercícios e dos projetos) (`syntaxHighlighting`) e pelo bloco estático (`highlightCode`), então os dois pintam igual e trocam de tema sozinhos.
-
 ## Modo escuro: turno da noite
 
 O escuro é o galpão de noite: piso `#101214`, papel `#1a1d21`, hover `#24282d`, linhas `#353b43`, tinta `#eef0f2`. O amarelo não muda (é o mesmo colete de segurança nos dois turnos), a barra do topo fica ainda mais escura que o piso, e as cores de linha e de código viram versões claras para ler sobre o escuro. A seleção no canvas passa a ser amarela, que no escuro tem contraste de sobra.
@@ -116,7 +99,7 @@ As linhas de 1px (`--line`) são divisórias, não limites de controle, e ficam 
 | Títulos | Barlow Condensed (`--display`) | 700 | Logo, título da fase, das páginas e dos cartões, cabeçalho do painel, valores dos medidores. `--tracking-tight`. |
 | Rótulos e eyebrows | Barlow Condensed | 600 | Caixa-alta, `--text-label` a `--text-sm`, `--tracking-caps` (0.06em): "EMPRESA 1 · STARTUP", rótulos de seção, cabeçalhos de tabela. |
 | Texto e botões | Barlow (`--sans`) | 400 e 600 | Corpo `--text-base` (15px), auxiliares `--text-xs`/`--text-sm`. Botões em 600, frase em caixa normal. |
-| Números e código | JetBrains Mono (`--mono`) | 400 a 700 | Código da Oficina, req/s, ms, $, XP e todo número que o jogador compara. `tabular-nums` em tudo. |
+| Números e código | JetBrains Mono (`--mono`) | 400 a 700 | Código das fases, req/s, ms, $, XP e todo número que o jogador compara. `tabular-nums` em tudo. |
 
 | Token | Valor | Uso |
 |---|---|---|
@@ -132,7 +115,7 @@ As linhas de 1px (`--line`) são divisórias, não limites de controle, e ficam 
 | `--title-lg` | 32px | Medidores, empresas, seções, destinos do Menu no celular |
 | `--title-xl` | 40px | Título da fase sobre o canvas (`--title-sm` no celular) |
 | `--title-2xl` | 44px | Título do modo livre e das páginas no celular, números do perfil |
-| `--title-4xl` | 56px | Título das páginas (Carreira, Perfil, Oficina, Modo livre) |
+| `--title-4xl` | 56px | Título das páginas (Carreira, Perfil, Modo livre) |
 
 Tracking: `--tracking-tight` −0.005em, `--tracking-caps` 0.06em, `--tracking-wide` 0.04em, `--tracking-stars` 0.08em, `--tracking-none` 0. Entrelinha: `--leading` 1.35.
 
@@ -155,7 +138,7 @@ Título nunca em sans comum nem em mono; texto corrido nunca em mono (mono é pa
 
 Etiqueta e caixa: cantos quase retos. Divisória é linha de 1px `--line`; o contorno de algo que se pega ou se aperta é `--border-heavy` em `--ink`.
 
-Tamanhos de controle: `--control-xs` 26px (× de peça e de definição), `--control-xs-touch` 30px (o mesmo × no celular), `--control-sm` 32px, `--control-md` 36px. Larguras de layout: `--inspector-width` 380px (o painel da direita, e o da direita num projeto da Oficina), `--tree-width` 200px (a árvore de arquivos de um projeto), `--piece-width` 184px, `--page-width` 1200px.
+Tamanhos de controle: `--control-xs` 26px (× de peça e de definição), `--control-xs-touch` 30px (o mesmo × no celular), `--control-sm` 32px, `--control-md` 36px. Larguras de layout: `--inspector-width` 380px (o painel da direita), `--piece-width` 184px, `--page-width` 1200px.
 
 ## Espaço
 
@@ -163,16 +146,16 @@ Base de 4px: `--space-2` a `--space-56`, nomeados pelo valor em px (2, 3, 4, 5, 
 
 ### A barra do topo e os endereços
 
-Toda tela começa pela barra do topo (`TopBar`, `.topbar`): faixa `--bar` escura nos dois temas, com a faixa de risco (`--hazard-height`, listras `--accent`/`--bar` a 45°) embaixo. Dentro dela: o logo (símbolo em `--accent`, leva a `/`, a fase atual), os destinos Carreira, Modo livre, Desafio do dia #N, Oficina e Perfil em Barlow 600, a patente e o XP (o número em mono `--accent`) e o seletor de tema. O destino aberto tem `aria-current="page"`, texto `--on-bar` e um traço amarelo de 3px embaixo; numa fase, Carreira fica marcada. A barra redefine a paleta para o que fica dentro dela (`--paper` vira `--bar`, `--ink` vira `--on-bar`, foco amarelo), então o seletor de tema e o botão Menu não precisam de variante. A barra é `sticky`, em `--z-menu`. Até 960px ela mostra só o logo e o botão **Menu**, que abre os destinos em tela cheia num `<dialog>` nativo (foco preso, Esc fecha e devolve o foco ao Menu), com os destinos em `--display` `--title-lg`, o atual sublinhado em amarelo, o XP e o tema.
+Toda tela começa pela barra do topo (`TopBar`, `.topbar`): faixa `--bar` escura nos dois temas, com a faixa de risco (`--hazard-height`, listras `--accent`/`--bar` a 45°) embaixo. Dentro dela: o logo (símbolo em `--accent`, leva a `/`, a fase atual), os destinos Carreira, Modo livre, Desafio do dia #N, Incidentes e Perfil em Barlow 600, a patente e o XP (o número em mono `--accent`) e o seletor de tema. O destino aberto tem `aria-current="page"`, texto `--on-bar` e um traço amarelo de 3px embaixo; numa fase, Carreira fica marcada. A barra redefine a paleta para o que fica dentro dela (`--paper` vira `--bar`, `--ink` vira `--on-bar`, foco amarelo), então o seletor de tema e o botão Menu não precisam de variante. A barra é `sticky`, em `--z-menu`. Até 960px ela mostra só o logo e o botão **Menu**, que abre os destinos em tela cheia num `<dialog>` nativo (foco preso, Esc fecha e devolve o foco ao Menu), com os destinos em `--display` `--title-lg`, o atual sublinhado em amarelo, o XP e o tema.
 
-Cada tela tem endereço, pela History API (`src/route.ts`, sem dependência de roteador): `/` fase atual, `/carreira`, `/perfil`, `/livre`, `/desafio`, `/oficina` (com `/oficina/projetos` e `/oficina/projetos/<id>`) e `/design`. Voltar e avançar do navegador trocam de tela; `?fase=&d=` (link compartilhado) continua abrindo o desenho em `/`, e `?oficina`/`?design` continuam valendo. Na Vercel, `vercel.json` reescreve esses caminhos para o `index.html`.
+Cada tela tem endereço, pela History API (`src/route.ts`, sem dependência de roteador): `/` fase atual, `/carreira`, `/perfil`, `/livre`, `/desafio`, `/incidentes` (com `/incidentes/<id>`) e `/design`; os links antigos da Oficina (`/oficina…`, `?oficina`) abrem a Carreira. Voltar e avançar do navegador trocam de tela; `?fase=&d=` (link compartilhado) continua abrindo o desenho em `/`, e `?design` continua valendo. Na Vercel, `vercel.json` reescreve esses caminhos para o `index.html`.
 
 ### Carreira e Perfil
 
 Páginas comuns abaixo da barra (`.page`, largura `--page-width`): rótulo em caixa-alta `--ink-soft`, título condensado `--title-4xl` (`--title-2xl` no celular), seções separadas por linha `--line`.
 
 - **Carreira** (`/carreira`): a ação principal é "Continuar: <fase>" (o botão amarelo). Cada empresa é uma seção (rótulo, nome em `--title-lg`, estado, orçamento) com um cartão por fase (`.phase-card`, `--radius-piece`): feita (✓ e estrelas), agora (superfície invertida `--ink`), aberta ("Jogar →"), trancada (`--ink-soft`, borda tracejada, cadeado e o porquê) e chefão (borda `--ink`). Embaixo, as peças que a empresa libera.
-- **Perfil** (`/perfil`): patente em `--title-4xl`, XP com a barra de progresso e o que falta; três blocos (Carreira, Oficina, Desafio do dia) com o número em `--title-2xl`; conquistas em duas colunas (uma no celular).
+- **Perfil** (`/perfil`): patente em `--title-4xl`, XP com a barra de progresso e o que falta; os blocos (Carreira, Incidentes, Desafio do dia) com o número em `--title-2xl`; conquistas em duas colunas (uma no celular).
 
 ### A tela da fase
 
@@ -185,28 +168,6 @@ Não há lateral: abaixo da barra do topo, o canvas ocupa a tela toda, e o resto
 - **Painel da direita** (`.inspector`, cartão `--radius-card` com borda `--line`, `--inspector-width`, `--z-float`, preso a 16px das bordas do palco): mostra uma coisa de cada vez, nesta ordem: o código de um desafio (`CodePanel`), a peça selecionada ou a ficha de uma peça, aberta pelo ⓘ, pelo Como funciona da peça selecionada ou pelo gargalo do resultado (`Inspector`: a ficha soma como funciona, números de `SPECS`, mundo real, o que o jogo simplifica e as fases, com cadeado nas bloqueadas; fechar a ficha aberta de uma peça do desenho volta a ela), a ligação selecionada (`LinkPanel`), ou então a folha da fase (`.side`). A folha abre por Metas ou sozinha ao rodar (o foco fica no Rodar, e o canvas reenquadra o desenho na parte livre); traz o resultado (veredito, estrelas, XP, Próxima fase, Compartilhar, gargalo com Como funciona, dicas e a linha do tempo), os medidores com sparkline, o controle para rever cada segundo e o selo de metas. No modo livre, Tráfego abre ali o editor de tráfego. Uma peça aberta por cima da folha não a fecha: ao sair, a folha volta, e Metas (ou Tráfego) a traz de volta na hora; o botão só fecha a folha que está à vista. Fechar (× ou Esc) devolve o foco a quem abriu.
 - **Esc** fecha só a camada de cima: menu de contexto, depois o popover de Fases, depois a definição de um termo, depois o painel da direita.
 - **Celular (até 640px):** o bloco do título fica compacto em cima (título `--title-sm`), o canvas no meio e o dock embaixo, com as peças numa linha que rola e Recomeçar e Rodar (largo) abaixo dela. Briefing e o painel da direita sobem de baixo como folhas (`--z-sheet`, no máximo 60% do palco, cantos de cima arredondados).
-
-### A Oficina (`/oficina`)
-
-Página própria, carregada sob demanda com o editor. A barra do topo; abaixo, título condensado `--title-4xl` e linha de apoio. Abaixo, uma faixa horizontal de exercícios (`.oficina__strip`): pílulas agrupadas por empresa, com o nome da empresa em caixa-alta antes de cada grupo na cor da linha dela (`data-company`; o aquecimento não tem e fica `--ink-soft`). O exercício aberto tem `aria-pressed` e borda `--ink`, o que passou mostra as estrelas; setas esquerda e direita andam pela faixa, que rola na horizontal em tela pequena. Embaixo, duas colunas com `flex-wrap`: à esquerda empresa, rota em `--display` `--title-lg`, enunciado, editor e botões (`flex: 999 1 560px`); à direita resultados, tabela de metas, dicas e solução de referência (`flex: 1 1 380px`). Até cerca de 900px as colunas empilham.
-
-- **Editor:** CodeMirror 6 em modo TypeScript, borda `--line`, `--radius-field`, fundo `--paper`, mono `--text-xs`, altura mínima de 240px e no máximo 60% da tela. Realce colorido com os tokens `--code-*` (ver Código colorido). Linha atual em `--sunk`. Tab indenta; Esc e depois Tab sai do editor (a nota abaixo dele diz isso).
-- **Ações:** Rodar testes (fantasma, só os testes visíveis), **Enviar** (o botão amarelo, visíveis e escondidos) e Voltar ao início (fantasma pequeno, pede confirmação e volta ao código inicial). Rodando, o botão fica `aria-busy` e uma linha `role="status"` anuncia o andamento e o resultado.
-- **Resultados:** um cartão `--radius-field` por teste, "Passou" em `--ok` ou "Falhou" em `--hot` (é estado, como no selo), a mensagem, um link "Linha N" que leva o cursor à linha do erro, e Esperado/Recebido em blocos `.code`. Teste escondido mostra só a mensagem.
-- **Dicas e referência:** cada envio que falha libera uma dica (lista numerada). A solução de referência e a explicação aparecem só depois de um envio que passa.
-- O código fica salvo por exercício em `gargalo:oficina:code:<id>`.
-
-Abaixo da linha de apoio, duas abas (`.segmented` com links, `aria-current="page"` invertido): **Exercícios** (`/oficina`, tudo acima) e **Projetos** (`/oficina/projetos`). A linha de apoio muda com a aba.
-
-- **Lista de projetos** (`/oficina/projetos`): cartão `--radius-card` "Novo projeto" com nome, framework (rádios Hono e fetch puro) e **Criar projeto** (o botão amarelo da tela), que abre o projeto novo. Embaixo, um projeto por linha entre hairlines: nome em `--display` `--title-xs` (link), selo do framework (pílula `--line`, `--ink-soft`) e Renomear e Apagar (fantasmas pequenos). Renomear troca a linha por um campo (Esc cancela); Apagar pede confirmação e apaga os arquivos e o banco de desenvolvimento (IndexedDB) do projeto.
-- **Projeto aberto** (`/oficina/projetos/<id>`, #214, #241 e #251): na ordem do trabalho. Não há editor: o jogador escreve na própria IDE. Até 1100px, uma coluna só, de até `56rem`. Acima disso, duas colunas: à esquerda o que ler (Para lembrar e o briefing), até `56rem`; à direita, com pelo menos `--inspector-width`, a mesa e o que volta do envio (O que você aprendeu, Ajuda e Ferramentas). A coluna da direita fica presa abaixo da barra enquanto o briefing rola, e rola sozinha quando passa da altura da janela.
-  - **Cabeçalho e faixa do curso** (`.faixa`): ← Projetos, o nome e o selo do framework. Embaixo, "Curso · Etapa N de M: título" e cada etapa numa doca: número em mono, feita com fundo `--ok-wash`, a atual com o número em amarelo e borda `--ink`, a fechada tracejada e sem clique (abre quando a anterior passa).
-  - **Para lembrar** (#242, `.mesa__card`): no começo de uma etapa ainda não passada, uma pergunta de cada uma das duas etapas anteriores, respondida de memória.
-  - **Briefing** (`.projeto__briefing`, papel com a borda esquerda na cor da empresa): 1, o que a etapa constrói, com as regras de negócio e o contrato (tabela Endpoint, Entrada, Saída e Erros, que rola dentro da própria caixa); 2, o passo a passo, um passo por vez.
-  - **Mesa** (`.projeto__mesa`): 3, baixar o kit; 4, enviar a pasta ou o `.zip` (a área tracejada aceita soltar); 5, a conferência, etiqueta com a sombra curta: andamento (`role="status"`), as três estrelas e a de revisão, o erro explicado e cada teste ("Passou" em `--ok`, "Falhou" em `--hot`). Passou, o botão amarelo leva à próxima etapa. Até 900px a mesa some e uma nota diz que o kit e o envio pedem um computador.
-  - **O que você aprendeu** (#242, `.mesa__card` com o número 6): depois de passar, os conceitos da etapa, cada um com o link da página oficial, e 2 ou 3 perguntas de múltipla escolha (`.pergunta`). Cada pergunta aceita uma escolha. A certa ganha ✓ e borda `--ok`, a errada ✗ e borda `--hot`. Embaixo vem "Certo" ou "Não é essa" em caixa-alta na mesma cor (é estado, como Passou e Falhou), depois o porquê e, no erro, o passo onde o conceito entrou. Acertar todas dá a estrela de revisão.
-  - **Ajuda** (`.projeto__ajuda`): o porquê depois de passar; as dicas e os arquivos da etapa depois de um envio que falhou; Copiar contexto e Perguntar à IA.
-  - **Ferramentas** (`.mesa__tools`, `.segmented--small`): Requisição, Console, OpenAPI e Carga sobre o último envio, cada uma a partir da etapa que a ensina.
 
 ## Camadas
 

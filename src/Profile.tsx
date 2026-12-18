@@ -3,27 +3,23 @@ import { COMPANIES, bossBeaten, stages } from './career'
 import type { Passed } from './career'
 import { dailyXp, streak } from './daily'
 import type { DailyRecord } from './daily'
-import { learnedXp, type Learned } from './oficina/projeto/aprendido'
 import { INCIDENTS } from './incidents'
-import { ACHIEVEMENTS, INCIDENTE_PREFIX, OFICINA_PREFIX, PROJETO_PREFIX, RANKS, achievements, incidentXp, oficinaXp, rankFor, totalXp } from './score'
+import { ACHIEVEMENTS, INCIDENTE_PREFIX, RANKS, achievements, incidentXp, rankFor, totalXp } from './score'
 import type { Results } from './score'
 
 const xp = (n: number) => `${n.toLocaleString('pt-BR')} XP`
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** The profile page (/perfil): rank and XP, then career, Oficina, incidents and daily challenge, then achievements. */
-export function Profile({ passed, results, daily, learned, today }: { passed: Passed; results: Results; daily: DailyRecord; learned: Learned; today: string }) {
+/** The profile page (/perfil): rank and XP, then career, incidents and daily challenge, then achievements. */
+export function Profile({ passed, results, daily, today }: { passed: Passed; results: Results; daily: DailyRecord; today: string }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
 
-  const total = totalXp(results) + dailyXp(daily, today) + learnedXp(learned)
+  const total = totalXp(results) + dailyXp(daily, today)
   const days = Object.values(daily).filter((stars) => stars > 0).length
   const run = streak(daily, today)
   const rank = rankFor(total)
   const earned = new Set(achievements(results))
-  const oficina = Object.entries(results).filter(([id]) => id.startsWith(OFICINA_PREFIX) || id.startsWith(PROJETO_PREFIX))
-  // Review stars (#242) count with the Oficina's.
-  const oficinaStars = oficina.reduce((sum, [, r]) => sum + r.stars, 0) + learned.stars.length
   const all = stages()
   const done = all.filter((s) => results[s.level.id])
   const careerStars = done.reduce((sum, s) => sum + results[s.level.id].stars, 0)
@@ -66,14 +62,6 @@ export function Profile({ passed, results, daily, learned, today }: { passed: Pa
           </p>
           <p className="profile-page__soft">
             fases · {plural(careerStars, 'estrela', 'estrelas')} · {plural(bosses, 'chefão', 'chefões')}
-          </p>
-        </section>
-        <section className="profile-page__block">
-          <h2>Oficina</h2>
-          <p className="profile-page__big">{oficina.length}</p>
-          <p className="profile-page__soft">
-            {oficina.length === 1 ? 'exercício ou etapa' : 'exercícios e etapas'} · {plural(oficinaStars, 'estrela', 'estrelas')} ·{' '}
-            {xp(oficinaXp(results) + learnedXp(learned))}
           </p>
         </section>
         <section className="profile-page__block">

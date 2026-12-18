@@ -1,6 +1,6 @@
 # gargalo
 
-Jogo de backend e system design. Na carreira, monte uma arquitetura (CDN, load balancer, servidores, cache, banco) e veja se ela aguenta o tráfego e as falhas de cada fase. A pontuação usa disponibilidade, latência p99 e custo mensal. Na Oficina, escreva a API em TypeScript (Hono ou fetch puro) contra um Postgres de verdade (PGlite), no navegador.
+Jogo de backend e system design. Na carreira, monte uma arquitetura (CDN, load balancer, servidores, cache, banco) e veja se ela aguenta o tráfego e as falhas de cada fase. A pontuação usa disponibilidade, latência p99 e custo mensal.
 
 ## Rodar
 
@@ -9,7 +9,7 @@ Precisa do Node 24 e do [pnpm](https://pnpm.io/installation) 12. Com outra vers�
 ```bash
 pnpm install
 pnpm dev       # http://localhost:5173
-pnpm test      # testes do motor de simulação e da Oficina
+pnpm test      # testes do motor de simulação
 pnpm fmt       # formata o código (oxfmt)
 ```
 
