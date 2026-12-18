@@ -2,6 +2,10 @@
 
 Jogo de backend e system design. Na carreira, monte uma arquitetura (CDN, load balancer, servidores, cache, banco) e veja se ela aguenta o tráfego e as falhas de cada fase. A pontuação usa disponibilidade, latência p99 e custo mensal.
 
+[![Um servidor só engasga com 900 req/s; com load balancer e 4 servidores a fase passa](docs/media/demo.gif)](https://gargalo-one.vercel.app)
+
+Jogue em [gargalo-one.vercel.app](https://gargalo-one.vercel.app).
+
 ## Rodar
 
 Precisa do Node 24 e do [pnpm](https://pnpm.io/installation) 12. Com outra versão instalada, o pnpm troca sozinho para a fixada no `package.json`. Quem usa o [mise](https://mise.jdx.dev) instala essa versão com `mise install`.
