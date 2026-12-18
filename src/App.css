@@ -2461,6 +2461,14 @@ ul {
   margin-top: var(--space-6);
 }
 
+.result__export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-12);
+  margin: var(--space-6) 0 0;
+}
+
 .stars-line .stars {
   font-size: var(--title-xs);
 }
