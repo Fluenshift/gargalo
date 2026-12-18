@@ -1,6 +1,6 @@
 # gargalo
 
-A browser game for learning backend and system design. In the career, the player wires pieces (CDN, load balancer, servers, cache, database…) on a canvas and a simulation scores the architecture on availability, p99 latency and monthly cost. In the Oficina, the player writes a real API in TypeScript (Hono or plain fetch) against Postgres (PGlite), in the browser. Read `PRODUCT.md` before any product or copy decision: it says who the player is (a backend beginner) and what the game promises. Approved feature specs live in `docs/specs/`.
+A browser game for learning backend and system design. In the career, the player wires pieces (CDN, load balancer, servers, cache, database…) on a canvas and a simulation scores the architecture on availability, p99 latency and monthly cost. Read `PRODUCT.md` before any product or copy decision: it says who the player is (a backend beginner) and what the game promises. Approved feature specs live in `docs/specs/`.
 
 ## Done means green
 
@@ -12,15 +12,10 @@ A change is done when `pnpm run lint && pnpm run test:coverage && pnpm run build
 - Every level has a reference design that must pass and a naive one that must fail, in `src/sim/engine.test.ts`. Any change to engine numbers or piece specs keeps those outcomes; to add or retune a level, use the `add-level` skill.
 - Runs are deterministic for a seed; tests rely on it.
 
-## Oficina
-
-- Every course stage (`src/oficina/projeto/`) has a reference solution for each framework the course offers, which gets 3 stars (visible, hidden and requirement-change tests), and naive code that loses at least one, in the course's test file. Every step check passes on the reference, and file checks fail on the code the player starts from. Any change to a course, a check or the project runtime keeps those outcomes.
-- The Oficina teaches through the official docs (#233): a step links each new term to its entry in `src/oficina/projeto/docs.ts`, and the player sees only that entry's official page (`url`). A step's `docs` list names only entries with a `url`; a term for the course's own helpers stays plain text.
-
 ## Product voice
 
-- UI copy is Brazilian Portuguese, sentence case, plain verbs. Code, identifiers and comments are English, except code the player sees (Oficina starters, reference solutions, doc examples), which is Portuguese, names and comments alike.
-- The look is a distribution centre (#183): pale concrete floor, paper labels with ink edges, a dark top bar with a hazard stripe; condensed sans titles (Barlow Condensed 700), sans body (Barlow), mono only for numbers and code (JetBrains Mono); 3px corners, a short shadow only on what floats over the floor; line icons in `src/KindIcon.tsx` (24×24, stroke 1.5). Each colour has one meaning: safety yellow is the single primary action and where the player is, each company has a line colour (`data-company`), green/amber/red are load state, and code is syntax-coloured in the Oficina. Read `DESIGN.md` before any visual change; tokens live on `:root` in `src/App.css`.
+- UI copy is Brazilian Portuguese, sentence case, plain verbs. Code, identifiers and comments are English, except code the player sees (the phases' code panel), which is Portuguese, names and comments alike.
+- The look is a distribution centre (#183): pale concrete floor, paper labels with ink edges, a dark top bar with a hazard stripe; condensed sans titles (Barlow Condensed 700), sans body (Barlow), mono only for numbers and code (JetBrains Mono); 3px corners, a short shadow only on what floats over the floor; line icons in `src/KindIcon.tsx` (24×24, stroke 1.5). Each colour has one meaning: safety yellow is the single primary action and where the player is, each company has a line colour (`data-company`), green/amber/red are load state. Read `DESIGN.md` before any visual change; tokens live on `:root` in `src/App.css`.
 - The game teaches: a new mechanic arrives with its concept and tradeoffs in `src/concepts.ts`, and what the player learns should change something in the simulation.
 
 ## Dependencies

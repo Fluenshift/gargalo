@@ -17,8 +17,6 @@ const NO_FAILURES = 0.99999
 export const XP_PER_LEVEL = 100
 export const XP_PER_BOSS = 300
 export const XP_PER_STAR = 50
-/** Each review question answered right in the Oficina (#242), once per question. */
-export const XP_PER_ANSWER = 10
 
 /** Ranks in order, each with the XP it takes. */
 export const RANKS: { title: string; xp: number }[] = [
@@ -92,33 +90,21 @@ export function loadResults(raw: string | null, passed: Passed): Results {
   return results
 }
 
-/** Results of Oficina exercises are kept beside the career's under this prefix. */
-export const OFICINA_PREFIX = 'oficina:'
-/** Results of project stages (`projeto:<course>:<stage>`) are kept the same way and count like exercises. */
-export const PROJETO_PREFIX = 'projeto:'
-/** Results of incidents (#227) are kept the same way and count like a level. */
+/** Results of incidents (#227) are kept beside the career's under this prefix and count like a level. */
 export const INCIDENTE_PREFIX = 'incidente:'
 
-/** XP from every level and Oficina exercise passed: a base per level (more for a boss) and a bonus per star. */
+/** XP from every level and incident passed: a base per level (more for a boss) and a bonus per star. */
 export function totalXp(results: Results, companies: Company[] = COMPANIES): number {
   const career = stages(companies).reduce((sum, s) => {
     const r = results[s.level.id]
     return r ? sum + (s.isBoss ? XP_PER_BOSS : XP_PER_LEVEL) + XP_PER_STAR * r.stars : sum
   }, 0)
-  return career + oficinaXp(results) + incidentXp(results)
+  return career + incidentXp(results)
 }
 
 /** XP from the incidents solved: a base per incident and a bonus per star, like a level. */
 export function incidentXp(results: Results): number {
   return Object.entries(results).reduce((sum, [id, r]) => (id.startsWith(INCIDENTE_PREFIX) ? sum + XP_PER_LEVEL + XP_PER_STAR * r.stars : sum), 0)
-}
-
-/** XP from the Oficina exercises and project stages alone: a base per exercise or stage and a bonus per star, like a level. */
-export function oficinaXp(results: Results): number {
-  return Object.entries(results).reduce(
-    (sum, [id, r]) => (id.startsWith(OFICINA_PREFIX) || id.startsWith(PROJETO_PREFIX) ? sum + XP_PER_LEVEL + XP_PER_STAR * r.stars : sum),
-    0,
-  )
 }
 
 /** The rank this much XP reaches, and the next one with how much XP is still missing. */

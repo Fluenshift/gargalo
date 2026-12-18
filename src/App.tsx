@@ -35,7 +35,6 @@ import { COMPANIES, CURRENT_KEY, PASSED_KEY, findStage, incidentUnlock, levelSta
 import type { Passed, Progress } from './career'
 import { DAILY_KEY, dailyLevel, dailyXp, loadDaily, localDate, streak } from './daily'
 import type { Daily, DailyRecord } from './daily'
-import { loadLearned } from './oficina/projeto/aprendido'
 import { TrafficEditor } from './TrafficEditor'
 import {
   FREE_KEY,
@@ -410,7 +409,7 @@ export default function App() {
           {screen === 'carreira' ? (
             <CareerMap passed={passed} results={results} current={current} onPlay={play} />
           ) : (
-            <Profile passed={passed} results={results} daily={dailyRecord} learned={loadLearned()} today={today} />
+            <Profile passed={passed} results={results} daily={dailyRecord} today={today} />
           )}
         </Suspense>
         {profile}

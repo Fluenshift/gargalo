@@ -4,7 +4,7 @@
 import { chromium, type Page } from 'playwright-core'
 import { preview } from 'vite'
 
-const SCREENS = ['/', '/carreira', '/livre', '/desafio', '/incidentes', '/perfil', '/design', '/oficina']
+const SCREENS = ['/', '/carreira', '/livre', '/desafio', '/incidentes', '/perfil', '/design']
 const PORT = 5194
 const WAIT = { timeout: 30_000 }
 
@@ -29,15 +29,6 @@ try {
     await page.goto(`http://localhost:${PORT}${path}`)
     await page.locator('h1').first().waitFor(WAIT)
     await page.waitForLoadState('networkidle', WAIT)
-    if (path === '/oficina') {
-      // The run goes through the worker (eval, WASM under its own CSP) and PGlite (its .data and .wasm): the starter fails its
-      // tests, so the signal is that the check of the last envio finishes.
-      await page.getByRole('button', { name: 'Começar do zero' }).first().click(WAIT)
-      // The check only offers itself after an envio: send the starter's own kit back, as a .zip.
-      const [kit] = await Promise.all([page.waitForEvent('download', WAIT), page.getByRole('button', { name: /^Baixar kit/ }).click(WAIT)])
-      await page.locator('input[accept^=".zip"]').setInputFiles(await kit.path())
-      await page.locator('.oficina__status', { hasText: 'testes passaram' }).waitFor({ timeout: 60_000 })
-    }
     console.log(`ok ${path} (${Date.now() - started} ms)`)
     await page.close()
   }

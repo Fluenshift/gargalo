@@ -22,15 +22,15 @@ Pronto quando: o nome diz o tipo, o assunto e, se houver, o número da issue.
 [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/) com a descrição em português: `<tipo>(<escopo>): <descrição>`.
 
 - **Tipo:** `feat`, `fix`, `perf`, `refactor`, `test`, `style`, `docs`, `ci` ou `chore`.
-- **Escopo:** a área, em português: `oficina`, `interface`, `carreira`, `motor`, `pecas`, `modo-livre`, `skills`; `deps` para dependências. Mudança sem uma área só vai sem escopo.
-- **Descrição:** o que muda, no presente, começando em minúscula (nome próprio continua com maiúscula): `fix(interface): Oficina não rola mais para o lado`.
+- **Escopo:** a área, em português: `interface`, `carreira`, `motor`, `pecas`, `modo-livre`, `skills`; `deps` para dependências. Mudança sem uma área só vai sem escopo.
+- **Descrição:** o que muda, no presente, começando em minúscula (nome próprio continua com maiúscula): `fix(interface): Perfil não rola mais para o lado`.
 - **Corpo:** quando o porquê não cabe na descrição, um ou dois parágrafos sobre o problema e a escolha feita.
 
 Um commit por mudança lógica. Pronto quando: `git log --oneline origin/main..` se lê como a lista do que o PR faz.
 
 ## 3. Pull request
 
-- **Título** em português, dizendo o que muda. Os dois formatos em uso servem: `Oficina: a página não rola mais para o lado` ou `feat(oficina): passos guiados nas etapas restantes do E-commerce`.
+- **Título** em português, dizendo o que muda. Os dois formatos em uso servem: `Perfil: a página não rola mais para o lado` ou `feat(carreira): fase de filas na Fintech`.
 - **Corpo** em português, a partir do [template](../.github/PULL_REQUEST_TEMPLATE.md). Quando fecha uma issue, a última linha é `Closes #N`.
 - Abra pronto para revisão. O merge é do dono do projeto; um agente só faz merge quando alguém pede na conversa, com merge commit: `gh pr merge <n> --merge --delete-branch`.
 

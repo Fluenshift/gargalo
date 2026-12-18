@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PATHS, followLink, incidentPlace, navigate, oficinaPlace, pathOf, screenOf } from './route'
+import { PATHS, followLink, incidentPlace, isOficinaLink, navigate, pathOf, screenOf } from './route'
 import type { Screen } from './route'
 
 describe('followLink', () => {
@@ -8,7 +8,7 @@ describe('followLink', () => {
 
   it('goes to the href on a plain click and leaves modified clicks to the browser', () => {
     const pushState = vi.fn()
-    vi.stubGlobal('location', { pathname: '/oficina', search: '' })
+    vi.stubGlobal('location', { pathname: '/carreira', search: '' })
     vi.stubGlobal('history', { pushState })
     vi.stubGlobal('dispatchEvent', vi.fn())
     vi.stubGlobal('PopStateEvent', class {})
@@ -21,7 +21,7 @@ describe('followLink', () => {
         shiftKey: false,
         altKey: false,
         preventDefault,
-        currentTarget: { getAttribute: () => '/oficina/projetos' } as unknown as Element,
+        currentTarget: { getAttribute: () => '/incidentes' } as unknown as Element,
         ...extra,
       })
       return preventDefault
@@ -29,18 +29,22 @@ describe('followLink', () => {
     expect(click({ ctrlKey: true })).not.toHaveBeenCalled()
     expect(pushState).not.toHaveBeenCalled()
     expect(click({})).toHaveBeenCalled()
-    expect(pushState).toHaveBeenCalledWith(null, '', '/oficina/projetos')
+    expect(pushState).toHaveBeenCalledWith(null, '', '/incidentes')
   })
 })
 
-describe('oficinaPlace', () => {
-  it('opens the projects list (also for the old exercise paths) or one project', () => {
-    expect(screenOf('/oficina/projetos/abc', '')).toBe('oficina')
-    expect(oficinaPlace('/oficina')).toEqual({})
-    expect(oficinaPlace('/oficina/outra')).toEqual({})
-    expect(oficinaPlace('/oficina/projetos/')).toEqual({})
-    expect(oficinaPlace('/oficina/projetos/a%20b')).toEqual({ project: 'a b' })
-    expect(oficinaPlace('/oficina/projetos/%E0%A4%A')).toEqual({})
+describe('old Oficina links', () => {
+  // The Oficina left the game (#315): its links, the projects' included, open the career.
+  it('open the career', () => {
+    for (const [path, search] of [
+      ['/oficina', ''],
+      ['/oficina/', ''],
+      ['/oficina/projetos/abc', ''],
+      ['/', '?oficina'],
+    ])
+      expect(screenOf(path, search), path + search).toBe('carreira')
+    expect(isOficinaLink('/oficinas', '')).toBe(false)
+    expect(isOficinaLink('/carreira', '')).toBe(false)
   })
 })
 
@@ -57,7 +61,7 @@ describe('incidentPlace', () => {
 
 describe('screenOf', () => {
   it('maps each path to its screen and back', () => {
-    for (const s of ['fase', 'carreira', 'perfil', 'livre', 'desafio', 'incidentes', 'oficina', 'design'] as Screen[]) expect(screenOf(pathOf(s), '')).toBe(s)
+    for (const s of ['fase', 'carreira', 'perfil', 'livre', 'desafio', 'incidentes', 'design'] as Screen[]) expect(screenOf(pathOf(s), '')).toBe(s)
   })
 
   it('ignores a trailing slash', () => {
@@ -66,7 +70,6 @@ describe('screenOf', () => {
   })
 
   it('keeps the old query fallbacks', () => {
-    expect(screenOf('/', '?oficina')).toBe('oficina')
     expect(screenOf('/', '?design')).toBe('design')
   })
 
@@ -76,7 +79,7 @@ describe('screenOf', () => {
   })
 
   it('lets the path win over a query fallback', () => {
-    expect(screenOf('/perfil', '?oficina')).toBe('perfil')
+    expect(screenOf('/perfil', '?design')).toBe('perfil')
   })
 })
 
@@ -120,7 +123,7 @@ describe('vercel.json', () => {
     const { rewrites } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')) as { rewrites: { source: string; destination: string }[] }
     const sources = rewrites.filter((r) => r.destination === '/index.html').map((r) => r.source)
     for (const path of Object.values(PATHS)) if (path !== '/') expect(sources, path).toContain(path)
-    expect(sources, 'the projects under /oficina').toContain('/oficina/(.*)')
+    expect(sources, 'old Oficina links, which open the career').toEqual(expect.arrayContaining(['/oficina', '/oficina/(.*)']))
     expect(sources, 'each incident under /incidentes').toContain('/incidentes/(.*)')
   })
 })

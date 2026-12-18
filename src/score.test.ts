@@ -8,7 +8,6 @@ import {
   achievements,
   incidentXp,
   loadResults,
-  oficinaXp,
   rankFor,
   verdictOf,
   record,
@@ -79,22 +78,12 @@ describe('XP and ranks', () => {
     expect(rankFor(totalXp(everything)).title).toBe('Staff')
     expect(rankFor(totalXp(everything)).next).toBeUndefined()
   })
-  it('adds the Oficina exercises, which count for XP but are no career level', () => {
-    const first = startup.levels[0].id
-    const both = { [first]: result(2), 'oficina:ola': result(3, 0, 1) }
-    expect(totalXp(both)).toBe(2 * XP_PER_LEVEL + 5 * XP_PER_STAR)
-    expect(oficinaXp(both)).toBe(XP_PER_LEVEL + 3 * XP_PER_STAR)
-    expect(xpGain({}, 'oficina:ola', result(1))).toBe(XP_PER_LEVEL + XP_PER_STAR)
-    expect(achievements({ 'oficina:ola': result(3, 0, 1) })).toEqual([])
-    expect(loadResults(JSON.stringify(both), [])).toEqual(both)
-  })
-  it('adds the project stages the same way, and keeps them out of the career', () => {
+  // The Oficina left the game (#315): what it saved stays in the results, but counts for nothing.
+  it('leaves old Oficina and project results out of XP and achievements', () => {
     const first = startup.levels[0].id
     const all = { [first]: result(2), 'oficina:ola': result(3, 0, 1), 'projeto:ecommerce:health': result(2, 0, 1) }
-    expect(oficinaXp(all)).toBe(2 * XP_PER_LEVEL + 5 * XP_PER_STAR)
-    expect(totalXp(all)).toBe(3 * XP_PER_LEVEL + 7 * XP_PER_STAR)
-    expect(xpGain({}, 'projeto:ecommerce:health', result(3))).toBe(XP_PER_LEVEL + 3 * XP_PER_STAR)
-    expect(achievements({ 'projeto:ecommerce:health': result(3, 0, 1) })).toEqual([])
+    expect(totalXp(all)).toBe(XP_PER_LEVEL + 2 * XP_PER_STAR)
+    expect(achievements({ 'oficina:ola': result(3, 0, 1) })).toEqual([])
     expect(loadResults(JSON.stringify(all), [])).toEqual(all)
   })
 })
@@ -132,10 +121,10 @@ describe('starGaps and xpGain', () => {
 })
 
 describe('incident XP', () => {
-  it('counts each solved incident like a level, apart from the career and the Oficina', () => {
+  it('counts each solved incident like a level, apart from the career', () => {
     const results = { 'incidente:a': result(2), 'incidente:b': result(1), 'oficina:x': result(3) }
     expect(incidentXp(results)).toBe(2 * XP_PER_LEVEL + 3 * XP_PER_STAR)
-    expect(totalXp(results)).toBe(oficinaXp(results) + incidentXp(results))
+    expect(totalXp(results)).toBe(incidentXp(results))
   })
 })
 
