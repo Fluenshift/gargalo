@@ -4,7 +4,7 @@
 import { count, ms, pct } from '../format'
 import { isDown } from './engine'
 import type { FailureReason, RunSummary, TickResult } from './engine'
-import { MAX_RECEIVES, SPECS, instanceCapacity } from './model'
+import { MAX_RECEIVES, SPECS, instanceCapacity, levelWork } from './model'
 import type { Architecture, Kind, Level } from './model'
 
 export interface DebriefEvent {
@@ -264,6 +264,9 @@ export function lostByReason(failed: Record<FailureReason, number>, unit = ''): 
 /** Share of capacity the briefings teach to leave free, so a piece counts as 70% of what it takes. */
 const HEADROOM = 0.3
 
+/** A sibling under this utilization has room to spare while another of its kind drops load. */
+const IDLE_BELOW = 0.9
+
 /**
  * One line per kind of piece that dropped load, with the run's numbers and the next action but not
  * the finished design: each kind sums its saturated instances at the second they were furthest over.
@@ -271,20 +274,30 @@ const HEADROOM = 0.3
 function saturationHints(arch: Architecture, ticks: TickResult[], level: Level): string[] {
   const lines: string[] = []
   for (const kind of new Set(arch.nodes.map((n) => n.kind))) {
-    let worst: { ids: string[]; load: number; cap: number } | undefined
+    let worst: { ids: string[]; load: number; cap: number; idle: boolean } | undefined
     for (const tick of ticks) {
       const hit = arch.nodes.filter((n) => n.kind === kind && !tick.nodes[n.id]?.down && tick.nodes[n.id]?.dropRate > DROPPING)
       const load = hit.reduce((sum, n) => sum + tick.nodes[n.id].load, 0)
       const cap = hit.reduce((sum, n) => sum + instanceCapacity(level, n), 0)
-      if (hit.length && load - cap > (worst ? worst.load - worst.cap : 0)) worst = { ids: hit.map((n) => n.id), load, cap }
+      // Siblings of the same kind with room to spare: the load is badly shared, not short.
+      const idle = arch.nodes.some((n) => n.kind === kind && !hit.includes(n) && !tick.nodes[n.id]?.down && tick.nodes[n.id]?.utilization < IDLE_BELOW)
+      if (hit.length && load - cap > (worst ? worst.load - worst.cap : 0)) worst = { ids: hit.map((n) => n.id), load, cap, idle }
     }
     if (!worst) continue
     const many = worst.ids.length > 1
     const who = capitalize(groupName(arch, worst.ids))
-    const base = `${who} ${many ? 'recebem' : 'recebe'} ${count(worst.load)} req/s e ${many ? 'aguentam' : 'aguenta'} ${count(worst.cap)}`
+    // Load is weighted by work: where a request costs more than a plain one, it is not req/s.
+    const heavy = levelWork(level, arch).some((w) => w.factor !== 1 && w.kinds.includes(kind))
+    const base = heavy
+      ? `${who} ${many ? 'recebem' : 'recebe'} mais trabalho do que ${many ? 'aguentam' : 'aguenta'}, porque cada requisição pesa mais aqui`
+      : `${who} ${many ? 'recebem' : 'recebe'} ${count(worst.load)} req/s e ${many ? 'aguentam' : 'aguenta'} ${count(worst.cap)}`
     const repeatedReads = level.mix.read >= 0.5 && !arch.nodes.some((n) => n.kind === 'cache')
-    if (kind === 'db' && repeatedReads) lines.push(`${base}: ponha uma peça que guarde respostas na frente dele, porque as mesmas leituras se repetem.`)
-    else if (kind === 'server')
+    if (worst.idle && arch.nodes.some((n) => SPECS[n.kind].balances))
+      lines.push(
+        `${base}, mas outras peças do mesmo tipo têm folga: a carga está desigual. Antes de comprar mais, olhe como o balanceador reparte (estratégia e pesos).`,
+      )
+    else if (kind === 'db' && repeatedReads) lines.push(`${base}: ponha uma peça que guarde respostas na frente dele, porque as mesmas leituras se repetem.`)
+    else if (kind === 'server' && !heavy)
       lines.push(
         `${base}: faltam ${count(worst.load - worst.cap)} req/s. Conte cada servidor como ${count(SPECS.server.capacity * (1 - HEADROOM))} req/s, com ${Math.round(HEADROOM * 100)}% de folga, para ver quantos precisa.`,
       )
