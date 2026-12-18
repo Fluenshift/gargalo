@@ -66,13 +66,14 @@ export interface Play {
 const DAILY_PIECES: Kind[] = ['client', 'cdn', 'limiter', 'lb', 'server', 'cache', 'db']
 
 export function careerPlay(stage: Stage, shared?: Play['shared']): Play {
+  const start = startArchitecture(stage)
   return {
     shared,
     linkable: true,
-    opening: stage.number > 1 ? 'empty' : stage.companyIndex === 0 ? 'first' : undefined,
+    opening: stage.number > 1 ? (start.nodes.length === 1 ? 'empty' : undefined) : stage.companyIndex === 0 ? 'first' : undefined,
     company: stage.company.id,
     level: stage.level,
-    start: startArchitecture(stage),
+    start,
     pieces: PALETTE,
     unlock: (kind) => pieceUnlock(kind, stage.companyIndex),
     settings: settingsAt(stage.level.id),

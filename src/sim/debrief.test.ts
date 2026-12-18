@@ -225,6 +225,28 @@ describe('debrief', () => {
     ])
   })
 
+  it('drops the req/s and the counting rule where each request weighs more than one', () => {
+    const level: Level = {
+      ...calm,
+      mix: { static: 0, read: 1, write: 0 },
+      traffic: [{ from: 0, rps: 1800 }],
+      work: [{ kinds: ['server'], classes: ['read'], factor: 4 }],
+    }
+    const line = run(lbServers(3, ['db']), level).tips.find((t) => t.startsWith('3 servidores'))
+    expect(line).toContain('cada requisição pesa mais aqui')
+    expect(line).not.toContain('req/s')
+    expect(line).not.toContain('280')
+  })
+
+  it('points at the balancer, not at buying servers, when siblings sit idle', () => {
+    const a = lbServers(4, ['db'])
+    a.nodes = a.nodes.map((n) => (n.id === 'server#0' ? { ...n, weight: 10 } : n.kind === 'server' ? { ...n, weight: 1 } : n))
+    const level: Level = { ...calm, mix: { static: 0, read: 1, write: 0 }, traffic: [{ from: 0, rps: 800 }] }
+    const line = run(a, level).tips.find((t) => t.startsWith('Servidor'))
+    expect(line).toContain('a carga está desigual')
+    expect(line).not.toContain('280')
+  })
+
   it('points slow writes at a queue, and stays generic once there is one', () => {
     const a = lbServers(3, ['db'])
     const level: Level = { ...calm, mix: { static: 0, read: 0.4, write: 0.6 } }

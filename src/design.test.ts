@@ -87,4 +87,11 @@ describe('career opening', () => {
     expect(careerPlay(all[1]).opening).toBe('empty')
     expect(careerPlay(all[1]).start.nodes.map((n) => n.kind)).toEqual(['client'])
   })
+
+  it('says a phase starts empty only when it does', () => {
+    for (const stage of stages().slice(1)) {
+      const play = careerPlay(stage)
+      expect(play.opening === 'empty', stage.level.id).toBe(play.start.nodes.length === 1)
+    }
+  })
 })
