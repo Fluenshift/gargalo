@@ -1858,6 +1858,35 @@ ul {
   border-bottom-color: var(--ink);
 }
 
+.explain {
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--text-sm);
+}
+
+.explain ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-8);
+}
+
+.explain p {
+  margin: 0;
+}
+
+.explain .meter__link {
+  width: 100%;
+  font-size: var(--text-sm);
+  border-bottom: none;
+}
+
+.explain .meter__link:hover {
+  text-decoration: underline;
+}
+
 .sheet td.sheet__info {
   font-weight: 400;
 }
