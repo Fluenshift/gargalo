@@ -83,6 +83,7 @@ import { runInBackground } from './sim/runner'
 import { debrief, lostByReason, nodeName } from './sim/debrief'
 import { count, money, ms, pct } from './format'
 import { costPerMillion, mostSaturated } from './sim/metrics'
+import { explainAvailability, explainP99 } from './sim/explain'
 import { splitTerms } from './concepts'
 import type { GlossaryEntry } from './concepts'
 import {
@@ -1373,6 +1374,10 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
   const free = !!play.free
   const measured = finished ? run.summary : undefined
   const saturated = tick && mostSaturated(tick)
+  // Which meter's "why" is open; it follows the second shown, so scrubbing back explains that second.
+  const [explain, setExplain] = useState<'p99' | 'availability' | null>(null)
+  const toggleExplain = (which: 'p99' | 'availability') => setExplain((cur) => (cur === which ? null : which))
+  const culprits = tick && explain ? (explain === 'p99' ? explainP99(arch, level, tick) : explainAvailability(arch, tick)) : []
   const perMillion = costPerMillion(cost, level)
   const selectNode = (id: string) => setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })))
   const goalsTitle = finished ? 'Resultado' : free ? 'Medidas' : 'Metas'
@@ -1812,6 +1817,8 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                     name={rich('Disponibilidade', sheetTerms)}
                     value={tick ? pct(tick.rps ? tick.served / tick.rps : 1) : '—'}
                     bad={!!tick && tick.rps > 0 && tick.served / tick.rps < g.minAvailability}
+                    onExplain={tick ? () => toggleExplain('availability') : undefined}
+                    explaining={explain === 'availability'}
                     sub={tick && lostByReason(tick.failed, '/s') && `Perdendo ${lostByReason(tick.failed, '/s')}`}
                   >
                     <Sparkline
@@ -1827,11 +1834,31 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                     name={rich('Latência p99', sheetTerms)}
                     value={tick ? ms(tick.p99Ms) : '—'}
                     bad={!!tick && tick.p99Ms > g.maxP99Ms}
+                    onExplain={tick ? () => toggleExplain('p99') : undefined}
+                    explaining={explain === 'p99'}
                     sub={tick && rich(`p50 ${ms(tick.p50Ms)}, p95 ${ms(tick.p95Ms)}`, sheetTerms)}
                   >
                     <Sparkline label="p99 por segundo" values={visible.map((t) => t.p99Ms)} length={level.durationS} goal={g.maxP99Ms} max={g.maxP99Ms * 2} />
                   </Meter>
                 </div>
+
+                {tick && explain && (
+                  <div className="explain" role="region" aria-label={explain === 'p99' ? 'Por que este p99' : 'Por que esta disponibilidade'}>
+                    {culprits.length ? (
+                      <ul>
+                        {culprits.map((c) => (
+                          <li key={c.id}>
+                            <button className="meter__link" onClick={() => selectNode(c.id)}>
+                              {c.text}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>{explain === 'p99' ? 'Nenhuma peça respondeu neste segundo.' : 'Nenhuma peça perdeu requisição neste segundo.'}</p>
+                    )}
+                  </div>
+                )}
 
                 {finished && (
                   <label className="scrub">
@@ -2028,11 +2055,16 @@ function Meter({
   value,
   bad,
   sub,
+  onExplain,
+  explaining,
   children,
 }: {
   name: ReactNode
   value: string
   bad?: boolean
+  /** Opens the "why" of this number; the button shows only when given. */
+  onExplain?: () => void
+  explaining?: boolean
   /** A smaller line under the value. */
   sub?: ReactNode
   children?: ReactNode
@@ -2042,6 +2074,11 @@ function Meter({
       <span className="meter__name">{name}</span>
       <span className="meter__value">{value}</span>
       {sub && <span className="meter__sub">{sub}</span>}
+      {onExplain && (
+        <button className="meter__link" aria-expanded={explaining} onClick={onExplain}>
+          Por quê?
+        </button>
+      )}
       {children}
     </div>
   )
