@@ -212,7 +212,7 @@ describe('debrief', () => {
     ])
     // With a cache already there, the line stops suggesting one.
     const cached = run(lbServers(8, ['cache', 'db']), { ...level, tweaks: { cache: { serves: { read: 0 } } } }).tips
-    expect(cached.join(' ')).toContain('reduza o que chega até ela')
+    expect(cached.join(' ')).toContain('reduza o que chega.')
     expect(cached.join(' ')).not.toContain('guarde respostas')
   })
 

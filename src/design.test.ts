@@ -16,10 +16,17 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-/** What the player draws on top of a play's start: a balancer and a server with settings, linked with a policy. */
+/** What the player draws on top of a play's start: a balancer, a server, a DNS, a cache and a queue with every setting, linked with every policy. */
 const drawn = (start: Architecture): Architecture => ({
-  nodes: [...start.nodes, { id: 'lb-x', kind: 'lb', balance: 'hash' }, { id: 'server-x', kind: 'server', region: 'eu', weight: 5 }],
-  edges: [...start.edges, { source: 'lb-x', target: 'server-x', retries: 2, backoff: true }],
+  nodes: [
+    ...start.nodes,
+    { id: 'lb-x', kind: 'lb', balance: 'hash' },
+    { id: 'server-x', kind: 'server', region: 'eu', weight: 5 },
+    { id: 'dns-x', kind: 'dns', ttl: 5 },
+    { id: 'cache-x', kind: 'cache', cacheTtl: 20, jitter: true },
+    { id: 'queue-x', kind: 'queue', dlq: true },
+  ],
+  edges: [...start.edges, { source: 'lb-x', target: 'server-x', retries: 2, backoff: true, breaker: true, idempotent: true, protocol: 'grpc' }],
 })
 
 const archOf = ({ nodes, edges }: Design) => toArchitecture(nodes, edges)
