@@ -7,7 +7,7 @@ export const STARTUP_LEVELS: Level[] = [
     id: 'colocar-no-ar',
     title: 'Colocar no ar',
     briefing:
-      'O app está pronto e os primeiros usuários vão chegar: 200 req/s: requisições por segundo, cada uma um pedido de página ou um cadastro. O DNS do domínio já aponta para a peça que você ligar aos usuários. Um servidor aguenta 400 req/s, mas não guarda nada: cadastros e pedidos precisam ficar salvos em algum lugar. O caixa paga até $200 por mês.',
+      'O app está pronto e os primeiros usuários vão chegar: 200 req/s (requisições por segundo), cada uma um pedido de página ou um cadastro. O DNS do domínio já aponta para a peça que você ligar aos usuários. Um servidor aguenta 400 req/s, mas não guarda nada: cadastros e pedidos precisam ficar salvos em algum lugar. O caixa paga até $200 por mês.',
     durationS: 30,
     mix: { static: 0.3, read: 0.5, write: 0.2 },
     traffic: [{ from: 0, rps: 200 }],

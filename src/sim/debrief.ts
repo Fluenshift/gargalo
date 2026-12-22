@@ -45,7 +45,9 @@ const PLURAL: Partial<Record<Kind, string>> = {
 /** "servidor 2" when there are several of a kind, "banco de dados" when there is one. */
 export function nodeName(arch: Architecture, id: string): string {
   const node = arch.nodes.find((n) => n.id === id)!
-  const label = SPECS[node.kind].label.toLowerCase()
+  const raw = SPECS[node.kind].label
+  // Keep acronyms ("API de pagamento", "CDN") as written; lowercase the rest.
+  const label = /^[A-Z]{2}/.test(raw) ? raw : raw.toLowerCase()
   const sameKind = arch.nodes.filter((n) => n.kind === node.kind)
   return sameKind.length > 1 ? `${label} ${sameKind.indexOf(node) + 1}` : label
 }
@@ -301,7 +303,11 @@ function saturationHints(arch: Architecture, ticks: TickResult[], level: Level):
       lines.push(
         `${base}: faltam ${count(worst.load - worst.cap)} req/s. Conte cada servidor como ${count(SPECS.server.capacity * (1 - HEADROOM))} req/s, com ${Math.round(HEADROOM * 100)}% de folga, para ver quantos precisa.`,
       )
-    else lines.push(`${base}: reduza o que chega ${many ? 'até elas' : 'até ela'} ou divida a carga com mais peças.`)
+    else {
+      // A single or external piece cannot be split; the rest of the sentence is gender-free.
+      const splittable = !SPECS[kind].external && SPECS[kind].maxCount !== 1
+      lines.push(`${base}: reduza o que chega${splittable ? ' ou divida a carga com mais peças' : ''}.`)
+    }
   }
   return lines
 }
