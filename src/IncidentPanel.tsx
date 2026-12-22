@@ -3,12 +3,21 @@ import { Sparkline } from './Sparkline'
 import { Stars } from './Stars'
 import { HINTS, incidentStars } from './incidents'
 import type { IncidentState } from './incidents'
-import { timeline } from './sim/debrief'
+import { nodeName, timeline } from './sim/debrief'
+import { replay } from './sim/replay'
 import type { TickResult } from './sim/engine'
 import type { Architecture, Incident, Level } from './sim/model'
 
 /** What each hint shows, in the order they come. */
 const HINT_ACTIONS = ['Ver a utilização de cada peça', 'Ver o log do alerta', 'Ver onde está o problema']
+
+const WAIT = { drops: 'nenhuma peça perde requisição', down: 'nenhuma peça cai', busy: 'nenhuma peça passa de 80% de uso' }
+
+/** "No segundo 15, CDN 2 saiu do ar (junto com mais 5)": the first sign of the outage. */
+function firstText(who: string, first: { t: number; reason: 'drops' | 'down' | 'busy'; others: number }): string {
+  const what = first.reason === 'drops' ? 'passou da capacidade' : first.reason === 'down' ? 'saiu do ar' : 'passou de 80% de uso'
+  return `No segundo ${first.t}, ${who} ${what}${first.others ? ` (junto com mais ${first.others})` : ''}.`
+}
 
 const pct = (n: number) => `${(Math.round(n * 1000) / 10).toLocaleString('pt-BR')}%`
 
@@ -46,6 +55,10 @@ export function IncidentPanel({
   const availability = outage.map((t) => (t.rps > 0 ? t.served / t.rps : 1))
   const p99 = outage.map((t) => t.p99Ms)
   const g = level.goals
+  const frames = useMemo(() => replay(start, outage), [start, outage])
+  const [at, setAt] = useState(0)
+  const first = frames.first
+  const name = (pieceId: string) => nodeName(start, pieceId).replace(/^./, (c) => c.toUpperCase())
 
   return (
     <div className="incident">
@@ -78,6 +91,42 @@ export function IncidentPanel({
         <section className="incident__solved" aria-labelledby={`${id}-solved`}>
           <h3 id={`${id}-solved`}>Diagnóstico certo</h3>
           <p>{incident.explanation}</p>
+          <section className="replay" aria-label="Replay da queda">
+            <label className="scrub">
+              <span>
+                Rever a queda: segundo {at} de {frames.seconds - 1}
+              </span>
+              <input type="range" min={0} max={frames.seconds - 1} value={at} onChange={(e) => setAt(Number(e.target.value))} />
+            </label>
+            <p className="replay__now" role="status">
+              {first
+                ? at >= first.t
+                  ? firstText(name(first.id), first)
+                  : `Até o segundo ${first.t} ${WAIT[first.reason]}.`
+                : 'Nenhuma peça passou de 80% de uso.'}
+              {` Disponibilidade neste segundo: ${pct(frames.availability[at])}.`}
+            </p>
+            <ul className="replay__rows">
+              {frames.rows.map((row) => {
+                const use = row.utilization[at]
+                const down = row.down[at]
+                const state = first?.id === row.id && at >= first.t ? 'first' : down || use > 0.9 ? 'hot' : use > 0.7 ? 'warm' : 'ok'
+                return (
+                  <li key={row.id} className={`replay__row is-${state}`}>
+                    <span className="replay__name">{name(row.id)}</span>
+                    <span className="replay__bar" aria-hidden>
+                      <span style={{ width: `${Math.min(100, use * 100)}%` }} />
+                    </span>
+                    <span className="replay__use">
+                      {down ? 'fora do ar' : `${Math.round(use * 100)}%`}
+                      {row.backlog && row.backlog[at] >= 1 ? `, fila ${Math.round(row.backlog[at]).toLocaleString('pt-BR')}` : ''}
+                      {state === 'first' && ' · primeira'}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
           <p className="hint">Agora corrija o desenho e rode a simulação: ela usa o mesmo tráfego do alerta.</p>
         </section>
       ) : (
