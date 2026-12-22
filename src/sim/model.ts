@@ -439,7 +439,7 @@ export const SPECS: Record<Kind, Spec> = {
     targets: ['cdn', 'limiter', 'gateway', 'lb', 'server'],
     maxOut: 6,
     description:
-      'Responde a cada usuário com o endereço vivo mais perto dele. Se uma região cai, manda todo mundo para a próxima, mas só quando a resposta guardada (o TTL) vence.',
+      'Responde a cada usuário com o endereço vivo mais perto dele. Se uma região cai, manda todo mundo para a próxima, mas só quando a resposta guardada vence.',
     route: (targets) => targets.filter((t) => !t.down),
     geo: true,
     // Shorter TTL: more lookups reach the DNS, and the bill grows with them.
@@ -539,7 +539,8 @@ export const SPECS: Record<Kind, Spec> = {
     serves: { read: 0.85, bot: 0.85 },
     targets: ['db', 'shard', 'replica'],
     maxOut: 4,
-    description: '85% das leituras acertam o cache. Escritas e misses vão ao banco. Cada chave vence pelo TTL e volta na próxima leitura.',
+    description:
+      '85% das leituras acertam o cache. Escritas e leituras que ele não tem vão ao banco. Cada cópia guardada vence depois de um tempo e volta na próxima leitura.',
     route: splitByClass,
     step: cacheStep,
     settings: ['cacheTtl'],

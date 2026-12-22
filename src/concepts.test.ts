@@ -10,6 +10,10 @@ const terms = (segments: Segment[]) => segments.flatMap((s) => (typeof s === 'st
 const joined = (segments: Segment[]) => segments.map((s) => (typeof s === 'string' ? s : s.text)).join('')
 
 describe('CONCEPTS', () => {
+  it('keeps the tray tooltip (SPECS description) free of terms only the glossary explains', () => {
+    for (const kind of Object.keys(SPECS) as Kind[]) expect(terms(splitTerms(SPECS[kind].description))).not.toContain('ttl')
+  })
+
   it('covers every kind with all sections filled', () => {
     for (const kind of Object.keys(SPECS) as Kind[]) {
       const c = CONCEPTS[kind]
