@@ -16,6 +16,7 @@ A change is done when `pnpm run lint && pnpm run test:coverage && pnpm run build
 
 - UI copy is Brazilian Portuguese, sentence case, plain verbs. Code, identifiers and comments are English, except code the player sees (the phases' code panel), which is Portuguese, names and comments alike.
 - The look is a distribution centre (#183): pale concrete floor, paper labels with ink edges, a dark top bar with a hazard stripe; condensed sans titles (Barlow Condensed 700), sans body (Barlow), mono only for numbers and code (JetBrains Mono); 3px corners, a short shadow only on what floats over the floor; line icons in `src/KindIcon.tsx` (24×24, stroke 1.5). Each colour has one meaning: safety yellow is the single primary action and where the player is, each company has a line colour (`data-company`), green/amber/red are load state. Read `DESIGN.md` before any visual change; tokens live on `:root` in `src/App.css`.
+- A text that states a fact about a phase (how much load, how many pieces it starts with, which piece saturates) takes it from what the simulation computes, never from a hand-written sentence; list it in `docs/textos-com-fatos.md` with the test that checks it. A new generic line ("every phase…", "always…") needs an engine number behind it.
 - The game teaches: a new mechanic arrives with its concept and tradeoffs in `src/concepts.ts`, and what the player learns should change something in the simulation.
 
 ## Dependencies
