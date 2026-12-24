@@ -264,7 +264,7 @@ export function lostByReason(failed: Record<FailureReason, number>, unit = ''): 
 }
 
 /** Share of capacity the briefings teach to leave free, so a piece counts as 70% of what it takes. */
-const HEADROOM = 0.3
+export const HEADROOM = 0.3
 
 /** A sibling under this utilization has room to spare while another of its kind drops load. */
 const IDLE_BELOW = 0.9

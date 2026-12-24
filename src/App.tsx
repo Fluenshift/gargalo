@@ -85,6 +85,9 @@ import { count, money, ms, pct } from './format'
 import { costPerMillion, mostSaturated } from './sim/metrics'
 import { explainAvailability, explainP99 } from './sim/explain'
 import { splitTerms } from './concepts'
+import { EstimateForm, EstimateResult } from './EstimateCard'
+import { checkEstimate, estimateKey, loadEstimate } from './estimate'
+import type { Estimate, SavedEstimate } from './estimate'
 import type { GlossaryEntry } from './concepts'
 import {
   HOME_REGION,
@@ -720,6 +723,19 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
     const result = resultOf(run.summary, level)
     setGain(onPassed(level.id, incidentResult === undefined ? result : { ...result, stars: incidentResult }))
   }, [finished, run, onPassed, level, play.free, incidentResult])
+
+  // The optional guess before a career phase (#322); the stamp for a right one is kept apart from the stars.
+  const estimable = !!play.linkable
+  const [estimate, setEstimate] = useState<SavedEstimate | null>(() => (estimable ? loadEstimate(readStorage(estimateKey(level))) : null))
+  const keepEstimate = (next: SavedEstimate) => {
+    setEstimate(next)
+    save(estimateKey(level), next)
+  }
+  const verdict = estimable && finished && estimate?.guess ? checkEstimate(estimate.guess, level, arch, run.ticks) : undefined
+  // The stamp only goes to storage (the card derives it from the run), so no state is set here.
+  useEffect(() => {
+    if (estimate && verdict?.hit && run?.summary.passed.all && !estimate.hit) save(estimateKey(level), { ...estimate, hit: true })
+  }, [verdict?.hit, run, estimate, level])
 
   const editable = !running && !computing && diagnosed
   const clearRun = useCallback(() => {
@@ -1511,6 +1527,13 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
             ) : (
               <p>{level.briefing}</p>
             )}
+            {estimable && !estimate && !run && (
+              <EstimateForm
+                kinds={play.pieces.filter((k) => k !== 'client' && play.unlock(k).unlocked)}
+                onSave={(guess: Estimate) => keepEstimate({ guess })}
+                onSkip={() => keepEstimate({ skipped: true })}
+              />
+            )}
             {play.opening === 'empty' && <p className="brief__note">Cada fase começa com o desenho vazio: monte tudo de novo, sem o que você fez antes.</p>}
             <details className="help" open={play.opening === 'first' && passed.length === 0 ? true : undefined}>
               <summary>Como montar</summary>
@@ -1799,6 +1822,8 @@ function Board({ play, where, note, links, phases, traffic, next, yard, focusPha
                     next={next}
                   />
                 )}
+
+                {verdict && estimate?.guess && <EstimateResult guess={estimate.guess} verdict={verdict} won={!!run?.summary.passed.all} />}
 
                 {tick && <p className="meters__when">{finished ? `No segundo ${shown - 1} de ${run.ticks.length}` : `Agora, segundo ${shown - 1}`}</p>}
                 <div className="meters">
