@@ -1858,6 +1858,35 @@ ul {
   border-bottom-color: var(--ink);
 }
 
+.estimate {
+  display: grid;
+  gap: var(--space-8);
+  margin: var(--space-12) 0;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--ink-soft);
+  border-radius: 3px;
+  font-size: var(--text-sm);
+}
+
+.estimate h3,
+.estimate p {
+  margin: 0;
+}
+
+.estimate input {
+  width: 5em;
+}
+
+.estimate__actions {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.estimate__stamp {
+  color: var(--ok);
+  font-weight: 700;
+}
+
 .explain {
   border: 1px solid var(--ink);
   border-radius: 3px;
